@@ -94,3 +94,8 @@ P03 mantiene el calendario de origen (semanal o mensual) visible y muestra el de
 Cada fecha tiene una sesión demo con tres identidades de ejercicio y sus propias tres series. T03 es la entrada predeterminada desde Hoy, día y ficha; T02 se elige expresamente. T04 es un dialog nativo sobre la vista actual, con nombre/descripción, objetivos44px, Tab/Shift+Tab, Escape, retorno al marcador, pausa y duración no negativa. Cerrar mantiene el reloj y permite reabrir desde indicador; no hay persistencia fuera de la pestaña.
 
 D02 Mi visión conserva área, horizonte, texto y versiones; guardar mantiene D02. D03 Objetivo conserva resultado, criterio medible, fecha, hito/microacción y progreso; guardar mantiene D03. D04 Mini victoria registra nota de un hecho logrado, fecha/categoría y vínculo opcional, en su propia línea temporal; guardar mantiene D04. D01 presenta los tres resúmenes con papeles visuales y verbales distintos. No se convierten ni crean automáticamente entre sí y Sam no ve las entradas de Alex.
+
+
+## Ajustes de integridad del prototipo · ronda2
+
+T07 identifica expresamente el registro histórico de muestra (Press con mancuernas,9noviembre2026) y pasa fecha/ejercicio a los controles. La revisión y sus valores originales pertenecen a ese registro por cuenta, sin usar la selección de sesión actual. Toda transición que cambia fecha, sesión o ejercicio guarda antes el snapshot saliente para que Atrás/flechas restauren el contexto anterior. Vacíos de visión/objetivo/victoria tienen acciones propias hacia su mismo concepto; selección mensual distingue visualmente fecha elegida y estado de entrenamiento y expone aria-pressed.

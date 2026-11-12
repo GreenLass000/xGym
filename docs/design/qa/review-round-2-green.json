@@ -1,0 +1,183 @@
+{
+  "runAt": "2026-11-12T22:56:09.884Z",
+  "browser": "148.0.7778.96",
+  "checks": [
+    {
+      "name": "I1 reproduction starts on hinge14",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I1 editor marker identifies historical press9",
+      "pass": true,
+      "extra": "press:0"
+    },
+    {
+      "name": "I1 heading and revision identify historical press9",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I1 historical editor arrow restores its source view",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I1 return restores active exercise and date without mixing historical context",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I1 historical edit leaves hinge14 unchanged",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I1 historical edit leaves other exercise14 unchanged",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I1 historical press9 receives the correction",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 P01 browser Back restores 9 after 9→12",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 P01 selection and origin restored with 9",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 exercise arrow returns to correct session/date",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 session arrow retains correct calendar origin/date",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 P01 arrow restores 9 after 9→12",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 P01 selection and origin restored with 9",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 exercise arrow returns to correct session/date",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 session arrow retains correct calendar origin/date",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 P02 browser Back restores 9 after 9→12",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 P02 selection and origin restored with 9",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 exercise arrow returns to correct session/date",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 session arrow retains correct calendar origin/date",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 P02 arrow restores 9 after 9→12",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 P02 selection and origin restored with 9",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 exercise arrow returns to correct session/date",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I2 session arrow retains correct calendar origin/date",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I3 D02 empty has its own creation CTA",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I3 D02 empty opens its own concept form",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I3 D03 empty has its own creation CTA",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I3 D03 empty opens its own concept form",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I3 D04 empty has its own creation CTA",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "I3 D04 empty opens its own concept form",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "M1 light selected monthly training day visually differs",
+      "pass": true,
+      "extra": "[{\"background\":\"rgb(107, 63, 160)\",\"color\":\"rgb(255, 255, 255)\",\"border\":\"rgb(107, 63, 160)\"},{\"background\":\"rgb(242, 234, 251)\",\"color\":\"rgb(107, 63, 160)\",\"border\":\"rgb(223, 227, 237)\"}]"
+    },
+    {
+      "name": "M1 light monthly selection has coherent accessible state",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "M1 dark selected monthly training day visually differs",
+      "pass": true,
+      "extra": "[{\"background\":\"rgb(211, 183, 255)\",\"color\":\"rgb(30, 38, 57)\",\"border\":\"rgb(211, 183, 255)\"},{\"background\":\"rgb(58, 42, 82)\",\"color\":\"rgb(211, 183, 255)\",\"border\":\"rgb(61, 72, 97)\"}]"
+    },
+    {
+      "name": "M1 dark monthly selection has coherent accessible state",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "No runtime errors in round2 regressions",
+      "pass": true,
+      "extra": "[]"
+    }
+  ],
+  "failures": [],
+  "errors": []
+}

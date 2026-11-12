@@ -67,3 +67,12 @@ Se mantienen aprobación explícita y versiones del plan, descanso sin castigo, 
 | Desarrollo autorizado | **No. Tarea3 bloqueada hasta aprobación explícita** |
 
 El comentario del usuario solicita cambios concretos; no equivale a aprobar esta versión corregida. Primero se someterá a revisión técnica independiente y después al usuario.
+
+
+## Revisión independiente · ronda2
+
+Se reprodujeron los tres Important y el Minor en [RED de ronda2](qa/review-round-2-red.json):33checks,29fallos,0errores. T07 ahora tiene identidad propia `2026-11-09/press`, series por fecha explícita y revisión/original/nota propios. Editar ese registro no cambia hinge14 ni otro ejercicio; el retorno recupera el contexto que se estaba consultando.
+
+La navegación guarda el snapshot saliente antes de aplicar la nueva selección. El cambio se aplica a fecha de calendario, ejercicio y apertura de sesión, con pruebas9→12→Atrás/flecha en semana y mes y retorno de sesión/ejercicio. Los vacíos D02/D03/D04 muestran respectivamente «Escribir mi visión», «Definir mi objetivo» y «Registrar una mini victoria», abriendo su propio formulario. La selección mensual tiene especificidad suficiente frente al estado de entrenamiento, y aria-pressed true/false coherente en ambos temas.
+
+No se repite el barrido1.220 ni producto. Se ejecutan la QA afectada, los67casos visuales anteriores y las39regresiones anteriores, con contraste25/25. Los resultados anteriores focalizados se conservan antes de actualizar los actuales: [visual anterior](qa/round-2-before-user-feedback-green.json), [regresiones anteriores](qa/round-2-before-prior-regressions.json). Capturas nuevas: `round-2-historical-press9.png`, `round-2-empty-D02/D03/D04.png` y `round-2-month-selected-light/dark.png`. Resultado final: **35/35 casos de ronda 2, 67/67 visuales y 39/39 regresiones, sin errores JavaScript**. Ejecución específica: 2026-11-12T22:56:09.884Z. Contraste recalculado: 25/25 AA, mínimo 5,28:1. Se inspeccionaron visualmente el histórico Press 9, vacío de mini victoria y selección mensual. La captura de mes seleccionada anterior se refrescó; las demás capturas ajenas al hallazgo se conservaron.

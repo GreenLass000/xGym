@@ -1,5 +1,5 @@
 {
-  "status": "passed_after_scoped_modal_focus_recheck",
+  "status": "passed_after_round2_scoped_rechecks",
   "base": "c0e3cd3",
   "fullSweep": {
     "artifact": "user-feedback-full-before-focus-fix.json",
@@ -14,7 +14,7 @@
   },
   "scopedFinal": {
     "artifact": "user-feedback-green.json",
-    "runAt": "2026-11-12T22:45:04.365Z",
+    "runAt": "2026-11-12T22:54:48.611Z",
     "checks": 67,
     "failures": [],
     "errors": [],
@@ -31,7 +31,8 @@
     "artifact": "fix-results.json",
     "checks": 39,
     "failures": [],
-    "errors": []
+    "errors": [],
+    "runAt": "2026-11-12T22:54:47.180Z"
   },
   "contrast": {
     "artifact": "contrast.json",
@@ -44,6 +45,26 @@
     "Four empty-focus-selector errors in laboratory T04 were fixed and rechecked with targeted cases; the full failed artifact is preserved unchanged.",
     "No claim that a second full sweep was run after the fix.",
     "Final affected screenshots use Spanish browser locale, locale environment and Europe/Madrid timezone.",
-    "Human approval remains pending; task 3 is not authorized."
-  ]
+    "Human approval remains pending; task 3 is not authorized.",
+    "Round2 fixes were verified with affected 35 cases, existing 67 visual cases and 39 prior regressions; no full sweep or product suite repeated.",
+    "Previous focused green artifacts preserved as round-2-before-user-feedback-green.json and round-2-before-prior-regressions.json."
+  ],
+  "round2": {
+    "redArtifact": "review-round-2-red.json",
+    "redChecks": 33,
+    "redFailures": 29,
+    "greenArtifact": "review-round-2-green.json",
+    "greenChecks": 35,
+    "failures": [],
+    "errors": [],
+    "runAt": "2026-11-12T22:56:09.884Z",
+    "covers": [
+      "historical press9 identity and unchanged hinge14",
+      "historical return restores active exercise and date",
+      "9→12→Back/arrow restores 9 in week and month",
+      "date/exercise/session snapshot before selection mutation",
+      "distinct empty CTA and destination for vision/goal/victory",
+      "monthly selection visually and accessibly distinct in both themes"
+    ]
+  }
 }

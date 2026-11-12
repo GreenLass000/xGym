@@ -1,0 +1,344 @@
+{
+  "runAt": "2026-11-12T22:45:04.365Z",
+  "browser": "148.0.7778.96",
+  "focused": true,
+  "checks": [
+    {
+      "name": "V4 laboratory T04 opens modal at 390",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 modal fits viewport without horizontal clipping at 390",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 laboratory modal closes to a valid focus target at 390",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 laboratory T04 opens modal at 360",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 modal fits viewport without horizontal clipping at 360",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 laboratory modal closes to a valid focus target at 360",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 laboratory T04 opens modal at 1280",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 modal fits viewport without horizontal clipping at 1280",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 laboratory modal closes to a valid focus target at 1280",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 laboratory T04 opens modal at 1440",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 modal fits viewport without horizontal clipping at 1440",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 laboratory modal closes to a valid focus target at 1440",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V1 purple primary in light",
+      "pass": true,
+      "extra": "rgb(107, 63, 160)"
+    },
+    {
+      "name": "V1 purple primary in dark",
+      "pass": true,
+      "extra": "rgb(211, 183, 255)"
+    },
+    {
+      "name": "V2 week stays visible after selecting 2026-11-09",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 selected date detail is 2026-11-09",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 week stays visible after selecting 2026-11-10",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 selected date detail is 2026-11-10",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 rest day has no fake session",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 week stays visible after selecting 2026-11-12",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 selected date detail is 2026-11-12",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 day detail already lists all upper-body exercise names",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 month remains visible with day detail",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 Saturday detail shows correct legs fixture",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 day detail already lists all legs exercise names",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 unrepresented date shows honest absence",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 day opens full session list by default",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 all three exercise identities are represented",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 exercise weights are independent",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 set opens rest modal over existing list",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 modal receives keyboard focus",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 modal controls meet 44px targets",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 paused modal remains paused after adjustments",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 Tab stays trapped in dialog",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 Escape restores series control focus",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 modal preserves underlying session scroll",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 closed rest has reopen indicator",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 reopening keeps paused remaining duration",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 rest duration never becomes negative",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 series completion belongs only to its exercise",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 optional individual view keeps exercise identity",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 modal also overlays individual view",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V4 running rest continues while modal is closed",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 exercise return arrow restores list",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 list return restores calendar origin and date",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 different dates have independent series",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 legs date opens legs fixtures",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 month date is restored by arrow",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 browser Back restores previous calendar route",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 original date retains its own edited series",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 replan preserves the relocated session identity and sets",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 Today defaults to all exercises",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 library exercise has contextual arrow",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 library arrow restores library",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 vision save stays with vision",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 vision text is saved independently",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 vision has long-term direction field",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 goal save stays with measurable goal",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 goal has measurable success criterion",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 goal does not create a victory",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 victory save stays in timeline",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 completed fact has its own timeline",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 victory does not mutate aspiration",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 Sam does not see Alex vision",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 Sam does not see Alex goal",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 Sam does not see Alex victory",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 returning Alex retains vision",
+      "pass": true,
+      "extra": ""
+    }
+  ],
+  "failures": [],
+  "errors": []
+}
