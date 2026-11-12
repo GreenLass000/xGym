@@ -1,58 +1,75 @@
-# Progreso — documento maestro v1
+# Progreso — actualización al documento maestro v1
 
 Plan: `docs/superpowers/plans/2026-11-12-actualizacion-documento-maestro-v1.md`.
 Maestro: `docs/Documento_maestro_APP_entrenamiento_v1.md`.
-Rama: `codex/maestro-v1-sdd`; base anterior al trabajo: `1f2e6cf`.
+Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
-## Estado actual
+## Punto actual
 
-**Entrega A; diseño técnicamente revisado, aprobación visual del usuario PENDIENTE.** No se ha iniciado la tarea 3 ni el desarrollo funcional. La petición de ejecutar el plan y las consultas de estado no equivalen a aprobación visual. El usuario eligió «Revisar el diseño antes de continuar». Falta recibir comentarios o aprobación visual explícita; no iniciar la tarea 3.
+**Entrega A / P6: prototipo corregido tras la revisión visual del usuario, con revisión técnica aprobada. Falta aprobación visual humana.** No se ha iniciado tarea 3 ni desarrollo funcional. Los comentarios y correcciones del usuario no equivalen a aprobación.
 
 | Parte | Estado |
 |---|---|
-| P0 Inventario | Entregables guardados: 61 IDs y cinco estados por ID. |
-| P1 Wireframes móviles | Guardados en dos tamaños. |
-| P2 Diseño móvil | Claro, oscuro, kit y avatar guardados. |
-| P3 Escritorio | Diseños 1280×800 y 1440×900 guardados. |
-| P4 Prototipo | 61 rutas, F01–F10 y variantes en memoria, datos ficticios rotulados. |
-| P5 QA/revisión técnica | 4 Important y 2 Minor corregidos; re-review spec ✅ y calidad aprobada. Un Minor de foco diferido. |
-| P6 Entrega predesarrollo | Lista para presentar; aprobación visual explícita pendiente. |
-| Tarea 2 Viabilidad | Entrega documental revisada en `c6d6d9d`, sin bloqueantes. Tarea global pendiente de pruebas privadas/proveedor/dispositivo. |
-| Tareas 3–17 | Pendientes; respetar condiciones de diseño y proveedor/dispositivo. |
+| P0 Inventario | 61 IDs y cinco estados por pantalla guardados. |
+| P1 Wireframes | Móvil 390×844 y 360×800 guardados. |
+| P2 Diseño móvil | Morado principal confirmado por usuario, claro/oscuro, kit y avatar actualizados. |
+| P3 Escritorio | 1280×800 y 1440×900 guardados. |
+| P4 Prototipo | Calendario, sesiones, modal y Mi espacio corregidos; F01–F10 representados en memoria. |
+| P5 QA y revisión técnica | Revisión del feedback cerrada sin hallazgos abiertos en su alcance; head de diseño `822035b`. |
+| P6 Entrega predesarrollo | Lista para nueva revisión visual del usuario; aprobación pendiente. |
+| Tarea 2 Viabilidad | Documentación revisada en `c6d6d9d`. Tarea global pendiente de pruebas reales/proveedor/dispositivo. |
+| Tareas 3–17 | Pendientes. Respetar condiciones de diseño e integraciones. |
 
-## Artefactos y commits
+## Correcciones visuales confirmadas
 
-- Prototipo: `docs/design/prototype.html` (abrible en navegador, separado de la app).
-- Especificación: `docs/superpowers/specs/2026-11-12-actualizacion-xgym-design.md`.
-- Matriz: `docs/design/screen-state-matrix.md`; QA: `docs/design/review.md`, `docs/design/qa/`.
-- `5bee4e5`: primer checkpoint de seguimiento.
-- `7c6e3f9`: diseño inicial y evidencia.
-- `eb104bb`: correcciones revisadas de propuestas, privacidad, zonas, cuentas, pausa e historial.
-- `c6d6d9d`: matriz de viabilidad y contratos backend/Android, revisados sin bloqueantes.
+- Morado como color principal en ambos temas; azul como máximo secundario. Esta indicación directa prevalece sobre la propuesta cromática anterior; maestro y plan originales se preservan.
+- Seleccionar un día mantiene calendario semanal/mensual y detalle con fecha correcta; enumera todos los ejercicios previstos antes de abrir la sesión. Distingue descanso, omisión y falta de datos.
+- Entrenamiento completo en lista por defecto; vista individual opcional. Ejercicios y días tienen registros independientes, y las flechas/Atrás recuperan fecha, ejercicio y origen correctos. Recolocar una sesión conserva sus series.
+- Descanso en modal sobre la sesión, con pausa, ajustes, Escape, foco, cierre y reapertura sin perder registro o posición.
+- Mi visión: aspiración a largo plazo y versiones. Objetivo: resultado concreto con criterio, plazo, hitos y microacciones. Mini victoria: hecho logrado con fecha/categoría y vínculo opcional a objetivo. Formularios, datos, acciones y estados vacíos propios por cuenta.
+- Editor histórico vinculado a su entidad visible: corregir Press del 9 no altera Peso muerto del 14. Selección mensual distinguible visualmente y mediante ARIA.
 
-## Verificaciones y límites
+## Evidencia vigente y límites
 
-Base de producto: 32/32 pruebas, build y E2E online 390/1440 correctos usando Node24.21.0. Recarga offline de la app existente falla con `net::ERR_INTERNET_DISCONNECTED`; R09 no aprobado. No se han cambiado estos comportamientos de la app.
+- `docs/design/qa/review-round-2-green.json`: **35/35** comprobaciones de los hallazgos de revisión, cero fallos/errores.
+- `docs/design/qa/user-feedback-green.json`: **67/67** comprobaciones de la revisión visual, cero fallos/errores.
+- `docs/design/qa/fix-results.json`: **39/39** regresiones focalizadas, cero fallos/errores.
+- `docs/design/qa/contrast.json`: **25/25** parejas AA, mínimo **5,28:1**. No equivale a auditoría integral WCAG.
+- Un único barrido de **1.220** combinaciones verificó geometría sin desbordes ni controles menores de44px; terminó136/138 por cuatro errores de foco al cerrar T04 desde laboratorio. Se conservó ese resultado, se corrigió la causa y se verificaron después los casos afectados en cuatro tamaños. **No se repitió el barrido general ni se afirma una segunda pasada completa.** `verification-summary.json` explica ambas etapas y la ronda posterior.
+- Base de producto comprobada anteriormente:32/32 pruebas, build y E2E online correctos con Node24.21.0. Recarga offline de la app existente falla; R09 sigue pendiente. No se repitieron suites de producto al cambiar solo diseño/documentación.
 
-Prototipo: RED focalizado 40 checks / 28 fallos → GREEN 40/40; final 85/85 checks y 1.220 renders, cero errores JS/desbordes/controles menores de 44 px en el alcance automatizado. 21 pares de contraste de tokens pasan AA; no equivale a auditoría integral WCAG. Persistencia/cierre real/autenticación/importación/nube/Android/vídeo reales no implementados en el prototipo.
+El prototipo es una demo en memoria: cerrar/recargar reinicia. No acredita persistencia, cuentas reales, sincronización, importación, vídeo real, Android o IA. No se ha cambiado el comportamiento funcional de la app. Capturas/fechas usan español y Europe/Madrid.
 
-Observaciones menores diferidas, no bloqueantes del prototipo/documentación:
+## Artefactos
 
-- P05 debe conservar foco de teclado al cambiar alternativa; atender al implementar o en revisión final.
-- Antes de tarea 13, aclarar `backend/README.md:13`: se prohíben credenciales y tokens privilegiados en cliente; los tokens de sesión del usuario se gestionarán por mecanismo seguro elegido, nunca URL/logs/Git. La redacción actual es demasiado amplia.
+- `docs/design/prototype.html`: abrir directamente en navegador o servir el repositorio por HTTP.
+- `docs/design/review.md`: capturas, pruebas, incidencias y aprobación pendiente.
+- `docs/design/screen-state-matrix.md`: pantallas/estados y recorridos.
+- `docs/superpowers/specs/2026-11-12-actualizacion-xgym-design.md`: especificación actualizada.
+- `docs/integrations/validation-matrix.md`, `backend/README.md`, `android/README.md`: viabilidad y contratos propuestos.
 
-Cambios previos del usuario preservados y respaldados; 11 archivos cotejados byte a byte sin diferencias. No están incluidos en commits nuevos. Maestro y planes anteriores se conservan sin modificación.
+## Commits principales
 
-## Recuperación
+- `5bee4e5`: primer checkpoint.
+- `7c6e3f9`: diseño inicial y QA.
+- `eb104bb`: correcciones iniciales de propuestas, privacidad y cuentas.
+- `c6d6d9d`: viabilidad documental y contratos.
+- `c0e3cd3`: entrega inicial para revisión visual.
+- `71a8520`: feedback visual del usuario (morado/calendario/lista/modal/Mi espacio).
+- `822035b`: identidad histórica, retorno de fecha, vacíos personales y selección mensual; revisión técnica PASS.
 
-Registro detallado: `.superpowers/sdd/2026-11-12-actualizacion-documento-maestro-v1/progress.md`. Misma carpeta contiene briefs, informes, paquetes diff, investigación pública, copia de originales y resultados de preservación. Es scratch ignorado por git; este documento conserva el mapa versionado.
+## Pendientes y recuperación
 
-Al retomar: leer este archivo y el ledger, comprobar `git status` y `git log`, no volver a despachar tareas ya revisadas. Presentar diseño y recoger comentarios: el usuario eligió revisarlo antes de continuar. Si pide cambios, corregir y revisar el diseño. Registrar mensaje/fecha/alcance de aprobación antes de tarea 3. La entrega documental de tarea 2 ya está revisada; no repetirla. No crear subplanes ejecutables de backend/Android sin evidencia previa.
+Registro detallado y artefactos de coordinación: `.superpowers/sdd/2026-11-12-actualizacion-documento-maestro-v1/`. Leer primero `progress.md`. Brief literal de feedback: `user-visual-feedback-brief.md`; implementación y fix: `user-visual-feedback-report.md`; revisión inicial: `user-visual-feedback-review.md`; cierre técnico: `user-visual-feedback-rereview-2.md`. Hay backups del trabajo previo y paquetes diff. Este workspace es scratch ignorado; el documento actual conserva el mapa versionado.
 
-Las consultas del usuario sobre algoritmo, biblioteca vídeo+JSON y fases se respondieron sin cambiar alcance: motor local en tarea 6, biblioteca recursiva preservada en 5, IA opcional 16. No hubo aprobación visual.
+Al retomar, comprobar git status/log y no repetir trabajo ya revisado. Presentar versión corregida. Si el usuario pide cambios, aplicarlos con revisión scoped y guardar evidencia. **Solo si aprueba explícitamente, registrar mensaje/fecha/alcance en review.md y ledger, y después iniciar tarea3 con SDD.** Todavía no se ha concedido esa aprobación.
 
-## Viabilidad y condiciones externas
+La biblioteca recursiva de vídeo+JSON/etiquetas se conserva para tarea5 y el motor local se implementará en6; IA opcional en16. No se han cambiado ni desarrollado esos módulos ahora.
 
-Matriz: `docs/integrations/validation-matrix.md`; contratos: `backend/README.md`, `android/README.md`. No hay acceso Harbiz ni fichero real, teléfono ni proyecto/proveedor verificado ni vídeo autorizado en esta sesión. No se han creado subplanes ejecutables prematuros ni habilitado integraciones. Estas carencias no son validaciones aprobadas.
+No hay sesión Harbiz/fichero real, teléfono, proveedor probado/seleccionado ni vídeo autorizado en esta sesión. No crear subplanes ejecutables ni habilitar integraciones sin sus pruebas. No declarar toda la tarea2 ni todo el maestro completados.
 
-El núcleo local puede seguir tras aprobación visual conforme al plan; backend/Android y las pruebas reales deben cumplir sus propias condiciones. No describir todo el maestro como implementado ni toda la tarea 2 como completada.
+Observaciones menores anteriores fuera del feedback actual: conservar foco al cambiar alternativa P05 al implementar/revisión final; aclarar antes de tarea13 la distinción entre tokens de sesión y credenciales privilegiadas en backend/README.md:13. No son nuevos hallazgos de esta revisión.
+
+Los cambios previos del usuario siguen fuera de los commits nuevos y se conservan con copia; maestro, planes, biblioteca y archivos de producto no se han sustituido. No resetear ni limpiar la base sucia.
+
+Verificación de cierre: 11 archivos originales comparados byte a byte con la copia inicial, sin diferencias. Los cambios desde c0e3cd3 están limitados a diseño/spec; evidencia GREEN 35/35,67/67 y39/39 confirmada en archivos, sin repetir suites.
