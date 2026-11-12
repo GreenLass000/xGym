@@ -16,7 +16,7 @@ Entorno: Node 24.21.0, Playwright Core 1.60.0, Chromium 148 instalado mediante e
 
 [Script de QA de diseño](qa/check-design.mjs) · [Resultado detallado](qa/results.json) · [Contrastes calculados](qa/contrast.json). Estos archivos son evidencia del prototipo, adicionales a los cuatro entregables; no amplían los tests de producto.
 
-La pasada final comprueba 61 IDs × 5 estados × 4 tamaños = **1.220 combinaciones en modo claro**, sin scroll horizontal ni controles de formulario/botón visibles menores de 44×44 px. Los checkbox de 22 px se encuentran dentro de etiquetas clicables ≥44 px. Comprueba también navegación real de F01–F10, tres series conservadas al alternar vistas, descanso automático, reapertura simulada, permisos y revocación, alarma que bloquea recomendaciones, validación manual de vídeo, informe parcial, conflicto y recuperación, búsqueda, favoritos 4–5, teclado/Enter, foco y ausencia de storage/workers. **Resultado final: 48/48 checks, 0 fallos, 0 errores JavaScript, 0 desbordes y 0 controles por debajo del mínimo. Chromium 148.0.7778.96; ejecución 2026-11-12T21:44:23.923Z.** El resultado JSON registra cada aserción.
+La pasada final comprueba 61 IDs × 5 estados × 4 tamaños = **1.220 combinaciones en modo claro**, sin scroll horizontal ni controles de formulario/botón visibles menores de 44×44 px. Los checkbox de 22 px se encuentran dentro de etiquetas clicables ≥44 px. Comprueba también navegación real de F01–F10, tres series conservadas al alternar vistas, descanso automático, reapertura simulada, permisos y revocación, alarma que bloquea recomendaciones, validación manual de vídeo, informe parcial, conflicto y recuperación, búsqueda, favoritos 4–5, teclado/Enter, foco y ausencia de storage/workers. **Resultado de la entrega inicial (commit7c6e3f9): 48/48 checks, 0 fallos, 0 errores JavaScript, 0 desbordes y 0 controles por debajo del mínimo. Chromium 148.0.7778.96; ejecución 2026-11-12T21:44:23.923Z.** El resultado JSON registra cada aserción.
 
 El cálculo WCAG de luminancia sobre **21 parejas de texto/fondo** pasa 4,5:1 en todas; mínimo **5,46:1**. Se ajustaron verdes y morados de texto y se mantuvo coral decorativo. Los gráficos usan datos/etiquetas y las ausencias llevan «sin datos». Este control de tokens y foco no equivale a una auditoría WCAG completa con tecnologías de asistencia; esa validación sigue pendiente.
 
@@ -71,3 +71,21 @@ F01 usa acceso de demostración y consentimiento independiente; ningún correo o
 | Desarrollo autorizado por esta revisión | **No. Tarea3 bloqueada hasta aprobación explícita** |
 
 Para registrar aprobación deberá citarse el mensaje del usuario, fecha y alcance, junto con cambios solicitados o exclusiones. Solicitar el plan o producir este diseño no equivale a aprobarlo.
+
+
+## Corrección de revisión · ronda1
+
+Los cuatro Important y los dos Minor de la revisión técnica se reprodujeron mediante regresiones UI. Evidencia [RED](qa/red-results.json):40checks y28fallos, sin errores de navegador, antes de modificar el prototipo. Evidencia [GREEN focalizado](qa/fix-results.json):40/40checks,0fallos. Son ejecuciones focalizadas, sin barrido de1.220 renders; algunas etiquetas heredadas del encabezado de esos snapshots no representan un barrido. El script actual solo registra esas aserciones geométricas cuando realmente ejecuta el barrido.
+
+| Hallazgo | Corrección concreta |
+|---|---|
+| Important1 · elección/calendario | A mueve superior a viernes y piernas a domingo; B deja dos sesiones y retira jueves; C marca jueves omitida y conserva sábado/domingo. Cambiar selector cambia antes/después. Aprobar actualiza un único plan de la cuenta usado por Inicio, mini semana, semana y detalle del jueves; cancelar no cambia ese plan. Se conserva la versión anterior explícita. |
+| Important2 · consentimiento | Sueño, pasos/distancia y FC tienen tres estados independientes por cuenta. La vista de cada dato respeta su permiso; FC concedida sin lecturas no inventa valores. Privacidad «desactivado» oculta contenido y controles de registro de sueño/ciclo/diario y los handlers impiden guardar. |
+| Important3 · región | Solo hombro dispone de comodín en esta muestra. Rodilla, cadera, espalda y pantorrilla muestran «Sin opción validada para esta zona», sin vídeos de hombros; descanso sigue disponible y la alarma bloquea la recomendación. |
+| Important4 · cuentas | Zona, frente/espalda, alarma, registro/valoración, modo, plan/propuesta, permisos, importación y decisión de vídeo pertenecen al objeto de su cuenta en memoria. Sam no hereda decisiones de Alex; volver a Alex recupera su contexto. El cambio también detiene el reloj de la vista anterior. |
+| Minor1 · reloj | Estado explícito de pausa; editar +/-15 no reinicia el intervalo. Regresión verifica el valor después de1,2s. |
+| Minor2 · historial | Registro conserva zona/subzona, tipo, intensidad, fecha, nota y valoración elegida. C04 muestra los valores exactos de esa cuenta; sin registro muestra ausencia honesta. |
+
+La aprobación humana sigue pendiente. Las correcciones solo afectan al prototipo en memoria: no crean app, backend, servicios ni almacenamiento real.
+
+**Verificación final de la ronda:** 85/85 checks;1.220 renders;0 fallos,0 errores JavaScript,0 desbordes y0 controles por debajo del mínimo. Chromium148.0.7778.96;2026-11-12T21:57:25.276Z. Se ejecutó una sola vez el barrido completo tras el refactor; incluye las regresiones de las seis observaciones además de los recorridos anteriores. Los21 pares de contraste no cambiaron y conservan su medición previa; no se amplía la afirmación a WCAG integral.

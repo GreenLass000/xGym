@@ -1,0 +1,238 @@
+{
+  "runAt": "2026-11-12T21:53:19.408Z",
+  "browser": "148.0.7778.96",
+  "focused": true,
+  "checks": [
+    {
+      "name": "61 screen IDs",
+      "pass": true,
+      "extra": "61"
+    },
+    {
+      "name": "No horizontal overflow across 1,220 screen/state/viewport renders",
+      "pass": true,
+      "extra": "[]"
+    },
+    {
+      "name": "Controls at least 44×44 across 1,220 renders",
+      "pass": true,
+      "extra": "[]"
+    },
+    {
+      "name": "No browser runtime errors",
+      "pass": true,
+      "extra": "[]"
+    },
+    {
+      "name": "R1 proposal A has its own after preview",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "R1 proposal A updates every calendar day",
+      "pass": false,
+      "extra": "P01 / PLAN · ALEX DEMO\nCalendario semanal\n\n9–15 noviembre 2026 · Fuerza y recuperación\n\nL\n9\nFuerza\nM\n10\nDesc.\nX\n11\nDesc.\nJ\n12\nFuerza\nV\n13\nDesc.\nS\n14\nFuerza\nD\n15\nDesc.\nViernes · Tren superior\n\n42 min · Gimnasio · Propuesta aprobada\n\nVer\nSábado · Piernas\n\n38 min · Gimnasio\n\nVer\nDomingo · Descanso\n\nPlanificado · Sin penalización\n\nVer\nVista mensual\nPlanificar semana\nBloques\nPlantillas\nEntrenamiento, movilidad y recuperación son módulos independientes. Puedes combinarlos voluntariamente.\nMás · Todos los apartados"
+    },
+    {
+      "name": "R1 proposal A removes moved/reduced/omitted session from Today",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R1 proposal A updates Sunday rest message",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R1 proposal B has its own after preview",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R1 proposal B updates every calendar day",
+      "pass": false,
+      "extra": "P01 / PLAN · ALEX DEMO\nCalendario semanal\n\n9–15 noviembre 2026 · Fuerza y recuperación\n\nL\n9\nFuerza\nM\n10\nDesc.\nX\n11\nDesc.\nJ\n12\nFuerza\nV\n13\nDesc.\nS\n14\nFuerza\nD\n15\nDesc.\nViernes · Tren superior\n\n42 min · Gimnasio · Propuesta aprobada\n\nVer\nSábado · Piernas\n\n38 min · Gimnasio\n\nVer\nDomingo · Descanso\n\nPlanificado · Sin penalización\n\nVer\nVista mensual\nPlanificar semana\nBloques\nPlantillas\nEntrenamiento, movilidad y recuperación son módulos independientes. Puedes combinarlos voluntariamente.\nMás · Todos los apartados"
+    },
+    {
+      "name": "R1 proposal B removes moved/reduced/omitted session from Today",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R1 proposal C has its own after preview",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R1 proposal C updates every calendar day",
+      "pass": false,
+      "extra": "P01 / PLAN · ALEX DEMO\nCalendario semanal\n\n9–15 noviembre 2026 · Fuerza y recuperación\n\nL\n9\nFuerza\nM\n10\nDesc.\nX\n11\nDesc.\nJ\n12\nFuerza\nV\n13\nDesc.\nS\n14\nFuerza\nD\n15\nDesc.\nViernes · Tren superior\n\n42 min · Gimnasio · Propuesta aprobada\n\nVer\nSábado · Piernas\n\n38 min · Gimnasio\n\nVer\nDomingo · Descanso\n\nPlanificado · Sin penalización\n\nVer\nVista mensual\nPlanificar semana\nBloques\nPlantillas\nEntrenamiento, movilidad y recuperación son módulos independientes. Puedes combinarlos voluntariamente.\nMás · Todos los apartados"
+    },
+    {
+      "name": "R1 proposal C removes moved/reduced/omitted session from Today",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R1 cancel preserves original Thursday workout",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "R2 sleep consent remains independent",
+      "pass": false,
+      "extra": "[true,true,false]"
+    },
+    {
+      "name": "R2 sleep does not expose unconsented sleep",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "R2 sleep does not expose unconsented steps",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R2 steps consent remains independent",
+      "pass": false,
+      "extra": "[true,true,false]"
+    },
+    {
+      "name": "R2 steps does not expose unconsented sleep",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R2 steps does not expose unconsented steps",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "R2 heart consent remains independent",
+      "pass": false,
+      "extra": "[false,false,false]"
+    },
+    {
+      "name": "R2 heart does not expose unconsented sleep",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "R2 heart does not expose unconsented steps",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "R2 sleep off hides private content",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R2 sleep off disables recording",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R2 cycle off hides private content",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R2 cycle off disables recording",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R2 journal off hides private content",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R2 journal off disables recording",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R3 knee offers honest absence rather than shoulder recommendation",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R3 wildcard catalog respects selected knee context",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R6 history shows actual pain type, intensity and selected result",
+      "pass": false,
+      "extra": "C04 / MI CUERPO · ALEX DEMO\nHistorial de molestias\n\nObserva la evolución, sin sacar conclusiones médicas.\n\nRodilla derecha · últimos 7 días\nLun\nMar\nMié\nJue\n\nIntensidad registrada /10: 6, 4.5, sin datos, 3 · Cuenta demo · Sin diagnóstico.\n\nHoy · Tensión 3/10\n\nResultado de comodín: registrado por ti\n\nVer\nRegistrar otra zona\nRelación temporal con actividad\nMás · Todos los apartados"
+    },
+    {
+      "name": "R4 Sam does not see Alex pain context/result",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R4 Sam has no Alex video decision",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R4 Sam has no Alex import acceptance",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R4 Alex context/result return with Alex account",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "R4 Alex video decision retained on return",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "R4 Alex import decision retained on return",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "R5 paused timer remains paused after plus/minus adjustments",
+      "pass": false,
+      "extra": ""
+    }
+  ],
+  "failures": [
+    "R1 proposal A updates every calendar day: P01 / PLAN · ALEX DEMO\nCalendario semanal\n\n9–15 noviembre 2026 · Fuerza y recuperación\n\nL\n9\nFuerza\nM\n10\nDesc.\nX\n11\nDesc.\nJ\n12\nFuerza\nV\n13\nDesc.\nS\n14\nFuerza\nD\n15\nDesc.\nViernes · Tren superior\n\n42 min · Gimnasio · Propuesta aprobada\n\nVer\nSábado · Piernas\n\n38 min · Gimnasio\n\nVer\nDomingo · Descanso\n\nPlanificado · Sin penalización\n\nVer\nVista mensual\nPlanificar semana\nBloques\nPlantillas\nEntrenamiento, movilidad y recuperación son módulos independientes. Puedes combinarlos voluntariamente.\nMás · Todos los apartados",
+    "R1 proposal A removes moved/reduced/omitted session from Today: ",
+    "R1 proposal A updates Sunday rest message: ",
+    "R1 proposal B has its own after preview: ",
+    "R1 proposal B updates every calendar day: P01 / PLAN · ALEX DEMO\nCalendario semanal\n\n9–15 noviembre 2026 · Fuerza y recuperación\n\nL\n9\nFuerza\nM\n10\nDesc.\nX\n11\nDesc.\nJ\n12\nFuerza\nV\n13\nDesc.\nS\n14\nFuerza\nD\n15\nDesc.\nViernes · Tren superior\n\n42 min · Gimnasio · Propuesta aprobada\n\nVer\nSábado · Piernas\n\n38 min · Gimnasio\n\nVer\nDomingo · Descanso\n\nPlanificado · Sin penalización\n\nVer\nVista mensual\nPlanificar semana\nBloques\nPlantillas\nEntrenamiento, movilidad y recuperación son módulos independientes. Puedes combinarlos voluntariamente.\nMás · Todos los apartados",
+    "R1 proposal B removes moved/reduced/omitted session from Today: ",
+    "R1 proposal C has its own after preview: ",
+    "R1 proposal C updates every calendar day: P01 / PLAN · ALEX DEMO\nCalendario semanal\n\n9–15 noviembre 2026 · Fuerza y recuperación\n\nL\n9\nFuerza\nM\n10\nDesc.\nX\n11\nDesc.\nJ\n12\nFuerza\nV\n13\nDesc.\nS\n14\nFuerza\nD\n15\nDesc.\nViernes · Tren superior\n\n42 min · Gimnasio · Propuesta aprobada\n\nVer\nSábado · Piernas\n\n38 min · Gimnasio\n\nVer\nDomingo · Descanso\n\nPlanificado · Sin penalización\n\nVer\nVista mensual\nPlanificar semana\nBloques\nPlantillas\nEntrenamiento, movilidad y recuperación son módulos independientes. Puedes combinarlos voluntariamente.\nMás · Todos los apartados",
+    "R1 proposal C removes moved/reduced/omitted session from Today: ",
+    "R2 sleep consent remains independent: [true,true,false]",
+    "R2 sleep does not expose unconsented steps: ",
+    "R2 steps consent remains independent: [true,true,false]",
+    "R2 steps does not expose unconsented sleep: ",
+    "R2 heart consent remains independent: [false,false,false]",
+    "R2 sleep off hides private content: ",
+    "R2 sleep off disables recording: ",
+    "R2 cycle off hides private content: ",
+    "R2 cycle off disables recording: ",
+    "R2 journal off hides private content: ",
+    "R2 journal off disables recording: ",
+    "R3 knee offers honest absence rather than shoulder recommendation: ",
+    "R3 wildcard catalog respects selected knee context: ",
+    "R6 history shows actual pain type, intensity and selected result: C04 / MI CUERPO · ALEX DEMO\nHistorial de molestias\n\nObserva la evolución, sin sacar conclusiones médicas.\n\nRodilla derecha · últimos 7 días\nLun\nMar\nMié\nJue\n\nIntensidad registrada /10: 6, 4.5, sin datos, 3 · Cuenta demo · Sin diagnóstico.\n\nHoy · Tensión 3/10\n\nResultado de comodín: registrado por ti\n\nVer\nRegistrar otra zona\nRelación temporal con actividad\nMás · Todos los apartados",
+    "R4 Sam does not see Alex pain context/result: ",
+    "R4 Sam has no Alex video decision: ",
+    "R4 Sam has no Alex import acceptance: ",
+    "R4 Alex context/result return with Alex account: ",
+    "R5 paused timer remains paused after plus/minus adjustments: "
+  ],
+  "errors": []
+}

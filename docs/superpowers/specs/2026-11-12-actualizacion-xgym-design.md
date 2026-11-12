@@ -78,3 +78,8 @@ Desde I01 → T02 hay **una acción**, salvo contexto declarado. Alternar T02/T0
 Cada ruta equivale al ID maestro y cada estado es seleccionable. Formularios muestran unidades, fuente y diferencia entre confirmado/pendiente. Los nombres «demo», «ficticio» y «simulación» deben retirarse solo cuando haya resultados reales y pruebas de cada adaptador. Las futuras escrituras requieren ID estable por serie, fuente inmutable de importación, revisión/versionado, autorización por cuenta y consentimiento granular.
 
 El diseño está preparado para revisión del usuario. Aprobar requiere una respuesta explícita que registre fecha, alcance (identidad, navegación, 61 pantallas y flujos) y cambios solicitados. **No existe esa aprobación todavía. No habilitar tarea 3 ni desarrollo por haber recibido este entregable.** La evidencia de QA y las limitaciones se registran en review.md.
+
+
+## Ajustes tras revisión técnica · ronda1
+
+Las decisiones de plan A/B/C modifican coherentemente la propuesta, la semana y Hoy solo tras aprobación; el jueves pasa respectivamente a descanso, descanso u omisión. Los tres permisos del conector (sueño, pasos/distancia y FC) son independientes. Desactivar sueño/ciclo/diario en O06 bloquea su contenido y registro aunque se conserve la elección del conector. El contexto corporal y decisiones de plan, importación y vídeo pertenecen a cada cuenta demo. Para zonas sin comodín de muestra validado se presenta ausencia explícita y descanso. El historial conserva tipo/intensidad y resultado exactos en memoria; ajustar descanso no revoca una pausa. Evidencia RED/GREEN y revisión detalladas en review.md.
