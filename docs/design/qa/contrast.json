@@ -1,146 +1,174 @@
 [
   {
-    "label": "Claro: cuerpo/fondo",
+    "label": "Claro · texto/fondo",
     "foreground": "#262b3b",
     "background": "#fafafc",
     "ratio": 13.51,
     "AA": true
   },
   {
-    "label": "Claro: secundario/papel",
+    "label": "Claro · secundario/papel",
     "foreground": "#596176",
     "background": "#ffffff",
     "ratio": 6.18,
     "AA": true
   },
   {
-    "label": "Claro: CTA",
+    "label": "Claro · CTA morado",
     "foreground": "#ffffff",
-    "background": "#3552b8",
-    "ratio": 6.88,
+    "background": "#6b3fa0",
+    "ratio": 7.38,
     "AA": true
   },
   {
-    "label": "Claro: azul/suave",
-    "foreground": "#3552b8",
-    "background": "#e8efff",
-    "ratio": 5.97,
+    "label": "Claro · foco/activo",
+    "foreground": "#6b3fa0",
+    "background": "#f2eafb",
+    "ratio": 6.31,
     "AA": true
   },
   {
-    "label": "Claro: morado/lavanda",
+    "label": "Claro · personal/lavanda",
     "foreground": "#685096",
     "background": "#f1edfa",
     "ratio": 5.74,
     "AA": true
   },
   {
-    "label": "Claro: cálido/melocotón",
+    "label": "Claro · cálido",
     "foreground": "#7c3f28",
     "background": "#fce8df",
     "ratio": 6.83,
     "AA": true
   },
   {
-    "label": "Claro: confirmado",
+    "label": "Claro · confirmación",
     "foreground": "#176d63",
     "background": "#e7f4ef",
     "ratio": 5.46,
     "AA": true
   },
   {
-    "label": "Claro: texto/azul suave",
+    "label": "Claro · texto/lavanda primaria",
     "foreground": "#262b3b",
-    "background": "#e8efff",
-    "ratio": 12.22,
+    "background": "#f2eafb",
+    "ratio": 12.03,
     "AA": true
   },
   {
-    "label": "Claro: texto/lavanda",
-    "foreground": "#262b3b",
-    "background": "#f1edfa",
-    "ratio": 12.23,
+    "label": "Claro · secundario/lavanda primaria",
+    "foreground": "#596176",
+    "background": "#f2eafb",
+    "ratio": 5.28,
     "AA": true
   },
   {
-    "label": "Oscuro: cuerpo/fondo",
+    "label": "Claro · cuerpo/papel",
+    "foreground": "#262b3b",
+    "background": "#ffffff",
+    "ratio": 14.08,
+    "AA": true
+  },
+  {
+    "label": "Oscuro · texto/fondo",
     "foreground": "#f1f3fb",
     "background": "#151a29",
     "ratio": 15.64,
     "AA": true
   },
   {
-    "label": "Oscuro: secundario/papel",
+    "label": "Oscuro · secundario/papel",
     "foreground": "#bcc5de",
     "background": "#1e2639",
     "ratio": 8.75,
     "AA": true
   },
   {
-    "label": "Oscuro: CTA",
-    "foreground": "#14224d",
-    "background": "#aabfff",
-    "ratio": 8.5,
+    "label": "Oscuro · CTA morado",
+    "foreground": "#2a1941",
+    "background": "#d3b7ff",
+    "ratio": 9.12,
     "AA": true
   },
   {
-    "label": "Oscuro: activo",
-    "foreground": "#aabfff",
-    "background": "#2c3b62",
-    "ratio": 6.08,
+    "label": "Oscuro · foco/activo",
+    "foreground": "#d3b7ff",
+    "background": "#3a2a52",
+    "ratio": 7.34,
     "AA": true
   },
   {
-    "label": "Oscuro: cálido",
+    "label": "Oscuro · cálido",
     "foreground": "#ffceb9",
     "background": "#4d352f",
     "ratio": 7.92,
     "AA": true
   },
   {
-    "label": "Oscuro: confirmado",
+    "label": "Oscuro · confirmación",
     "foreground": "#a6e5d2",
     "background": "#25453d",
     "ratio": 7.39,
     "AA": true
   },
   {
-    "label": "Oscuro: secundario/azul suave",
+    "label": "Oscuro · secundario/lavanda primaria",
     "foreground": "#bcc5de",
-    "background": "#2c3b62",
-    "ratio": 6.38,
+    "background": "#3a2a52",
+    "ratio": 7.46,
     "AA": true
   },
   {
-    "label": "Oscuro: secundario/lavanda",
+    "label": "Oscuro · secundario/lavanda personal",
     "foreground": "#bcc5de",
     "background": "#332d48",
     "ratio": 7.57,
     "AA": true
   },
   {
-    "label": "Oscuro: secundario/melocotón",
+    "label": "Oscuro · secundario/melocotón",
     "foreground": "#bcc5de",
     "background": "#4d352f",
     "ratio": 6.53,
     "AA": true
   },
   {
-    "label": "Vídeo: texto",
-    "foreground": "#e8efff",
-    "background": "#202f60",
-    "ratio": 11.13,
+    "label": "Oscuro · calendario seleccionado",
+    "foreground": "#1e2639",
+    "background": "#d3b7ff",
+    "ratio": 8.61,
     "AA": true
   },
   {
-    "label": "Vídeo oscuro: texto",
-    "foreground": "#e8efff",
+    "label": "Vídeo · texto",
+    "foreground": "#f2eafb",
+    "background": "#342545",
+    "ratio": 11.99,
+    "AA": true
+  },
+  {
+    "label": "Vídeo oscuro · texto",
+    "foreground": "#f2eafb",
     "background": "#0f1830",
-    "ratio": 15.27,
+    "ratio": 15.03,
     "AA": true
   },
   {
-    "label": "Wireframe: texto",
+    "label": "Modal claro · texto/papel",
+    "foreground": "#262b3b",
+    "background": "#ffffff",
+    "ratio": 14.08,
+    "AA": true
+  },
+  {
+    "label": "Modal oscuro · texto/papel",
+    "foreground": "#f1f3fb",
+    "background": "#1e2639",
+    "ratio": 13.62,
+    "AA": true
+  },
+  {
+    "label": "Wireframe · texto",
     "foreground": "#202020",
     "background": "#f1f1f1",
     "ratio": 14.43,

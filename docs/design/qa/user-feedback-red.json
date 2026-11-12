@@ -1,0 +1,188 @@
+{
+  "runAt": "2026-11-12T22:28:17.042Z",
+  "browser": "148.0.7778.96",
+  "focused": true,
+  "checks": [
+    {
+      "name": "V1 purple primary in light",
+      "pass": false,
+      "extra": "rgb(53, 82, 184)"
+    },
+    {
+      "name": "V1 purple primary in dark",
+      "pass": false,
+      "extra": "rgb(170, 191, 255)"
+    },
+    {
+      "name": "V2 week stays visible after selecting 2026-11-09",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V2 selected date detail is 2026-11-09",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V2 week stays visible after selecting 2026-11-10",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V2 selected date detail is 2026-11-10",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V2 rest day has no fake session",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 week stays visible after selecting 2026-11-12",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V2 selected date detail is 2026-11-12",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V2 month remains visible with day detail",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V2 Saturday detail shows correct legs fixture",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V2 unrepresented date shows honest absence",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V3 day opens full session list by default",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V3 all three exercise identities are represented",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V3 exercise independence / contextual arrows require individual nodes",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V4 accessible rest modal required",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V3 Today defaults to all exercises",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V3 library exercise has contextual arrow",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V5 vision save stays with vision",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V5 vision text is saved independently",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V5 vision has long-term direction field",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V5 goal save stays with measurable goal",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V5 goal has measurable success criterion",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V5 goal does not create a victory",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 victory save stays in timeline",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 completed fact has its own timeline",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V5 victory does not mutate aspiration",
+      "pass": false,
+      "extra": ""
+    },
+    {
+      "name": "V5 Sam does not see Alex vision",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 Sam does not see Alex goal",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 Sam does not see Alex victory",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "V5 returning Alex retains vision",
+      "pass": false,
+      "extra": ""
+    }
+  ],
+  "failures": [
+    "V1 purple primary in light",
+    "V1 purple primary in dark",
+    "V2 week stays visible after selecting 2026-11-09",
+    "V2 selected date detail is 2026-11-09",
+    "V2 week stays visible after selecting 2026-11-10",
+    "V2 selected date detail is 2026-11-10",
+    "V2 week stays visible after selecting 2026-11-12",
+    "V2 month remains visible with day detail",
+    "V2 Saturday detail shows correct legs fixture",
+    "V2 unrepresented date shows honest absence",
+    "V3 all three exercise identities are represented",
+    "V3 exercise independence / contextual arrows require individual nodes",
+    "V4 accessible rest modal required",
+    "V3 Today defaults to all exercises",
+    "V3 library exercise has contextual arrow",
+    "V5 vision save stays with vision",
+    "V5 vision text is saved independently",
+    "V5 vision has long-term direction field",
+    "V5 goal save stays with measurable goal",
+    "V5 goal has measurable success criterion",
+    "V5 completed fact has its own timeline",
+    "V5 victory does not mutate aspiration",
+    "V5 returning Alex retains vision"
+  ],
+  "errors": []
+}

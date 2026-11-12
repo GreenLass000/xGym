@@ -1,0 +1,49 @@
+{
+  "status": "passed_after_scoped_modal_focus_recheck",
+  "base": "c0e3cd3",
+  "fullSweep": {
+    "artifact": "user-feedback-full-before-focus-fix.json",
+    "runAt": "2026-11-12T22:40:13.273Z",
+    "renders": 1220,
+    "checks": 138,
+    "passed": 136,
+    "failedBeforeFocusFix": 2,
+    "runtimeErrorsBeforeFocusFix": 4,
+    "horizontalOverflow": 0,
+    "smallControls": 0
+  },
+  "scopedFinal": {
+    "artifact": "user-feedback-green.json",
+    "runAt": "2026-11-12T22:45:04.365Z",
+    "checks": 67,
+    "failures": [],
+    "errors": [],
+    "includes": [
+      "T04 laboratory close/focus in four sizes",
+      "modal horizontal bounds in four sizes",
+      "all user visual-feedback requirements",
+      "calendar detail summaries",
+      "independent exercises/dates and relocated session",
+      "two accounts"
+    ]
+  },
+  "priorRegressionFocused": {
+    "artifact": "fix-results.json",
+    "checks": 39,
+    "failures": [],
+    "errors": []
+  },
+  "contrast": {
+    "artifact": "contrast.json",
+    "pairs": 25,
+    "AA": 25,
+    "minimum": 5.28
+  },
+  "notes": [
+    "Only one full 1220-render sweep was performed.",
+    "Four empty-focus-selector errors in laboratory T04 were fixed and rechecked with targeted cases; the full failed artifact is preserved unchanged.",
+    "No claim that a second full sweep was run after the fix.",
+    "Final affected screenshots use Spanish browser locale, locale environment and Europe/Madrid timezone.",
+    "Human approval remains pending; task 3 is not authorized."
+  ]
+}

@@ -1,91 +1,69 @@
 # Revisión del diseño XGym v1
 
-**Diseño preparado para revisión. Aprobación del usuario PENDIENTE.** No se inicia tarea 3 ni desarrollo de la aplicación.
+**Revisión visual del usuario implementada. Aprobación humana PENDIENTE.** Esta entrega es un prototipo de diseño separado. No autoriza tarea3 ni desarrollo de la aplicación.
 
-[Prototipo navegable](prototype.html) · [Especificación y decisiones](../superpowers/specs/2026-11-12-actualizacion-xgym-design.md) · [61 pantallas y estados](screen-state-matrix.md).
+[Prototipo](prototype.html) · [Especificación](../superpowers/specs/2026-11-12-actualizacion-xgym-design.md) · [61 pantallas/estados](screen-state-matrix.md).
 
-Para explorar: abrir `prototype.html` directamente o servir el repositorio por HTTP. El laboratorio del pie permite elegir 61 IDs, cinco estados, claro/oscuro/wireframe y F01–F10. Los botones internos permiten recorrer consentimiento, aprobación de plan, series/descanso, alarma, importación parcial, vídeo pendiente, revocación de permisos, conflicto y cambio de cuenta. El recorrido «siguiente» es una guía de revisión; no ejecuta ni aprueba decisiones en nombre del usuario.
+## Cambios vigentes por indicación del usuario
 
-## Evidencia y reproducción
+- **Morado principal:** #6B3FA0 en claro y #D3B7FF en oscuro para CTA, marca, foco, activo y calendario. Se mantienen lavandas y acentos cálidos. La indicación directa prevalece sobre el rol azul sugerido anterior; maestro y planes se conservan intactos.
+- **Calendario con detalle:** seleccionar una fecha conserva semana o mes visible y muestra P03 junto al calendario en escritorio o debajo en móvil. 9–15 noviembre usan el plan de muestra; los demás días muestran ausencia explícita. Descansos/omisiones no abren un entrenamiento ficticio. Flechas y Atrás restauran fecha y origen.
+- **Sesión completa:** Inicio, día y ficha abren T03 con tres ejercicios identificados y sus nueve series. T02 es una vista opcional. Tren superior y piernas tienen fixtures distintos; fechas distintas no comparten series. Recolocar una sesión conserva sus mismas series en la nueva fecha y el origen de muestra.
+- **Descanso modal:** completar una serie abre T04 como dialog sobre T02/T03, sin cambiar la vista ni su scroll. Tiene nombre/descripción, foco atrapado, cierre/Escape, retorno al marcador, pausa, +/-15 y límite cero. Cerrar mantiene el reloj y el indicador permite reabrirlo. No se acredita temporización en segundo plano del sistema operativo.
+- **Tres conceptos personales:** D02 guarda aspiración/horizonte/versiones sin saltar; D03 guarda resultado medible, fecha, hitos y progreso sin crear victoria; D04 registra un hecho logrado en su propia línea temporal, con vínculo opcional. D01 los presenta por separado. Los tres conservan su propio estado por cuenta en memoria.
 
-Entorno: Node 24.21.0, Playwright Core 1.60.0, Chromium 148 instalado mediante el CLI ya presente (sin modificar dependencias). Servidor local `python3 -m http.server 4176 --bind 127.0.0.1`. Ejecutar desde la raíz:
+## Cómo revisar
+
+Abrir `prototype.html` directamente o servir el repositorio por HTTP. El laboratorio inferior permite elegir61 IDs, cinco estados, claro/oscuro/wireframe y F01–F10. Seleccionar T04 en laboratorio abre un modal sobre una sesión de muestra; cerrar permite explorar la vista subyacente. El siguiente paso del recorrido es una guía y no aprueba decisiones en nombre del usuario.
+
+Pruebas reproducibles desde la raíz:
 
 ```bash
+python3 -m http.server 4176 --bind 127.0.0.1
+/home/marcos/.nvm/versions/node/v24.21.0/bin/node docs/design/qa/user-visual-feedback.mjs
+/home/marcos/.nvm/versions/node/v24.21.0/bin/node docs/design/qa/check-design.mjs --focused
+/home/marcos/.nvm/versions/node/v24.21.0/bin/node docs/design/qa/check-contrast.mjs
 /home/marcos/.nvm/versions/node/v24.21.0/bin/node docs/design/qa/check-design.mjs
 ```
 
-[Script de QA de diseño](qa/check-design.mjs) · [Resultado detallado](qa/results.json) · [Contrastes calculados](qa/contrast.json). Estos archivos son evidencia del prototipo, adicionales a los cuatro entregables; no amplían los tests de producto.
+El servidor debe estar disponible antes de los comandos de navegador. Entorno: Node24.21.0, Playwright Core1.60.0, Chromium148.0.7778.96. QA usa locale es-ES, zona Europe/Madrid, flags de idioma y entorno es_ES para que también los controles nativos de fecha se muestren en español; se conserva almacenamiento ISO. No se modificaron dependencias ni tests de producto. Todos los datos son ficticios.
 
-La pasada final comprueba 61 IDs × 5 estados × 4 tamaños = **1.220 combinaciones en modo claro**, sin scroll horizontal ni controles de formulario/botón visibles menores de 44×44 px. Los checkbox de 22 px se encuentran dentro de etiquetas clicables ≥44 px. Comprueba también navegación real de F01–F10, tres series conservadas al alternar vistas, descanso automático, reapertura simulada, permisos y revocación, alarma que bloquea recomendaciones, validación manual de vídeo, informe parcial, conflicto y recuperación, búsqueda, favoritos 4–5, teclado/Enter, foco y ausencia de storage/workers. **Resultado de la entrega inicial (commit7c6e3f9): 48/48 checks, 0 fallos, 0 errores JavaScript, 0 desbordes y 0 controles por debajo del mínimo. Chromium 148.0.7778.96; ejecución 2026-11-12T21:44:23.923Z.** El resultado JSON registra cada aserción.
+## Evidencia de esta revisión
 
-El cálculo WCAG de luminancia sobre **21 parejas de texto/fondo** pasa 4,5:1 en todas; mínimo **5,46:1**. Se ajustaron verdes y morados de texto y se mantuvo coral decorativo. Los gráficos usan datos/etiquetas y las ausencias llevan «sin datos». Este control de tokens y foco no equivale a una auditoría WCAG completa con tecnologías de asistencia; esa validación sigue pendiente.
-
-## Capturas revisables
-
-| Referencia | Evidencia |
+| Verificación | Evidencia y alcance |
 |---|---|
-| Inicio móvil | [390×844](qa/home-390x844.png), [360×800](qa/home-360x800.png) |
-| Inicio escritorio | [1280×800](qa/home-1280x800.png), [1440×900](qa/home-1440x900.png) |
-| Oscuro | [Móvil](qa/home-dark-390x844.png), [Escritorio](qa/home-dark-1440x900.png) |
-| Sesión / propuesta | [T02](qa/T02-390x844.png), [P05](qa/P05-390x844.png) |
-| Mapa / importación / privacidad / personal | [C01](qa/C01-390x844.png), [A03](qa/A03-390x844.png), [O06](qa/O06-390x844.png), [D01](qa/D01-390x844.png) |
-| Kit visual | [Componentes y tokens](qa/visual-kit-390x844.png) |
-| Wireframes seis módulos | Archivos `qa/wireframe-{I01,P01,T02,C05,E01,D01}-{390x844,360x800}.png` |
+| RED antes de corregir | [user-feedback-red.json](qa/user-feedback-red.json):31 checks,23 fallos y0 errores JS. Reproduce color, calendario/fecha, lista/identidades, modal, retorno y conceptos personales. |
+| GREEN visual focalizado | [user-feedback-green.json](qa/user-feedback-green.json):67/67 checks y0 errores. Incluye T04 de laboratorio y encaje del modal en los cuatro tamaños; variantes de fechas/descanso/ausencia, piernas, fechas/ejercicios independientes, recolocación, flechas/Atrás, modal y tres modelos con dos cuentas. |
+| Regresiones anteriores adaptadas | [fix-results.json](qa/fix-results.json):39/39 checks y0 errores. Se conserva intención de alternativas A/B/C, permisos independientes/off, zona correcta/ausencia, aislamiento, valoración e intensidad y pausa; las expectativas de T04 como ruta obligatoria se sustituyen por modal. |
+| Barrido final | [results.json](qa/results.json), ejecución única:1.220 renders sin desbordes ni controles pequeños;136/138 checks. Detectó4errores de selector de foco vacío al cerrar T04 desde laboratorio. Se corrigió la guarda y se verificó después con67/67 casos focalizados, incluidos apertura/cierre/foco y límites del modal en los cuatro tamaños. No se repitió el barrido completo. [Resumen verificable por etapas](qa/verification-summary.json) y [resultado previo conservado](qa/user-feedback-full-before-focus-fix.json). |
+| Contraste recalculado | [contrast.json](qa/contrast.json) y [script](qa/check-contrast.mjs):25/25 parejas≥4,5:1, mínimo5,28:1. Cubre claro, oscuro, CTA/foco/calendario, modal, vídeo y superficies personales. |
 
-Se inspeccionaron visualmente Inicio 360 y 1440, Inicio oscuro, T02 final, propuesta P05, mapa C01 y kit visual; las demás capturas complementan la revisión humana. Las capturas de página completa muestran la barra fija a la altura de la primera ventana; durante navegación la página se desplaza por debajo y mantiene margen final para evitar que el último control quede tapado.
+Se comprueban objetivos de botón/formulario44×44, foco visible, Tab/Enter, modal con Tab/Escape y retorno, etiquetas y ausencia de desborde horizontal. Checkbox visual22px con etiqueta clicable≥44px. Los gráficos tienen texto y huecos explícitos. Estas comprobaciones parciales no constituyen una auditoría WCAG integral ni una prueba de lector de pantalla.
 
-## Incidencias encontradas y correcciones
+## Capturas actuales
 
-| Hallazgo | Corrección / verificación |
-|---|---|
-| Navegación inferior con icono al lado de etiqueta, especialmente apretada a 360 | Columna explícita icono/etiqueta, espacio y cinco destinos; capturas móvil y controles ≥44. |
-| Días del mini calendario/mes de 35–40 px | Retícula usa ancho móvil disponible y siete objetivos ≥44, sin ocultar columnas. |
-| Cabecera offline desbordaba 6 px en 360 | Acceso de sincronización compacto de 44 px, etiqueta visual solo en escritorio; aria-label conservada. |
-| Botones flecha de reordenar eran de 41,5 px | Mínimo global de 44 px. |
-| Foco de `main` dibujaba borde alrededor de toda la página | Main mantiene foco programático y salto de navegación; controles muestran contorno 3 px. |
-| Aviso del vídeo de muestra quedaba recortado por relación 16:9 | Bloque de muestra con altura mínima y ancho adaptable; se verifica `scrollHeight <= clientHeight`. |
-| Primera corrección de vídeo con altura + aspect-ratio provocó desborde | Se eliminó aspect-ratio rígido; nueva pasada completa verifica las rutas T02/B02/C05 y tamaños. |
-| Asserción QA esperaba en P01 un texto exclusivo de I01 | Se corrigió a «Viernes · Tren superior», comportamiento mostrado al aprobar. |
+Los archivos `qa/user-calendar-{390x844,360x800,1280x800,1440x900}.png`, `user-session-*` y `user-modal-*` documentan calendario+detalle, lista completa y modal en los cuatro tamaños. Se revisaron visualmente calendario360 y mes con detalle de piernas, lista1280, modal360/390 y las tres pantallas personales390, incluido formato de fecha20/12/2026. Las capturas de modal son de ventana completa, evitando la composición artificial de un overlay dentro de una captura de página larga.
 
-## Resultado de los recorridos
+D02/D03/D04 tienen capturas propias en los cuatro tamaños: `qa/user-D02-*`, `user-D03-*` y `user-D04-*`. Además se conservan muestras guardadas [Visión](qa/user-vision.png), [Objetivo](qa/user-goal.png), [Victoria](qa/user-victory.png) y [Mes con detalle de piernas](qa/user-calendar-month-detail.png). [Modal sobre lista](qa/user-rest-modal-list.png) y [lista](qa/user-session-list.png) muestran las decisiones en contexto. Inicio, oscuro, wireframes de seis módulos y kit se refrescan con el mismo sistema visual.
 
-F01 usa acceso de demostración y consentimiento independiente; ningún correo o Google real. F02 comienza desde Inicio en **una acción**, registra 3 series, descansa, alterna lista/protagonista y conserva marcas en la memoria de esta pestaña. F03/F05 requieren aprobación para cambiar el escenario semanal y conservan el original como referencia. F04 bloquea actividad al marcar alarma y permite resultado cuando no la hay. F06 presenta piloto, datos sin confirmar, vídeo pendiente y aceptación antes del rango completo. F07 revoca permisos sin bloquear entrenar y no deduce REM. F08 conserva el estado offline al registrar y abrir descanso, reconecta de forma simulada, resuelve por serie y ofrece versión anterior. F09 guarda objetivo/victoria/diario de demo por cuenta; la revisión lleva al progreso personal. F10 retira la vista anterior, muestra acceso demo y no enseña series/diario/objetivo de la otra cuenta.
+En las capturas de página completa, las barras fijas aparecen a la altura de la primera ventana; durante uso normal se desplaza contenido debajo. El margen final permite alcanzar el último control. Los mensajes temporales se ocultan solo al capturar evidencia limpia, sin cambiar su comportamiento en la demo.
 
-## Límites que requieren validación posterior
+## Conservación y límites
 
-- La memoria de esta pestaña conserva series al navegar, pausar y **simular** reapertura. Cerrar o recargar realmente reinicia la demo. No se acredita persistencia, cierre/reinicio real ni almacenamiento offline protegido (R09).
-- No existe backend ni conexión real a Google/email, Harbiz, vídeo, IA, Health Connect o nube. No se acredita sincronización, deduplicación real, permisos de fuentes, costes o cifrado. R01–R12 requieren sus pruebas técnicas.
-- Vídeos ilustrados, datos, gráficas, cobertura 96%/3 de4 semanas y conflictos son ejemplos ficticios rotulados. Los informes descargables contienen solo esa muestra.
-- El mapa es una representación 2D simplificada por regiones; subzonas textuales varían según zona. Detalle anatómico exhaustivo y eventual3D requieren refinamiento/revisión.
-- Colecciones, orden/tamaño de portada, algunos ajustes, adjuntos, versiones y revisión semanal muestran controles y confirmaciones de diseño; no construyen un repositorio completo. Las series, objetivo, mini victoria y diario sí comparten memoria de la cuenta demo. No se debe confundir la exploración del prototipo con implementación final.
-- No se realizó prueba de lector de pantalla, dispositivos Android reales ni sesión de usabilidad con usuario. El contraste medido, foco, etiquetas, controles táctiles y QA de navegador aportan evidencia parcial de accesibilidad.
+Se mantienen aprobación explícita y versiones del plan, descanso sin castigo, permisos por categoría, sueño separado de la planificación y sensaciones solo estadísticas. Los vídeos pendientes no se confunden con recomendaciones activas. Se mantienen los arreglos de la revisión técnica previa; su RED histórico sigue en [red-results.json](qa/red-results.json).
+
+- No hay cuentas, red, importaciones, vídeo, Android, IA ni sincronización reales. R01–R12 siguen sujetos a validación técnica y no se promete servicio gratuito ilimitado.
+- El estado de cada cuenta, fecha, ejercicio y concepto personal vive en memoria. Navegar, pausar y simular reapertura lo conserva; recargar o cerrar realmente reinicia todo. No se escriben localStorage, sessionStorage, IndexedDB ni service workers. El historial del navegador conserva solo el contexto de navegación demo y descarta vistas de otra cuenta al volver.
+- El mapa2D es simplificado; colecciones, ciertos ajustes, adjuntos y revisión semanal mantienen alcance de representación. Las versiones de visión, objetivos y victorias ahora sí tienen estado propio comprobable en memoria.
+- No se hizo prueba de usabilidad humana, lector de pantalla, Android real o persistencia después de cierre. No se afirma inspección visual individual de1.220 combinaciones ni barrido completo en oscuro/wireframe.
 
 ## Aprobación humana
 
 | Campo | Estado |
 |---|---|
-| Persona que aprueba | Usuario; todavía sin respuesta explícita |
+| Persona que aprueba | Usuario, todavía sin mensaje explícito de aprobación |
 | Fecha / mensaje | Pendiente |
-| Alcance a revisar | Identidad visual, navegación, 61 pantallas/estados, móvil/escritorio, F01–F10 y límites |
-| Cambios solicitados | Pendientes de revisión |
-| Desarrollo autorizado por esta revisión | **No. Tarea3 bloqueada hasta aprobación explícita** |
+| Alcance a revisar | Cambios visuales pedidos,61pantallas/estados, cuatro tamaños, F01–F10 y límites |
+| Desarrollo autorizado | **No. Tarea3 bloqueada hasta aprobación explícita** |
 
-Para registrar aprobación deberá citarse el mensaje del usuario, fecha y alcance, junto con cambios solicitados o exclusiones. Solicitar el plan o producir este diseño no equivale a aprobarlo.
-
-
-## Corrección de revisión · ronda1
-
-Los cuatro Important y los dos Minor de la revisión técnica se reprodujeron mediante regresiones UI. Evidencia [RED](qa/red-results.json):40checks y28fallos, sin errores de navegador, antes de modificar el prototipo. Evidencia [GREEN focalizado](qa/fix-results.json):40/40checks,0fallos. Son ejecuciones focalizadas, sin barrido de1.220 renders; algunas etiquetas heredadas del encabezado de esos snapshots no representan un barrido. El script actual solo registra esas aserciones geométricas cuando realmente ejecuta el barrido.
-
-| Hallazgo | Corrección concreta |
-|---|---|
-| Important1 · elección/calendario | A mueve superior a viernes y piernas a domingo; B deja dos sesiones y retira jueves; C marca jueves omitida y conserva sábado/domingo. Cambiar selector cambia antes/después. Aprobar actualiza un único plan de la cuenta usado por Inicio, mini semana, semana y detalle del jueves; cancelar no cambia ese plan. Se conserva la versión anterior explícita. |
-| Important2 · consentimiento | Sueño, pasos/distancia y FC tienen tres estados independientes por cuenta. La vista de cada dato respeta su permiso; FC concedida sin lecturas no inventa valores. Privacidad «desactivado» oculta contenido y controles de registro de sueño/ciclo/diario y los handlers impiden guardar. |
-| Important3 · región | Solo hombro dispone de comodín en esta muestra. Rodilla, cadera, espalda y pantorrilla muestran «Sin opción validada para esta zona», sin vídeos de hombros; descanso sigue disponible y la alarma bloquea la recomendación. |
-| Important4 · cuentas | Zona, frente/espalda, alarma, registro/valoración, modo, plan/propuesta, permisos, importación y decisión de vídeo pertenecen al objeto de su cuenta en memoria. Sam no hereda decisiones de Alex; volver a Alex recupera su contexto. El cambio también detiene el reloj de la vista anterior. |
-| Minor1 · reloj | Estado explícito de pausa; editar +/-15 no reinicia el intervalo. Regresión verifica el valor después de1,2s. |
-| Minor2 · historial | Registro conserva zona/subzona, tipo, intensidad, fecha, nota y valoración elegida. C04 muestra los valores exactos de esa cuenta; sin registro muestra ausencia honesta. |
-
-La aprobación humana sigue pendiente. Las correcciones solo afectan al prototipo en memoria: no crean app, backend, servicios ni almacenamiento real.
-
-**Verificación final de la ronda:** 85/85 checks;1.220 renders;0 fallos,0 errores JavaScript,0 desbordes y0 controles por debajo del mínimo. Chromium148.0.7778.96;2026-11-12T21:57:25.276Z. Se ejecutó una sola vez el barrido completo tras el refactor; incluye las regresiones de las seis observaciones además de los recorridos anteriores. Los21 pares de contraste no cambiaron y conservan su medición previa; no se amplía la afirmación a WCAG integral.
+El comentario del usuario solicita cambios concretos; no equivale a aprobar esta versión corregida. Primero se someterá a revisión técnica independiente y después al usuario.
