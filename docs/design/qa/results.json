@@ -1,0 +1,270 @@
+{
+  "runAt": "2026-11-12T21:44:23.923Z",
+  "browser": "148.0.7778.96",
+  "screens": 61,
+  "renderCombinations": 1220,
+  "sizes": [
+    [
+      390,
+      844
+    ],
+    [
+      360,
+      800
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      1440,
+      900
+    ]
+  ],
+  "checks": [
+    {
+      "name": "61 screen IDs",
+      "pass": true,
+      "extra": "61"
+    },
+    {
+      "name": "No horizontal overflow across 1,220 screen/state/viewport renders",
+      "pass": true,
+      "extra": "[]"
+    },
+    {
+      "name": "Controls at least 44×44 across 1,220 renders",
+      "pass": true,
+      "extra": "[]"
+    },
+    {
+      "name": "No browser runtime errors",
+      "pass": true,
+      "extra": "[]"
+    },
+    {
+      "name": "F01 Google demo enters onboarding",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F01 privacy and favorites lead home",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F02 Home → session in one action",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F02 video marked as demo",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F02 video description is not clipped",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F02 set 1 opens rest",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F02 set 2 opens rest",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F02 set 3 opens rest",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F02 three sets retained in list",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F02 simulated reopening retains in-memory sets",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F02 summary saved",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F03 approved proposal changes calendar",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F04 alarm suppresses activity recommendations",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F04 normal state offers outcome",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F04 outcome reaches history",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F05 select travel",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F05 alternatives available",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F05 explicit approval returns to plan",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F06 consent opens pilot report",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F06 partial data and video pending visible",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F06 cannot validate without explicit checkbox",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F06 manual simulated video validation",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F06 pilot acceptance returns to full range",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F07 missing REM not inferred",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F07 revoke permission independent",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F08 offline set starts rest",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F08 offline state retained during rest",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F08 reconnection shows conflict",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F08 sync empties queue",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F08 recovery restores prior set weight",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F09 weekly review reaches personal progress",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F10 authenticated demo entry required after switch",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F10 other account goal isolated in memory",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F10 other account diary empty",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F10 other account sets empty",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "F10 previous account demo diary recoverable",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "Search empty results",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "Search exercise result",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "Reject favorites outside 4–5 range",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "Keyboard visible focus after route entry",
+      "pass": true,
+      "extra": "{\"tag\":\"BUTTON\",\"outline\":\"solid\",\"width\":\"3px\"}"
+    },
+    {
+      "name": "Keyboard starts session",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "Route change moves focus to main",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "Prototype does not create storage or service workers",
+      "pass": true,
+      "extra": "{\"local\":0,\"session\":0,\"databases\":[],\"workers\":[]}"
+    },
+    {
+      "name": "Visual kit has no horizontal scroll at 390",
+      "pass": true,
+      "extra": "390"
+    }
+  ],
+  "failures": [],
+  "errors": [],
+  "overflow": [],
+  "small": []
+}
