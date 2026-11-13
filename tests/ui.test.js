@@ -317,3 +317,36 @@ test('destroy releases pending download URLs and prevents delayed revocation twi
   assert.deepEqual(revoked,['blob:xgym']);
  } finally {mounted.destroy();w.close();}
 });
+
+test('async persistence reports pending/error/confirmed and late completion cannot repaint destroyed UI',async()=>{
+ const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'});const w=dom.window;w.scrollTo=()=>{};
+ const root=w.document.querySelector('#app');const calls=[];
+ const persistence={initialState:savedState(),ownerId:'local:test',originals:[],save:()=>new Promise((resolve,reject)=>calls.push({resolve,reject}))};
+ const mounted=mountApp(root,{persistence});
+ try {
+  assert.ok(root.querySelector('[data-save-status]'),'an explicit async save status must exist');
+  assert.match(root.querySelector('[data-save-status]').textContent,/Guardando/);
+  assert.ok(root.querySelector('.mobile-header [data-save-status]'),'mobile header must expose the real save status');
+  assert.match(root.querySelector('.mobile-header [data-save-status]').textContent,/Guardando/);
+  calls.shift().reject(new Error('Quota'));await new Promise(r=>setImmediate(r));
+  assert.match(root.querySelector('[data-save-status]').textContent,/Sin guardar/);
+  assert.match(root.querySelector('.mobile-header [data-save-status]').textContent,/Sin guardar/);
+  assert.doesNotMatch(root.textContent,/Guardado en este dispositivo/);
+  root.querySelector('[data-view="session"]').click();root.querySelector('[data-action="set-done"]').click();
+  assert.ok(root.querySelector('[data-save-status]'),'an explicit async save status must exist');
+  assert.match(root.querySelector('[data-save-status]').textContent,/Guardando/);
+  calls.shift().resolve();await new Promise(r=>setImmediate(r));
+  assert.match(root.querySelector('[data-save-status]').textContent,/Guardado/);
+  assert.match(root.querySelector('.mobile-header [data-save-status]').textContent,/Guardado/);
+  assert.ok([...root.querySelectorAll('[data-save-status]')].every(el=>el.dataset.saveStatus==='confirmed'));
+  root.querySelector('[data-action="set-done"]').click();const pending=calls.shift();mounted.destroy();
+  pending.resolve();await new Promise(r=>setImmediate(r));assert.equal(root.childElementCount,0);
+ }finally{mounted.destroy();w.close();}
+});
+
+test('completed session shows a real save status after navigation, never template source',async()=>{
+ const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'});const w=dom.window;w.scrollTo=()=>{};
+ const saved=savedState();saved.week[0].status='completed';saved.history=[structuredClone(saved.week[0])];
+ const mounted=mountApp(w.document.querySelector('#app'),{persistence:{initialState:saved,ownerId:'local:test',originals:[],save:async()=>{}}});
+ try{await new Promise(r=>setImmediate(r));w.document.querySelector('[data-view="session"]').click();assert.equal(w.document.querySelector('.completed-label').textContent,'Guardado en este dispositivo');}finally{mounted.destroy();w.close();}
+});

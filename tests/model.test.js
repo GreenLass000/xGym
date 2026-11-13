@@ -72,3 +72,9 @@ test('proposal status, policy opt-in and queue/event fields have explicit bounda
  assert.throws(()=>validateRecord('syncOperations',{...fixtures.syncOperations(),operationId:''}),TypeError);
  assert.throws(()=>validateRecord('changeEvents',{...fixtures.changeEvents(),previousVersion:[]} ),TypeError);
 });
+
+test('JSON boundary rejects Symbol keys, decorated arrays, sparse arrays and hidden properties without loss',()=>{
+ for(const extension of [Object.assign({}, {[Symbol('secret')]:1}), Object.assign([], {metadata:{score:NaN}}),new Array(2),Object.defineProperty({},'hidden',{value:42})]) {
+  assert.throws(()=>validateRecord('workoutSets',{...set(),extension}),TypeError);
+ }
+});

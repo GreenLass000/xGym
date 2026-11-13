@@ -31,6 +31,7 @@ try {
   await page.locator('[data-field="kg"]').first().fill('40');
   await page.locator('[data-field="reps"]').first().fill('10');
   await page.locator('[data-action="set-done"]').first().click();
+  await page.locator('[data-save-status="confirmed"]:visible').first().waitFor();
   await page.reload();await page.locator(`${nav} [data-view="session"]`).click();
   assert.equal(await page.locator('[data-field="kg"]').first().inputValue(),'40');
   assert.equal(await page.locator('[data-action="set-done"]').first().getAttribute('aria-pressed'),'true');
@@ -40,7 +41,13 @@ try {
   await page.locator('[data-action="finish"]').click();
   await page.locator('[name="effort-0"]').selectOption('7');
   await page.locator('#finish-form button[type="submit"]').click();
-  const history=await page.evaluate(()=>JSON.parse(localStorage.getItem('xgym-prototype-v1')).history);
+  await page.locator('[data-save-status="confirmed"]:visible').first().waitFor();
+  const history=await page.evaluate(()=>new Promise((resolve,reject)=>{
+   const open=indexedDB.open('xgym-local-v2');open.onerror=()=>reject(open.error);open.onsuccess=()=>{
+    const db=open.result;const tx=db.transaction('entities','readonly');const read=tx.objectStore('entities').getAll();
+    read.onerror=()=>reject(read.error);read.onsuccess=()=>{const rows=read.result;const view=rows.find(r=>r.collection==='appStates'&&r.id==='current').value;resolve(view.historyIds.map(id=>rows.find(r=>r.collection==='workoutSessions'&&r.id===id).value.legacyDay));};tx.oncomplete=()=>db.close();
+   };
+  }));
   assert.equal(history.length,1);assert.equal(history[0].exercises[0].effort,7);
   const manifest=await page.request.get(`http://127.0.0.1:${port}/manifest.webmanifest`);assert.equal(manifest.status(),200);
   assert.equal((await manifest.json()).display,'standalone');

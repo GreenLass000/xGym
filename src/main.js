@@ -1,4 +1,3 @@
 import './style.css';
-import { mountApp } from './app.js';
-
-mountApp(document.querySelector('#app'));
+import {mountPersistentApp} from './bootstrap.js';
+mountPersistentApp(document.querySelector('#app'));

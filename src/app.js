@@ -1,14 +1,17 @@
+import { RETENTION_POLICY } from './data/backup.js';
+import { normalizeLegacyState as normalizeState } from './data/legacy-state.js';
 import { mountLibrary } from './library.js';
 import * as legacyEngine from './engine.js';
 
 const mounts = new WeakMap();
 
-/** Mount one legacy UI with instance-owned state/resources and no import-time DOM.
+/** Mount one UI with instance-owned state/resources and no import-time DOM.
  * Optional services: storage {getItem,setItem} (legacy synchronous adapter),
  * now () => epoch milliseconds, timers {set/clearTimeout,set/clearInterval},
  * fetch (library transport), engine {createWeek,adaptWeek,recommend,catalogue}.
- * Defaults use the root's browser. A future async repository must be composed
- * explicitly: it is not interchangeable with this legacy storage adapter.
+ * Production supplies persistence {initialState,save,...} from bootstrap.js;
+ * save resolves only after commit. storage is the old synchronous compatibility
+ * path, retained for isolated legacy consumers/tests, never used by main.js.
  */
 export function mountApp(root, services = {}) {
   if (!root?.ownerDocument?.defaultView) throw new TypeError('A browser root element is required');
@@ -17,6 +20,7 @@ export function mountApp(root, services = {}) {
   const window = document.defaultView;
   // Access localStorage lazily inside existing recovery try/catch blocks: even
   // the browser's localStorage getter can throw (e.g. a restricted origin).
+  const persistence = services.persistence;
   const storage = services.storage ?? {
     getItem: key => window.localStorage.getItem(key),
     setItem: (key, value) => window.localStorage.setItem(key, value),
@@ -51,49 +55,16 @@ export function mountApp(root, services = {}) {
   const dateISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const clone = value => JSON.parse(JSON.stringify(value));
   function initialState() { return { profile: { ...defaults }, week: createWeek(defaults, monday()), history: [], selectedDay: 0 }; }
-  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-  const finite = (value, min = 0, max = Infinity) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
-  const strings = value => Array.isArray(value) && value.every(v => typeof v === 'string');
-  function requireSaved(condition) { if (!condition) throw new Error('Datos locales no válidos'); }
-  function normalizeExercise(e) {
-    requireSaved(record(e) && typeof e.id === 'string' && typeof e.name === 'string');
-    requireSaved(['gym', 'bodyweight'].includes(e.equipment) && strings(e.zones));
-    requireSaved(finite(e.targetReps, 0, 100) && finite(e.rest));
-    requireSaved(Array.isArray(e.sets) && e.sets.every(s => record(s) && finite(s.reps, 0, 100) && finite(s.kg, 0, 500) && typeof s.done === 'boolean'));
-    const result = { group: '', description: '', tags: [], muscles: [], video: { id: `video-${e.id}`, url: null }, effort: null, pain: null, blocked: false, ...e };
-    requireSaved(typeof result.group === 'string' && typeof result.description === 'string' && strings(result.tags) && strings(result.muscles));
-    requireSaved(record(result.video) && typeof result.video.id === 'string' && (result.video.url === null || typeof result.video.url === 'string'));
-    requireSaved((result.effort === null || finite(result.effort, 1, 10)) && (result.pain === null || typeof result.pain === 'string') && typeof result.blocked === 'boolean');
-    return result;
-  }
-  function normalizeDay(d) {
-    requireSaved(record(d) && typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date));
-    const date = new Date(`${d.date}T12:00:00Z`);
-    requireSaved(Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === d.date);
-    requireSaved(typeof d.title === 'string' && ['pending', 'completed'].includes(d.status) && Array.isArray(d.exercises));
-    const result = { elapsed: 0, startedAt: null, note: '', ...d, exercises: d.exercises.map(normalizeExercise) };
-    requireSaved(finite(result.elapsed) && (result.startedAt === null || finite(result.startedAt, 1)) && typeof result.note === 'string');
-    requireSaved(result.status !== 'completed' || result.startedAt === null);
-    result.timerStarted ??= Boolean(result.startedAt || result.elapsed);
-    requireSaved(typeof result.timerStarted === 'boolean');
-    return result;
-  }
-  function normalizeState(saved) {
-    requireSaved(record(saved) && record(saved.profile) && Array.isArray(saved.week) && saved.week.length === 7 && Array.isArray(saved.history));
-    const profile = { ...defaults, ...saved.profile };
-    requireSaved(typeof profile.name === 'string' && [2, 3, 4, 5].includes(profile.days) && [20, 30, 45, 60].includes(profile.minutes));
-    requireSaved(['home', 'gym'].includes(profile.place) && ['strength', 'muscle', 'fitness'].includes(profile.goal));
-    const week = saved.week.map(normalizeDay);
-    const history = saved.history.map(normalizeDay);
-    requireSaved(history.every(d => d.status === 'completed'));
-    return { ...saved, profile, week, history, selectedDay: Number.isInteger(saved.selectedDay) && saved.selectedDay >= 0 && saved.selectedDay < week.length ? saved.selectedDay : 0 };
-  }
-  let state = initialState();
+  let state = persistence?.initialState ? normalizeState(structuredClone(persistence.initialState)) : initialState();
+  let saveStatus = persistence ? 'pending' : 'confirmed';
+  let saveSequence = 0;
+  let restorePreview = null;
   let storageError = false;
   let recoveryRaw = null;
   let writesBlocked = false;
   let savedRaw;
-  try { savedRaw = storage.getItem(KEY); } catch { storageError = true; writesBlocked = true; }
+  if (persistence) { storageError = Boolean(persistence.initialError); }
+  else try { savedRaw = storage.getItem(KEY); } catch { storageError = true; writesBlocked = true; }
   if (savedRaw !== undefined) {
     try { recoveryRaw = storage.getItem(RECOVERY_KEY); } catch { storageError = true; writesBlocked = true; }
     if (savedRaw !== null) {
@@ -141,8 +112,31 @@ export function mountApp(root, services = {}) {
   const clock = seconds => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
   const elapsed = d => (d?.elapsed || 0) + (d?.startedAt ? Math.max(0, Math.floor((now() - d.startedAt) / 1000)) : 0);
   const sessionStarted = d => Boolean(doneCount(d) || d?.timerStarted || d?.startedAt || elapsed(d));
-  function persist() { if (writesBlocked) return; try { storage.setItem(KEY, JSON.stringify(state)); } catch { storageError = true; } }
+  const saveLabel = () => saveStatus === 'pending' ? 'Guardando…' : saveStatus === 'error' ? 'Sin guardar · descarga una copia' : 'Guardado en este dispositivo';
+  function refreshSaveStatus() {
+    if (destroyed) return;
+    for (const el of root.querySelectorAll('[data-save-status]')) { el.textContent = saveLabel(); el.dataset.saveStatus = saveStatus; }
+    for (const el of root.querySelectorAll('[data-persisted-copy]')) el.textContent = saveStatus === 'confirmed' ? 'Tu trabajo queda guardado en este dispositivo.' : 'La sesión está en pantalla. ' + saveLabel();
+    const warning = root.querySelector('[data-storage-warning]');
+    if (warning) { warning.hidden = !storageError; warning.textContent = 'No se han podido guardar los cambios. Conserva esta ventana y descarga el trabajo actual antes de salir. Si hubo cambios desde otra ventana, recarga solo después de descargar tu trabajo.'; }
+  }
+  function persist() {
+    if (persistence) {
+      const sequence = ++saveSequence; saveStatus = 'pending'; refreshSaveStatus();
+      return persistence.save(state).then(() => {
+        if (destroyed || sequence !== saveSequence) return;
+        saveStatus = 'confirmed'; storageError = false; refreshSaveStatus();
+      }, () => {
+        if (destroyed || sequence !== saveSequence) return;
+        saveStatus = 'error'; storageError = true; refreshSaveStatus();
+      });
+    }
+    if (writesBlocked) return;
+    try { storage.setItem(KEY, JSON.stringify(state)); } catch { storageError = true; }
+  }
   function recoveryNotice() {
+    if (persistence) return `<section class="soft-note recovery-notice" data-storage-warning role="alert" ${storageError ? '' : 'hidden'}>No se han podido guardar los cambios. Descarga el trabajo actual antes de salir.</section>${persistence.attention ? '<section class="soft-note recovery-notice" role="alert">Hay datos heredados corruptos o versiones diferentes. Conservamos ambas fuentes y todas las variantes recuperables. Revisa y descarga los originales en Mi perfil antes de tomar decisiones.</section>' : ''}`;
+
     if (recoveryRaw !== null) return `<section class="soft-note recovery-notice" role="alert"><strong>Hay datos locales que no hemos podido recuperar.</strong><p>Tu plan actual está disponible. Conservamos los datos originales para que puedas descargarlos.${writesBlocked ? ' No sustituiremos los datos guardados; los cambios de esta visita solo están en memoria.' : storageError ? ' La copia original está guardada, pero no se han podido guardar los últimos cambios.' : ' La copia original sigue guardada en este navegador.'}</p><button class="text-button" data-action="export-recovery">Descargar datos originales ${icon('arrow')}</button></section>`;
     return storageError ? '<section class="soft-note recovery-notice" role="alert">No se puede acceder al almacenamiento local o guardar tus cambios. Descarga tus datos desde Mi perfil antes de salir.</section>' : '';
   }
@@ -159,7 +153,7 @@ export function mountApp(root, services = {}) {
   function nav() { return [['week', 'Mi semana'], ['session', 'Entrenar'], ['progress', 'Progreso'], ['library', 'Biblioteca'], ['profile', 'Mi perfil']].map(([key, label]) => `<button class="nav-item ${view === key ? 'active' : ''}" data-action="navigate" data-view="${key}" ${view === key ? 'aria-current="page"' : ''}>${icon(key)}<span>${label}</span>${view === key ? '<i></i>' : ''}</button>`).join(''); }
   function render() {
     library?.destroy(); library = null;
-    root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Navegación principal">${nav()}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small>Guardado en este dispositivo</small></div></div></div></aside><main class="main"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> En tu dispositivo</span></div>${recoveryNotice()}${view === 'week' ? weekView() : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `${heading('CADA MOVIMIENTO CUENTA', 'Tu biblioteca.<br><span>Todos tus ejercicios.</span>', 'Vídeos, descripciones y etiquetas en un mismo lugar.')}<section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : profileView()}<footer class="footnote">XGYM · CATÁLOGO DE DEMOSTRACIÓN <span>Datos locales · Sin cuenta ni sincronización${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
+    root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Navegación principal">${nav()}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small data-save-status="${saveStatus}">${saveLabel()}</small></div></div></div></aside><main class="main"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> <span data-save-status="${saveStatus}">${saveLabel()}</span></span></div>${recoveryNotice()}${view === 'week' ? weekView() : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `${heading('CADA MOVIMIENTO CUENTA', 'Tu biblioteca.<br><span>Todos tus ejercicios.</span>', 'Vídeos, descripciones y etiquetas en un mismo lugar.')}<section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : profileView()}<footer class="footnote">XGYM · CATÁLOGO DE DEMOSTRACIÓN <span>Datos locales · Sin cuenta ni sincronización${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
     if (toastElement) root.append(toastElement);
     if (view === 'library') library = mountLibrary(root.querySelector('#video-library'), {fetch: services.fetch});
     if (modal) { const dialog = root.querySelector('dialog'); dialog.showModal(); dialog.querySelector('button, input, select')?.focus(); }
@@ -174,7 +168,7 @@ export function mountApp(root, services = {}) {
     const d = day();
     if (!d) return heading('TU ESPACIO', 'Todavía no hay sesión.');
     if (!d.exercises.length) return `${heading('RECUPERAR TAMBIÉN CUENTA', 'Baja el ritmo.<br><span>Sigue sumando.</span>', fmtDate(d.date))}<section class="empty-state"><div class="empty-icon">${icon('clock')}</div><h2>Hoy toca recuperación.</h2><p>Reserva espacio para descansar. Vuelve a tu semana para elegir tu próxima sesión.</p><button class="button button-dark" data-action="navigate" data-view="week">Ver mi semana ${icon('arrow')}</button></section>`;
-    return `${heading('PRESENTE, SERIE A SERIE', esc(d.title), `${fmtDate(d.date)} · ${d.exercises.length} ejercicios · ${d.status === 'completed' ? 'Completada' : 'A tu ritmo'}`)}<div class="session-toolbar"><div class="timer-display">${icon('clock')}<span data-timer>${clock(elapsed(d))}</span><small>TIEMPO DE SESIÓN</small></div>${d.status !== 'completed' ? `<button class="button button-small button-light" data-action="timer">${d.startedAt ? 'Pausar' : elapsed(d) ? 'Reanudar' : 'Iniciar tiempo'}</button><button class="button button-small button-outline" data-action="adapt">${icon('tune')} Adaptar</button>` : '<span class="completed-label">✓ Guardada en tu historial</span>'}</div><div class="session-progress"><span>${doneCount(d)} de ${totalSets(d)} series registradas</span><strong>${progress(d)}%</strong><div><i style="width:${progress(d)}%"></i></div></div><div class="exercise-list">${d.exercises.map((e, i) => exerciseCard(e, i, d.status === 'completed')).join('')}</div><div class="session-bottom"><p>${d.status === 'completed' ? 'Tu trabajo queda guardado en este dispositivo.' : 'Escucha a tu cuerpo. Puedes registrar molestias y adaptar el plan.'}</p>${d.status !== 'completed' ? '<button class="button button-dark" data-action="finish">Terminar sesión '+icon('check')+'</button>' : '<button class="button button-dark" data-action="navigate" data-view="progress">Ver mi progreso '+icon('arrow')+'</button>'}</div>`;
+    return `${heading('PRESENTE, SERIE A SERIE', esc(d.title), `${fmtDate(d.date)} · ${d.exercises.length} ejercicios · ${d.status === 'completed' ? 'Completada' : 'A tu ritmo'}`)}<div class="session-toolbar"><div class="timer-display">${icon('clock')}<span data-timer>${clock(elapsed(d))}</span><small>TIEMPO DE SESIÓN</small></div>${d.status !== 'completed' ? `<button class="button button-small button-light" data-action="timer">${d.startedAt ? 'Pausar' : elapsed(d) ? 'Reanudar' : 'Iniciar tiempo'}</button><button class="button button-small button-outline" data-action="adapt">${icon('tune')} Adaptar</button>` : `<span class="completed-label" data-save-status="${saveStatus}">${saveLabel()}</span>`}</div><div class="session-progress"><span>${doneCount(d)} de ${totalSets(d)} series registradas</span><strong>${progress(d)}%</strong><div><i style="width:${progress(d)}%"></i></div></div><div class="exercise-list">${d.exercises.map((e, i) => exerciseCard(e, i, d.status === 'completed')).join('')}</div><div class="session-bottom"><p ${d.status === 'completed' ? 'data-persisted-copy' : ''}>${d.status === 'completed' ? (saveStatus === 'confirmed' ? 'Tu trabajo queda guardado en este dispositivo.' : 'La sesión está en pantalla. ' + saveLabel()) : 'Escucha a tu cuerpo. Puedes registrar molestias y adaptar el plan.'}</p>${d.status !== 'completed' ? '<button class="button button-dark" data-action="finish">Terminar sesión '+icon('check')+'</button>' : '<button class="button button-dark" data-action="navigate" data-view="progress">Ver mi progreso '+icon('arrow')+'</button>'}</div>`;
   }
   function exerciseCard(e, i, locked) {
     const rec = recommend(e);
@@ -188,12 +182,15 @@ export function mountApp(root, services = {}) {
   }
   function profileView() {
     const p = state.profile;
-    return `${heading('UN PLAN QUE ENCAJA CONTIGO', 'A tu medida.', 'Tus preferencias dan forma a las próximas semanas.')}<div class="profile-layout"><form id="profile-form" class="profile-form"><div class="section-title"><h2>Tu punto de partida</h2><span class="avatar">${esc(p.name?.slice(0, 1) || 'T')}</span></div><label class="form-label">¿Cómo te llamas?<input name="name" maxlength="40" value="${esc(p.name)}" placeholder="Tu nombre" required></label><div class="form-columns"><label class="form-label">Días por semana<select name="days">${[2, 3, 4, 5].map(n => `<option value="${n}" ${p.days === n ? 'selected' : ''}>${n} días</option>`).join('')}</select></label><label class="form-label">Tiempo por sesión<select name="minutes">${[20, 30, 45, 60].map(n => `<option value="${n}" ${p.minutes === n ? 'selected' : ''}>${n} minutos</option>`).join('')}</select></label></div><label class="form-label">¿Dónde entrenas?<select name="place"><option value="gym" ${p.place === 'gym' ? 'selected' : ''}>En el gimnasio</option><option value="home" ${p.place === 'home' ? 'selected' : ''}>En casa · sin material</option></select></label><label class="form-label">Tu objetivo<select name="goal"><option value="strength" ${p.goal === 'strength' ? 'selected' : ''}>Ganar fuerza</option><option value="muscle" ${p.goal === 'muscle' ? 'selected' : ''}>Desarrollar músculo</option><option value="fitness" ${p.goal === 'fitness' ? 'selected' : ''}>Moverme y sentirme mejor</option></select></label><p class="form-help">Guardar preferencias conserva tu semana actual y todas las sesiones registradas.</p><button class="button button-dark" type="submit">Guardar preferencias ${icon('check')}</button></form><aside><section class="privacy-card"><div class="eyebrow">TUS DATOS, AQUÍ</div><h2>Este espacio<br>es tuyo.</h2><p>Todo se guarda en este navegador. No hay una cuenta ni sincronización entre dispositivos. Si borras los datos del navegador, perderás tus registros.</p><button class="text-button" data-action="export">Descargar mis datos ${icon('arrow')}</button></section><section class="new-week-card"><h3>Un nuevo comienzo</h3><p>Crea la próxima semana con tus preferencias actuales. Las sesiones terminadas permanecen en el historial.</p><button class="button button-outline" data-action="new-week">Crear próxima semana ${icon('arrow')}</button></section></aside></div>`;
+    return `${heading('UN PLAN QUE ENCAJA CONTIGO', 'A tu medida.', 'Tus preferencias dan forma a las próximas semanas.')}<div class="profile-layout"><form id="profile-form" class="profile-form"><div class="section-title"><h2>Tu punto de partida</h2><span class="avatar">${esc(p.name?.slice(0, 1) || 'T')}</span></div><label class="form-label">¿Cómo te llamas?<input name="name" maxlength="40" value="${esc(p.name)}" placeholder="Tu nombre" required></label><div class="form-columns"><label class="form-label">Días por semana<select name="days">${[2, 3, 4, 5].map(n => `<option value="${n}" ${p.days === n ? 'selected' : ''}>${n} días</option>`).join('')}</select></label><label class="form-label">Tiempo por sesión<select name="minutes">${[20, 30, 45, 60].map(n => `<option value="${n}" ${p.minutes === n ? 'selected' : ''}>${n} minutos</option>`).join('')}</select></label></div><label class="form-label">¿Dónde entrenas?<select name="place"><option value="gym" ${p.place === 'gym' ? 'selected' : ''}>En el gimnasio</option><option value="home" ${p.place === 'home' ? 'selected' : ''}>En casa · sin material</option></select></label><label class="form-label">Tu objetivo<select name="goal"><option value="strength" ${p.goal === 'strength' ? 'selected' : ''}>Ganar fuerza</option><option value="muscle" ${p.goal === 'muscle' ? 'selected' : ''}>Desarrollar músculo</option><option value="fitness" ${p.goal === 'fitness' ? 'selected' : ''}>Moverme y sentirme mejor</option></select></label><p class="form-help">Guardar preferencias conserva tu semana actual y todas las sesiones registradas.</p><button class="button button-dark" type="submit">Guardar preferencias ${icon('check')}</button></form><aside><section class="privacy-card"><div class="eyebrow">TUS DATOS, AQUÍ</div><h2>Este espacio<br>es tuyo.</h2><p>Todo se guarda en este navegador. No hay una cuenta ni sincronización entre dispositivos. Si borras los datos del navegador, perderás tus registros.</p><button class="text-button" data-action="export">Descargar mis datos ${icon('arrow')}</button>${persistence ? `<button class="text-button" data-action="export-memory">Descargar trabajo actual en pantalla ${icon('arrow')}</button><button class="text-button" data-action="export-previous">Descargar copia anterior a la última restauración</button><label class="form-label">Restaurar una copia<input type="file" accept="application/json,.json" data-restore-file></label><p class="form-help">Propietario local: ${esc(persistence.ownerId)}. Una copia de otro propietario se rechaza. Nunca se vincula a una cuenta automáticamente.</p><p class="form-help">${esc(RETENTION_POLICY)}</p>${persistence.originals.filter(s => s.raw !== null).map((s,i) => `<button class="text-button" data-action="export-original" data-index="${i}">Descargar original ${esc(s.key)}</button>`).join('')}` : ''}</section><section class="new-week-card"><h3>Un nuevo comienzo</h3><p>Crea la próxima semana con tus preferencias actuales. Las sesiones terminadas permanecen en el historial.</p><button class="button button-outline" data-action="new-week">Crear próxima semana ${icon('arrow')}</button></section></aside></div>`;
   }
   function modalMarkup() {
     if (!modal) return '';
     let content = '';
-    if (modal.type === 'adapt') content = `<div class="eyebrow">EL PLAN SE ADAPTA A TI</div><h2>¿Cómo es tu día?</h2><p class="modal-intro">Ajustamos las series pendientes de esta sesión. Lo que ya has hecho se conserva.</p><form id="adapt-form"><label class="form-label">Dónde vas a entrenar<select name="place"><option value="">Mantener ubicación actual</option><option value="home">En casa · sin material</option><option value="gym">En el gimnasio</option></select></label><label class="form-label">Tiempo disponible<select name="minutes">${[15, 20, 30, 45, 60].map(n => `<option value="${n}" ${n === state.profile.minutes ? 'selected' : ''}>${n} minutos</option>`).join('')}</select></label><label class="form-label">¿Alguna molestia?<select name="pain"><option value="">Ninguna</option>${['rodilla', 'hombro', 'espalda', 'cadera', 'codo'].map(z => `<option value="${z}">${z[0].toUpperCase() + z.slice(1)}</option>`).join('')}</select></label><p class="form-help">Si marcas una molestia, pausaremos los movimientos afectados pendientes del resto de la semana. No es un diagnóstico ni una recomendación médica.</p><button class="button button-dark" type="submit">Ajustar mi sesión ${icon('tune')}</button></form>`;
+    if (modal.type === 'restore') {
+      content = `<h2>Revisar restauración</h2><p>La copia contiene ${restorePreview.records} registros y ${restorePreview.deleted} eliminaciones. Sustituirá los ${restorePreview.currentRecords} registros actuales de este propietario local.</p><p>Antes de sustituirlos se guardará una copia de los datos actuales. Los originales heredados se conservan.</p><button class="button button-dark" data-action="confirm-restore">Confirmar restauración</button>`;
+    }
+    else if (modal.type === 'adapt') content = `<div class="eyebrow">EL PLAN SE ADAPTA A TI</div><h2>¿Cómo es tu día?</h2><p class="modal-intro">Ajustamos las series pendientes de esta sesión. Lo que ya has hecho se conserva.</p><form id="adapt-form"><label class="form-label">Dónde vas a entrenar<select name="place"><option value="">Mantener ubicación actual</option><option value="home">En casa · sin material</option><option value="gym">En el gimnasio</option></select></label><label class="form-label">Tiempo disponible<select name="minutes">${[15, 20, 30, 45, 60].map(n => `<option value="${n}" ${n === state.profile.minutes ? 'selected' : ''}>${n} minutos</option>`).join('')}</select></label><label class="form-label">¿Alguna molestia?<select name="pain"><option value="">Ninguna</option>${['rodilla', 'hombro', 'espalda', 'cadera', 'codo'].map(z => `<option value="${z}">${z[0].toUpperCase() + z.slice(1)}</option>`).join('')}</select></label><p class="form-help">Si marcas una molestia, pausaremos los movimientos afectados pendientes del resto de la semana. No es un diagnóstico ni una recomendación médica.</p><button class="button button-dark" type="submit">Ajustar mi sesión ${icon('tune')}</button></form>`;
     if (modal.type === 'finish') content = `<div class="eyebrow">CADA SESIÓN TE ENSEÑA ALGO</div><h2>¿Cómo te has sentido?</h2><p class="modal-intro">Has registrado ${doneCount(day())} de ${totalSets(day())} series. Las series pendientes quedarán sin realizar.</p><form id="finish-form">${day().exercises.map((e, i) => `<fieldset class="review-exercise"><legend>${esc(e.name)}</legend><div class="form-columns"><label class="form-label">Esfuerzo<select name="effort-${i}"><option value="">Sin valorar</option>${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${e.effort === n ? 'selected' : ''}>${n}${n === 1 ? ' · Muy suave' : n === 10 ? ' · Máximo' : ''}</option>`).join('')}</select></label><label class="form-label">Molestias<select name="pain-${i}"><option value="">Ninguna</option>${(e.zones || []).map(z => `<option value="${esc(z)}" ${e.pain === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select></label></div></fieldset>`).join('')}<label class="form-label">Una nota para ti<textarea name="note" rows="2" maxlength="400" placeholder="¿Qué te gustaría recordar?">${esc(day().note)}</textarea></label><p class="form-help">Las molestias pausarán los movimientos afectados que queden en la semana.</p><button class="button button-orange" type="submit">Guardar y terminar ${icon('check')}</button></form>`;
     if (modal.type === 'detail') {
       const e = day().exercises[modal.index]; const info = catalogue.find?.(c => c.id === e.id) || e;
@@ -204,7 +201,7 @@ export function mountApp(root, services = {}) {
     }
     if (modal.type === 'history') {
       const d = state.history[modal.index];
-      content = `<div class="eyebrow">${fmtDate(d.date)}</div><h2>${esc(d.title)}</h2><p class="modal-intro">${doneCount(d)} series registradas · ${clock(d.elapsed || 0)} de sesión</p>${d.exercises.map(e => `<div class="history-exercise"><h3>${esc(e.name)}</h3><p>${e.sets.filter(s => s.done).map(s => `${s.reps} rep. × ${s.kg} kg`).join(' · ') || 'Sin series realizadas'}</p><small>Esfuerzo: ${e.effort ?? 'sin valorar'} / 10 · Molestias: ${esc(e.pain || 'ninguna')}</small></div>`).join('')}${d.note ? `<div class="soft-note">${esc(d.note)}</div>` : ''}`;
+      content = `<div class="eyebrow">${fmtDate(d.date)}</div><h2>${esc(d.title)}</h2><p class="modal-intro">${doneCount(d)} series registradas · ${clock(d.elapsed || 0)} de sesión</p>${d.exercises.map(e => `<div class="history-exercise"><h3>${esc(e.name)}</h3><p>${e.sets.filter(s => s.done).map(s => `${s.reps ?? '—'} rep. × ${s.kg ?? '—'} kg`).join(' · ') || 'Sin series realizadas'}</p><small>Esfuerzo: ${e.effort ?? 'sin valorar'} / 10 · Molestias: ${esc(e.pain || 'ninguna')}</small></div>`).join('')}${d.note ? `<div class="soft-note">${esc(d.note)}</div>` : ''}`;
     }
     if (modal.type === 'new-week') content = `<div class="eyebrow">SIGUIENTE CAPÍTULO</div><h2>Una semana nueva.</h2><p>Se generará la semana del ${fmtDate(nextMonday())} con tus preferencias. Las sesiones completadas ya están en tu historial.</p><p class="soft-note">${state.week.some(d => d.status !== 'completed' && sessionStarted(d)) ? 'Tienes sesiones en curso. Termínalas antes de crear una semana nueva para conservar sus registros.' : 'La planificación pendiente de la semana actual se sustituirá.'}</p><button class="button button-dark" data-action="confirm-week" ${state.week.some(d => d.status !== 'completed' && sessionStarted(d)) ? 'disabled' : ''}>Crear próxima semana ${icon('arrow')}</button>`;
     return `<dialog class="modal" aria-label="${modal.type === 'detail' ? 'Detalle de ejercicio' : modal.type === 'finish' ? 'Terminar sesión' : modal.type === 'adapt' ? 'Adaptar sesión' : 'Detalle'}"><button class="modal-close" data-action="close" aria-label="Cerrar">${icon('close')}</button>${content}</dialog>`;
@@ -230,6 +227,22 @@ export function mountApp(root, services = {}) {
     }
     else if (action === 'add-set') { const e = d.exercises[Number(button.dataset.index)]; if (e.sets.length >= 10) return toast('Puedes registrar hasta 10 series por ejercicio.'); e.sets.push({ reps: e.targetReps, kg: e.sets.at(-1)?.kg || 0, done: false }); persist(); }
     else if (action === 'finish') { if (!sessionStarted(d)) return toast('Inicia el tiempo o registra una serie para terminar la sesión.'); modal = { type: 'finish' }; }
+    else if (action === 'export' && persistence) {
+      persistence.exportBackup().then(blob => { if (!destroyed) download(blob, `xgym-backup-${dateISO(new Date(now()))}.json`); }, () => { if (!destroyed) toast('No se pudo crear la copia guardada. Descarga el trabajo actual en pantalla.'); }); return;
+    }
+    else if (action === 'export-previous' && persistence) {
+      persistence.exportPrevious().then(blob => { if (!destroyed) download(blob, 'xgym-antes-de-restaurar.json'); }, () => { if (!destroyed) toast('Todavía no hay una copia anterior disponible.'); }); return;
+    }
+    else if (action === 'export-memory') return download(JSON.stringify(state, null, 2), 'xgym-trabajo-sin-guardar-v1.json');
+    else if (action === 'export-original' && persistence) { const original = persistence.originals.filter(s => s.raw !== null)[Number(button.dataset.index)]; return download(original.raw, `${original.key}-original.json`); }
+    else if (action === 'confirm-restore' && persistence && restorePreview) {
+      button.disabled = true;
+      persistence.confirmRestore(restorePreview.token).then(restored => {
+        if (destroyed) return;
+        if (!restored) { toast('La copia conserva registros pero no tiene una semana visible. Descarga la copia y revisa los datos.'); closeModal(); return; }
+        state = normalizeState(restored); saveStatus = 'confirmed'; storageError = false; restorePreview = null; closeModal(); toast('Copia restaurada. Conservamos una copia anterior.');
+      }, () => { if (!destroyed) { restorePreview = null; closeModal(); toast('No se restauró: la copia o los datos han cambiado. Vuelve a revisar una vista previa.'); } }); return;
+    }
     else if (action === 'export') return download(JSON.stringify(state, null, 2), `xgym-${dateISO(new Date(now()))}.json`);
     else if (action === 'export-recovery' && recoveryRaw !== null) return download(recoveryRaw, `xgym-datos-originales-${dateISO(new Date(now()))}.json`);
     else if (action === 'new-week') modal = { type: 'new-week' };
@@ -238,15 +251,18 @@ export function mountApp(root, services = {}) {
   });
   listen(root, 'change', event => {
     const input = event.target;
+    if (input.matches('[data-restore-file]') && input.files?.[0] && persistence) {
+      persistence.previewRestore(input.files[0]).then(preview => { if (!destroyed) { restorePreview = preview; modal = {type:'restore'}; render(); } }, () => { if (!destroyed) toast('Copia no válida, de otra versión o de otro propietario. No se ha cambiado nada.'); }); return;
+    }
     if (!input.dataset.field) return;
     const d = day(); const e = d.exercises[Number(input.dataset.exercise)];
     if (d.status === 'completed') return;
-    const field = input.dataset.field; const value = field === 'reps' ? Math.round(num(input.value, 0, 100)) : num(input.value, 0, 500);
-    e.sets[Number(input.dataset.set)][field] = value; input.value = value; persist();
+    const field = input.dataset.field; const value = input.value.trim() === '' ? null : field === 'reps' ? Math.round(num(input.value, 0, 100)) : num(input.value, 0, 500);
+    e.sets[Number(input.dataset.set)][field] = value; input.value = value ?? ''; persist();
   });
   listen(root, 'submit', event => {
     event.preventDefault(); const form = event.target; const data = new window.FormData(form);
-    if (form.id === 'profile-form') { state.profile = { name: String(data.get('name')).trim().slice(0, 40) || 'Tu perfil', days: num(data.get('days'), 2, 5), minutes: num(data.get('minutes'), 20, 60), place: data.get('place'), goal: data.get('goal') }; persist(); render(); toast('Preferencias guardadas. Tu semana actual se conserva.'); }
+    if (form.id === 'profile-form') { state.profile = { name: String(data.get('name')).trim().slice(0, 40) || 'Tu perfil', days: num(data.get('days'), 2, 5), minutes: num(data.get('minutes'), 20, 60), place: data.get('place'), goal: data.get('goal') }; persist(); render(); toast(persistence ? 'Preferencias actualizadas. ' + saveLabel() : 'Preferencias guardadas. Tu semana actual se conserva.'); }
     if (form.id === 'adapt-form') { state.week = adaptWeek(state.week, state.selectedDay, { ...(data.get('place') ? { place: data.get('place') } : {}), minutes: Number(data.get('minutes')), ...(data.get('pain') ? { pain: data.get('pain') } : {}) }); persist(); closeModal(); toast('Sesión adaptada. Tus series registradas se conservan.'); }
     if (form.id === 'finish-form') {
       const d = day(); pauseTimer(d);
@@ -254,7 +270,7 @@ export function mountApp(root, services = {}) {
       d.exercises.forEach((e, i) => { e.effort = data.get(`effort-${i}`) ? Number(data.get(`effort-${i}`)) : null; e.pain = data.get(`pain-${i}`) || null; if (e.pain) pains.add(e.pain); });
       d.note = String(data.get('note') || '').slice(0, 400); d.status = 'completed'; state.history.push(clone(d));
       pains.forEach(pain => { state.week = adaptWeek(state.week, state.selectedDay, { pain }); });
-      persist(); closeModal(); toast('Sesión guardada. Un paso más para ti.');
+      persist(); closeModal(); toast(persistence ? 'Sesión completada. ' + saveLabel() : 'Sesión guardada. Un paso más para ti.');
     }
   });
   listen(root, 'cancel', event => { if (event.target.matches('dialog')) { event.preventDefault(); closeModal(); } }, true);

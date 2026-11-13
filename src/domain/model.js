@@ -27,6 +27,12 @@ function measurements(value, field) {
 }
 
 const validators = {
+  appStates(value) {
+    requireValue(object(value.profile), 'profile');
+    references(value, 'weekIds'); references(value, 'historyIds');
+    revision(value, 'selectedDay');
+    requireValue(object(value.extensions), 'extensions');
+  },
   workoutSessions(value) {
     validateLocalDate(value.date);
     requireValue(string(value.place), 'place');
@@ -81,10 +87,21 @@ function jsonValue(value, ancestors = new Set()) {
   requireValue(!ancestors.has(value), 'acyclic JSON');
   const prototype = Object.getPrototypeOf(value);
   requireValue(Array.isArray(value) || prototype === Object.prototype || prototype === null, 'JSON object');
+  const keys = Reflect.ownKeys(value);
+  for (const key of keys) {
+    requireValue(typeof key === 'string', 'JSON string key');
+    if (Array.isArray(value) && key === 'length') continue;
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    requireValue(descriptor.enumerable && Object.hasOwn(descriptor, 'value'), 'JSON data property');
+    if (Array.isArray(value)) requireValue(/^(0|[1-9]\d*)$/.test(key) && Number(key) < value.length, 'JSON array index');
+  }
+  if (Array.isArray(value)) requireValue(keys.length === value.length + 1, 'dense JSON array');
   ancestors.add(value);
   for (const item of Array.isArray(value) ? value : Object.values(value)) jsonValue(item, ancestors);
   ancestors.delete(value);
 }
+
+export function validateJSON(value) { jsonValue(value); return structuredClone(value); }
 
 /** Validate and detach a versioned record, without migration, defaults or I/O.
  * Collections: workoutSessions, workoutSets, exerciseVideos (public catalogue),
