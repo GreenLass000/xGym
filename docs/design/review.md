@@ -1,6 +1,6 @@
 # Revisión del diseño XGym v1
 
-**Revisión visual del usuario implementada. Aprobación humana PENDIENTE.** Esta entrega es un prototipo de diseño separado. No autoriza tarea3 ni desarrollo de la aplicación.
+**Diseño aceptado provisionalmente por el usuario el 13/11/2026 para continuar el plan.** La auditoría completa de la interfaz del producto queda expresamente pendiente; esta aceptación no la sustituye.
 
 [Prototipo](prototype.html) · [Especificación](../superpowers/specs/2026-11-12-actualizacion-xgym-design.md) · [61 pantallas/estados](screen-state-matrix.md).
 
@@ -61,12 +61,12 @@ Se mantienen aprobación explícita y versiones del plan, descanso sin castigo, 
 
 | Campo | Estado |
 |---|---|
-| Persona que aprueba | Usuario, todavía sin mensaje explícito de aprobación |
-| Fecha / mensaje | Pendiente |
+| Persona que aprueba | Usuario, mediante mensaje explícito del 13/11/2026 |
+| Fecha / mensaje | 13/11/2026: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan» |
 | Alcance a revisar | Cambios visuales pedidos,61pantallas/estados, cuatro tamaños, F01–F10 y límites |
-| Desarrollo autorizado | **No. Tarea3 bloqueada hasta aprobación explícita** |
+| Desarrollo autorizado | **Sí. Continuar desde tarea 3 mediante SDD; integración y despliegue conservan sus condiciones.** |
 
-El comentario del usuario solicita cambios concretos; no equivale a aprobar esta versión corregida. Primero se someterá a revisión técnica independiente y después al usuario.
+La conformidad es provisional para avanzar con el plan. La interfaz implementada debe superar una auditoría completa, documentada en `../qa/interface-audit-plan.md`, antes del cierre; no se declara que el diseño ni la app hayan superado esa auditoría.
 
 
 ## Revisión independiente · ronda2

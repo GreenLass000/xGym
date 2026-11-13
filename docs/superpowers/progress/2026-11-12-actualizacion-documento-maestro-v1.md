@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Entrega A / P6: prototipo corregido tras la revisión visual del usuario, con revisión técnica aprobada. Falta aprobación visual humana.** No se ha iniciado tarea 3 ni desarrollo funcional. Los comentarios y correcciones del usuario no equivalen a aprobación.
+**Continuación autorizada el 13/11/2026: diseño aceptado provisionalmente; comienza tarea 3.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -16,9 +16,10 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | P3 Escritorio | 1280×800 y 1440×900 guardados. |
 | P4 Prototipo | Calendario, sesiones, modal y Mi espacio corregidos; F01–F10 representados en memoria. |
 | P5 QA y revisión técnica | Revisión del feedback cerrada sin hallazgos abiertos en su alcance; head de diseño `822035b`. |
-| P6 Entrega predesarrollo | Lista para nueva revisión visual del usuario; aprobación pendiente. |
+| P6 Entrega predesarrollo | Aceptación provisional recibida el13/11/2026; auditoría final pendiente. |
 | Tarea 2 Viabilidad | Documentación revisada en `c6d6d9d`. Tarea global pendiente de pruebas reales/proveedor/dispositivo. |
-| Tareas 3–17 | Pendientes. Respetar condiciones de diseño e integraciones. |
+| Tarea 3 | En ejecución: extracción de arranque y contratos de dominio. |
+| Tareas 4–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
 
@@ -73,3 +74,7 @@ Observaciones menores anteriores fuera del feedback actual: conservar foco al ca
 Los cambios previos del usuario siguen fuera de los commits nuevos y se conservan con copia; maestro, planes, biblioteca y archivos de producto no se han sustituido. No resetear ni limpiar la base sucia.
 
 Verificación de cierre: 11 archivos originales comparados byte a byte con la copia inicial, sin diferencias. Los cambios desde c0e3cd3 están limitados a diseño/spec; evidencia GREEN 35/35,67/67 y39/39 confirmada en archivos, sin repetir suites.
+
+## Reanudación del 13/11/2026
+
+La autorización actual sustituye las notas históricas que indicaban falta de aprobación. Continuar desde tarea 3 con SDD, revisiones por tarea y progreso en disco. Auditoría completa definida en `docs/qa/interface-audit-plan.md` para el cierre17; no confundir con QA del prototipo. Snapshot dedicado de los once archivos previos antes del desarrollo, verificados byte a byte: preservación intencional, sin mezclar con commits funcionales nuevos.
