@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Entrega B en marcha: tarea 3 completada y revisada; comienza tarea 4. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
+**Entrega B en marcha: tarea 3 completada y revisada; tarea 4 implementada y en correcciones de revisión. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -19,7 +19,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | P6 Entrega predesarrollo | Aceptación provisional recibida el13/11/2026; auditoría final pendiente. |
 | Tarea 2 Viabilidad | Documentación revisada en `c6d6d9d`. Tarea global pendiente de pruebas reales/proveedor/dispositivo. |
 | Tarea 3 | Completada y revisada en6c68f1f:48/48 pruebas y build correcto. |
-| Tarea 4 | En ejecución: IndexedDB, migración recuperable y copias. |
+| Tarea 4 | Implementada en43d3b88; revisión detectó2Important, corrección1/5 en curso. |
 | Tareas 5–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
@@ -85,3 +85,11 @@ La autorización actual sustituye las notas históricas que indicaban falta de a
 Commit6c68f1f, revisión task-3-review.md: cumplimiento y calidad aprobados,0Critical/Important. Se extraen mountApp/destroy y validadores opt-in de dominio/fechas; pruebas DOM ahora importan módulos reales. El cambio mínimo de biblioteca añade desmontaje/fetch inyectable sin cambiar emparejamiento/etiquetas.48/48 pruebas y build correcto. Minor de representación JS exótica se incorpora a frontera de persistencia de4.
 
 La persistencia sigue legada hasta completar4; no afirmar migración ni cumplimiento del nuevo motor. Las reglas esfuerzo/dolor se retiran en6. Continuar SDD desde4, no repetir3 ni tareas de diseño/viabilidad ya revisadas.
+
+## Tarea 4: revisión y correcciones en curso
+
+Candidato43d3b88: repositorio IndexedDB transaccional, migración conservando originales, guardado asíncrono y copias con previsualización/confirmación. Evidencia del controlador:61/61 pruebas Node, build correcto, recorrido de producción390/1440 y7grupos de IndexedDB real. La cuota se simula con error dentro de una transacción real; no se ha llenado el disco.
+
+La revisión independiente exige corregir dos casos antes de aceptar: conservar repeticiones prescritas nulas o distintas por serie al guardar preferencias, y rechazar perfiles/metadatos de copia malformados antes de sustituir datos. Fix round1/5 con implementador original en curso; tarea4 todavía abierta. Minor diferido: explicar formato de descarga de emergencia y su recuperación.
+
+Punto de continuación: task-4-report.md y task-4-review.md en el workspace SDD. No repetir tarea3 ni iniciar5 antes de cerrar hallazgos Important. El núcleo funcional ya cambia deliberadamente desde3; las notas anteriores sobre ausencia de cambios funcionales describen únicamente la entrega del prototipo.
