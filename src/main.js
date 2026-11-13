@@ -1,4 +1,5 @@
 import './style.css';
+import { mountLibrary } from './library.js';
 import { createWeek, adaptWeek, recommend, catalogue } from './engine.js';
 
 const KEY = 'xgym-prototype-v1';
@@ -73,6 +74,7 @@ let view = 'week';
 let modal = null;
 let toastTimer;
 const icons = {
+  library: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4z"/>',
   week: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18m-12 4h.01M12 15h.01M16 15h.01"/>',
   session: '<path d="m6 8 10 10M4 10l6-6m4 16 6-6M2 8l6-6m8 20 6-6"/>',
   progress: '<path d="M4 20V10m8 10V4m8 16v-7M2 21h20"/>',
@@ -112,9 +114,10 @@ function download(raw, filename) {
 }
 function toast(message) { clearTimeout(toastTimer); document.querySelector('.toast')?.remove(); const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = message; document.body.append(el); toastTimer = setTimeout(() => el.remove(), 4200); }
 function heading(kicker, title, description = '') { return `<div class="page-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1>${description ? `<p>${description}</p>` : ''}</div><span class="today-label">${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>`; }
-function nav() { return [['week', 'Mi semana'], ['session', 'Entrenar'], ['progress', 'Progreso'], ['profile', 'Mi perfil']].map(([key, label]) => `<button class="nav-item ${view === key ? 'active' : ''}" data-action="navigate" data-view="${key}" ${view === key ? 'aria-current="page"' : ''}>${icon(key)}<span>${label}</span>${view === key ? '<i></i>' : ''}</button>`).join(''); }
+function nav() { return [['week', 'Mi semana'], ['session', 'Entrenar'], ['progress', 'Progreso'], ['library', 'Biblioteca'], ['profile', 'Mi perfil']].map(([key, label]) => `<button class="nav-item ${view === key ? 'active' : ''}" data-action="navigate" data-view="${key}" ${view === key ? 'aria-current="page"' : ''}>${icon(key)}<span>${label}</span>${view === key ? '<i></i>' : ''}</button>`).join(''); }
 function render() {
-  root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Navegación principal">${nav()}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small>Guardado en este dispositivo</small></div></div></div></aside><main class="main"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> En tu dispositivo</span></div>${recoveryNotice()}${view === 'week' ? weekView() : view === 'session' ? sessionView() : view === 'progress' ? progressView() : profileView()}<footer class="footnote">XGYM · CATÁLOGO DE DEMOSTRACIÓN <span>Datos locales · Sin cuenta ni sincronización${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
+  root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Navegación principal">${nav()}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small>Guardado en este dispositivo</small></div></div></div></aside><main class="main"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> En tu dispositivo</span></div>${recoveryNotice()}${view === 'week' ? weekView() : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `${heading('CADA MOVIMIENTO CUENTA', 'Tu biblioteca.<br><span>Todos tus ejercicios.</span>', 'Vídeos, descripciones y etiquetas en un mismo lugar.')}<section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : profileView()}<footer class="footnote">XGYM · CATÁLOGO DE DEMOSTRACIÓN <span>Datos locales · Sin cuenta ni sincronización${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
+  if (view === 'library') mountLibrary(document.querySelector('#video-library'));
   if (modal) { const dialog = document.querySelector('dialog'); dialog.showModal(); dialog.querySelector('button, input, select')?.focus(); }
 }
 function weekView() {
