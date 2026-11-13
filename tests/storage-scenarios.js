@@ -1,3 +1,5 @@
+import {mountApp} from '../src/app.js';
+import {malformedRestores} from './fixtures/canonical.js';
 import {openDatabase,localOwner} from '../src/data/database.js';
 import {createRepository} from '../src/data/repository.js';
 import {createBackupService} from '../src/data/backup.js';
@@ -106,6 +108,41 @@ export async function storageScenarios() {
   equal(preserved.planned.kg,25,'canonical planned weight survives UI save');
   equal((await uiRepo.get(uiOwner,'workoutSessions',changedSet.sessionId)).planRevision,4,'plan revision survives UI save');
   equal((await uiRepo.get(uiOwner,'workoutSessions',changedSet.sessionId)).place,'home','profile does not rewrite historical place');
+  // I1: a render/mount and a preference edit never prescribe reps per series.
+  const prescriptionIds=(await uiRepo.get(uiOwner,'workoutSessions',changedSet.sessionId)).setIds.slice(0,3);
+  for(const [i,id] of prescriptionIds.entries()){
+   const set=await uiRepo.get(uiOwner,'workoutSets',id);
+   await uiRepo.save(uiOwner,'workoutSets',{...set,planned:{...set.planned,reps:[null,5,13][i]}},{operationId:`prescription-${i}`,expectedRevision:set.revision});
+  }
+  const prescriptionService=await createAppPersistence({db:uiDb,legacyStorage});
+  const mount=document.createElement('div');document.body.append(mount);
+  const app=mountApp(mount,{persistence:prescriptionService});
+  for(let i=0;i<100&&mount.querySelector('[data-save-status]')?.dataset.saveStatus==='pending';i++)await new Promise(r=>setTimeout(r,10));
+  equal(mount.querySelector('[data-save-status]').dataset.saveStatus,'confirmed','initial mount commits');
+  equal(await Promise.all(prescriptionIds.map(async id=>(await uiRepo.get(uiOwner,'workoutSets',id)).planned.reps)),[null,5,13],'mount must preserve per-set prescribed reps');
+  mount.querySelector('[data-view="profile"]').click();mount.querySelector('[name="name"]').value='Preferences only';
+  mount.querySelector('#profile-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+  for(let i=0;i<100&&mount.querySelector('[data-save-status]')?.dataset.saveStatus==='pending';i++)await new Promise(r=>setTimeout(r,10));
+  equal(await Promise.all(prescriptionIds.map(async id=>(await uiRepo.get(uiOwner,'workoutSets',id)).planned.reps)),[null,5,13],'preferences must preserve per-set prescribed reps');
+  app.destroy();mount.remove();
+  const reloaded=await createAppPersistence({db:uiDb,legacyStorage});await reloaded.save(reloaded.initialState);
+  equal(await Promise.all(prescriptionIds.map(async id=>(await uiRepo.get(uiOwner,'workoutSets',id)).planned.reps)),[null,5,13],'reload and initial save preserve per-set prescribed reps');
+  passed.push('I1 null and mixed prescribed reps survive mount / preferences / reload');
+  // I2: both public preview and the repository confirmation boundary reject
+  // unmountable state before changing entities, meta, events or snapshots.
+  const beforeInvalid=await uiRepo.capture(uiOwner);const beforeCopies=await uiRepo.snapshots(uiOwner);
+  const recoveryService=createBackupService(uiRepo);
+  for(const invalid of malformedRestores(uiOwner)){
+   await rejects(()=>recoveryService.restoreBackup(uiOwner,JSON.stringify(invalid)),/profile|locales|migration|projection/i);
+   await rejects(()=>uiRepo.restore(uiOwner,invalid,beforeInvalid.storeVersion),/profile|locales|migration|projection/i);
+   equal(await uiRepo.capture(uiOwner),beforeInvalid,'invalid restore leaves all live stores intact');
+   equal(await uiRepo.snapshots(uiOwner),beforeCopies,'invalid restore never commits a prior-copy transaction');
+  }
+  const validBackup=await recoveryService.exportBackup(uiOwner);const validPreview=await recoveryService.restoreBackup(uiOwner,validBackup);
+  await recoveryService.confirmRestore(uiOwner,validPreview.token,{approved:true});
+  const reopened=await createAppPersistence({db:uiDb,legacyStorage});check(reopened.initialState?.profile.name==='Preferences only','bootstrap still mounts after valid restore');
+  check((await recoveryService.exportPrevious(uiOwner)).size>0,'previous copy remains accessible');
+  passed.push('I2 invalid profile / internal migration rejected before preview and commit; unchanged stores / valid restore / bootstrap / previous-copy recovery');
   metadataService.close();indexedDB.deleteDatabase(uiName);
   passed.push('migration quota rollback / retry / exact originals / canonical hydration / stale writer rejection');
   return {passed,owner};

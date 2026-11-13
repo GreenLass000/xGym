@@ -1,3 +1,5 @@
+import {validateAppProjection} from './app-projection.js';
+import {validateMigration} from './migration.js';
 import {validateRecord,validateJSON} from '../domain/model.js';
 export const RETENTION_POLICY='Las eliminaciones, versiones anteriores y copias previas a restaurar se conservan en este dispositivo sin borrado automático. No hay nube. Borrar los datos del navegador elimina también estas copias; descarga una copia externa.';
 export function validateBackup(owner,snapshot) {
@@ -17,7 +19,21 @@ export function validateBackup(owner,snapshot) {
     const value=validateRecord(row.collection,row.value);
     if(value.ownerId!==owner||value.id!==row.id)throw new Error('Backup owner or identity mismatch');
    }else if(store!=='meta')validateRecord(store==='events'?'changeEvents':'syncOperations',row);
-   else if(row.key.startsWith('snapshot:'))throw new Error('Nested snapshots are not importable');
+   else {
+    if(row.key.startsWith('snapshot:'))throw new Error('Nested snapshots are not importable');
+    if(row.key==='version'&&row.value!==snapshot.storeVersion)throw new Error('Invalid metadata revision');
+    if(row.key==='migration-v1')validateMigration(row.value,owner);
+    if(row.key.startsWith('operation:')){
+     const receipt=row.value;
+     if(!receipt||typeof receipt.signature!=='string'||!Array.isArray(receipt.results))throw new Error('Invalid operation metadata');
+     let signature;try{signature=JSON.parse(receipt.signature);}catch{throw new Error('Invalid operation metadata signature');}
+     if(!Array.isArray(signature?.changes)||receipt.results.length!==signature.changes.length)throw new Error('Invalid operation metadata results');
+     for(const [index,result]of receipt.results.entries()){
+      validateRecord(signature.changes[index].remove?'changeEvents':signature.changes[index].collection,result);
+      if(result.ownerId!==owner)throw new Error('Operation metadata owner mismatch');
+     }
+    }
+   }
   }
  }
  const entities=new Map(snapshot.entities.map(r=>[`${r.collection}/${r.id}`,r.value]));
@@ -27,6 +43,7 @@ export function validateBackup(owner,snapshot) {
   if(row.collection==='workoutSets'&&!entities.has(`workoutSessions/${r.sessionId}`))throw new Error('Broken session reference');
   if(row.collection==='appStates')for(const id of [...r.weekIds,...r.historyIds])if(!entities.has(`workoutSessions/${id}`))throw new Error('Broken view reference');
  }
+ validateAppProjection(snapshot);
  return structuredClone(snapshot);
 }
 export function createBackupService(repository) {
@@ -49,7 +66,8 @@ export function createBackupService(repository) {
   async confirmRestore(owner,token,{approved=false}={}){
    if(!approved)throw new Error('Explicit approval required');
    const preview=previews.get(token);if(!preview||preview.owner!==owner)throw new Error('Preview owner or token mismatch');
-   const result=await repository.restore(owner,preview.snapshot,preview.expectedVersion);previews.delete(token);return result;
+   const snapshot=validateBackup(owner,preview.snapshot);
+   const result=await repository.restore(owner,snapshot,preview.expectedVersion);previews.delete(token);return result;
   },
  };
 }

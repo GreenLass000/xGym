@@ -1,7 +1,9 @@
+import {validateAppProjection} from './app-projection.js';
+export {hydrateSnapshot} from './app-projection.js';
 import {openDatabase,localOwner} from './database.js';
 import {createRepository} from './repository.js';
 import {createBackupService} from './backup.js';
-import {migrateV1,projectDay,envelope,stableJSON} from './migration.js';
+import {migrateV1,projectDay,envelope,stableJSON,validateMigration} from './migration.js';
 import {normalizeLegacyState} from './legacy-state.js';
 
 export const LEGACY_KEYS=['xgym-prototype-v1','xgym-prototype-v1-recovery'];
@@ -17,31 +19,6 @@ function projection(state,owner) {
  const {week,history,profile,selectedDay,...extensions}=state;
  return {...envelope(owner,'current'),profile,selectedDay,extensions,weekIds:week.map(d=>d._sessionId),historyIds:history.map(d=>d._sessionId)};
 }
-/** The appStates entity contains references/preferences only. All performed
- * values and timers are reconstructed from workoutSessions/workoutSets. */
-export function hydrateSnapshot(snapshot) {
- const entities=new Map(snapshot.entities.map(r=>[`${r.collection}/${r.id}`,r.value]));
- const view=entities.get('appStates/current');if(!view||view.deletedAt)return null;
- const day=id=>{
-  const session=entities.get(`workoutSessions/${id}`);
-  if(!session||session.deletedAt)throw new Error('Referenced session missing or removed');
-  const result=structuredClone(session.legacyDay??{title:'Sesión',exercises:[],note:''});
-  result._sessionId=id;result.date=session.date;result.elapsed=session.elapsed??0;result.startedAt=session.startedAt??null;result.timerStarted=session.timerStarted??false;
-  result.status=session.status==='completed'?'completed':'pending';
-  result.exercises.forEach(e=>{e.sets=[];});
-  for(const setId of session.setIds){
-   const set=entities.get(`workoutSets/${setId}`);
-   if(!set||set.deletedAt)continue;
-   const exercise=result.exercises[set.exerciseIndex??result.exercises.findIndex(e=>e.id===set.exerciseId)];
-   if(!exercise)throw new Error('Exercise presentation missing');
-   const done=set.completed??(set.actual.reps!==null||set.actual.kg!==null);
-   exercise.sets.push({...set.legacySet,_setId:set.id,done,reps:done?set.actual.reps:(set.draft?.reps??set.planned.reps??null),kg:done?set.actual.kg:(set.draft?.kg??set.planned.kg??null)});
-   if(set.planned.reps!==null)exercise.targetReps=set.planned.reps;
-  }
-  return result;
- };
- return {...structuredClone(view.extensions),profile:structuredClone(view.profile),selectedDay:view.selectedDay,week:view.weekIds.map(day),history:view.historyIds.map(day)};
-}
 
 export async function createAppPersistence({db,open=openDatabase,legacyStorage={getItem:key=>globalThis.localStorage?.getItem(key)??null}}={}) {
  const originals=[];let readError=null;
@@ -51,20 +28,21 @@ export async function createAppPersistence({db,open=openDatabase,legacyStorage={
  try {
   connection??=await open();ownerId=await localOwner(connection);repository=createRepository(connection);backup=createBackupService(repository);
   const captured=await repository.metadata(ownerId,'migration-v1');
+  if(captured)validateMigration(captured,ownerId);
   migration=captured??migrateV1(originals[0].raw,originals[1].raw,ownerId);
   if(!captured){if(readError)throw readError;await repository.importMigration(ownerId,migration);}
   baseline=await repository.capture(ownerId);
  }catch(error){initialError=error;}
  migration??=migrateV1(originals[0].raw,originals[1].raw,ownerId);
  let initialState=null;
- try{initialState=baseline?hydrateSnapshot(baseline):null;}catch(error){initialError=error;}
+ try{initialState=baseline?validateAppProjection(baseline):null;}catch(error){initialError=error;}
  initialState??=migration.state;
  let displayBaseline=initialState?structuredClone(initialState):null;
  let pending=Promise.resolve();let closed=false;
  const service={
   ownerId,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
   initialState,initialError,attention:migration.status==='attention',conflicts:migration.conflicts,
-  async load(){await pending;baseline=await repository.capture(ownerId);displayBaseline=hydrateSnapshot(baseline);return structuredClone(displayBaseline);},
+  async load(){await pending;baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);return structuredClone(displayBaseline);},
   save(state){
    if(closed)return Promise.reject(new Error('Persistence is closed'));
    // Identity assignment is synchronous UI bookkeeping, never a save success.
@@ -89,7 +67,11 @@ export async function createAppPersistence({db,open=openDatabase,legacyStorage={
      for(const set of sets){
       const old=previous.get(`workoutSets/${set.id}`);const shown=displayedSets.get(set.id);
       if(old){
-       set.origin=old.origin;set.planned={...old.planned,reps:set.planned.reps};
+       set.origin=old.origin;
+       // The compatibility UI edits performed values, not per-set prescriptions.
+       // New sets get an initial plan; existing plans change only through an
+       // explicit canonical plan edit, never a shared exercise.targetReps.
+       set.planned=old.planned;
        // A compatibility render cannot turn unknown measurements into recorded
        // work, or rewrite fields which this UI did not edit.
        if(shown&&stableJSON(shown.set)===stableJSON(set.legacySet)){
@@ -120,7 +102,11 @@ export async function createAppPersistence({db,open=openDatabase,legacyStorage={
   async exportBackup(){await pending.catch(()=>{});if(!backup)throw new Error('Storage unavailable');return backup.exportBackup(ownerId);},
   async exportPrevious(){await pending.catch(()=>{});if(!backup)throw new Error('Storage unavailable');return backup.exportPrevious(ownerId);},
   async previewRestore(file){await pending;return backup.restoreBackup(ownerId,file);},
-  async confirmRestore(token){await pending;await backup.confirmRestore(ownerId,token,{approved:true});baseline=await repository.capture(ownerId);displayBaseline=hydrateSnapshot(baseline);return structuredClone(displayBaseline);},
+  async confirmRestore(token){
+   await pending;await backup.confirmRestore(ownerId,token,{approved:true});
+   try{baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);initialError=null;return structuredClone(displayBaseline);}
+   catch(error){initialError=error;error.restoreCommitted=true;throw error;}
+  },
   close(){closed=true;pending.finally(()=>connection?.close()).catch(()=>{});},
  };
  return service;

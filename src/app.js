@@ -59,6 +59,7 @@ export function mountApp(root, services = {}) {
   let saveStatus = persistence ? 'pending' : 'confirmed';
   let saveSequence = 0;
   let restorePreview = null;
+  let recoveryOnly = false;
   let storageError = false;
   let recoveryRaw = null;
   let writesBlocked = false;
@@ -121,6 +122,7 @@ export function mountApp(root, services = {}) {
     if (warning) { warning.hidden = !storageError; warning.textContent = 'No se han podido guardar los cambios. Conserva esta ventana y descarga el trabajo actual antes de salir. Si hubo cambios desde otra ventana, recarga solo después de descargar tu trabajo.'; }
   }
   function persist() {
+    if (persistence && recoveryOnly) { saveStatus = 'error'; storageError = true; refreshSaveStatus(); return Promise.resolve(); }
     if (persistence) {
       const sequence = ++saveSequence; saveStatus = 'pending'; refreshSaveStatus();
       return persistence.save(state).then(() => {
@@ -237,11 +239,20 @@ export function mountApp(root, services = {}) {
     else if (action === 'export-original' && persistence) { const original = persistence.originals.filter(s => s.raw !== null)[Number(button.dataset.index)]; return download(original.raw, `${original.key}-original.json`); }
     else if (action === 'confirm-restore' && persistence && restorePreview) {
       button.disabled = true;
+      let restoreCommitted = false;
       persistence.confirmRestore(restorePreview.token).then(restored => {
         if (destroyed) return;
-        if (!restored) { toast('La copia conserva registros pero no tiene una semana visible. Descarga la copia y revisa los datos.'); closeModal(); return; }
-        state = normalizeState(restored); saveStatus = 'confirmed'; storageError = false; restorePreview = null; closeModal(); toast('Copia restaurada. Conservamos una copia anterior.');
-      }, () => { if (!destroyed) { restorePreview = null; closeModal(); toast('No se restauró: la copia o los datos han cambiado. Vuelve a revisar una vista previa.'); } }); return;
+        restoreCommitted = true;
+        if (!restored) throw new Error('Restored copy has no visible week');
+        state = normalizeState(restored); recoveryOnly = false; saveStatus = 'confirmed'; storageError = false; restorePreview = null; closeModal(); toast('Copia restaurada. Conservamos una copia anterior.');
+      }).catch(error => {
+        if (destroyed) return;
+        restorePreview = null;
+        if (restoreCommitted || error.restoreCommitted) {
+          recoveryOnly = true; saveStatus = 'error'; storageError = true; view = 'profile'; closeModal();
+          toast('La copia se restauró, pero no se pudo mostrar. Descarga la copia anterior desde Mi perfil para recuperarla. No sobrescribiremos los datos restaurados con esta vista.');
+        } else { closeModal(); toast('No se restauró: la copia o los datos han cambiado. Vuelve a revisar una vista previa.'); }
+      }); return;
     }
     else if (action === 'export') return download(JSON.stringify(state, null, 2), `xgym-${dateISO(new Date(now()))}.json`);
     else if (action === 'export-recovery' && recoveryRaw !== null) return download(recoveryRaw, `xgym-datos-originales-${dateISO(new Date(now()))}.json`);

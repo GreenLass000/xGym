@@ -350,3 +350,18 @@ test('completed session shows a real save status after navigation, never templat
  const mounted=mountApp(w.document.querySelector('#app'),{persistence:{initialState:saved,ownerId:'local:test',originals:[],save:async()=>{}}});
  try{await new Promise(r=>setImmediate(r));w.document.querySelector('[data-view="session"]').click();assert.equal(w.document.querySelector('.completed-label').textContent,'Guardado en este dispositivo');}finally{mounted.destroy();w.close();}
 });
+
+test('post-commit presentation error reports restoration honestly and keeps previous-copy recovery accessible',async()=>{
+ const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'});const w=dom.window;w.scrollTo=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+ const root=w.document.querySelector('#app');let writes=0;
+ const persistence={initialState:savedState(),ownerId:'local:test',originals:[],save:async()=>{writes++;},previewRestore:async()=>({token:'preview',records:1,currentRecords:1,deleted:0}),confirmRestore:async()=>({profile:{name:42}})};
+ const mounted=mountApp(root,{persistence});
+ try{
+  await new Promise(r=>setImmediate(r));root.querySelector('[data-view="profile"]').click();
+  const file=root.querySelector('[data-restore-file]');Object.defineProperty(file,'files',{value:[{}]});file.dispatchEvent(new w.Event('change',{bubbles:true}));
+  await new Promise(r=>setImmediate(r));root.querySelector('[data-action="confirm-restore"]').click();
+  await new Promise(r=>setImmediate(r));assert.match(root.querySelector('.toast').textContent,/restaurada.*mostrar|restauró.*mostrar/i);
+  assert.ok(root.querySelector('[data-action="export-previous"]'));
+  const before=writes;root.querySelector('#profile-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setImmediate(r));assert.equal(writes,before,'old visible state must not overwrite restored data');
+ }finally{mounted.destroy();w.close();}
+});

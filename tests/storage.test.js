@@ -39,3 +39,17 @@ test('backup rejects non-JSON metadata rather than silently truncating it on exp
  const extra=[];extra.note='would disappear';
  assert.throws(()=>validateBackup(owner,{...snapshot(),meta:[{ownerId:owner,key:'future',value:extra}]}),TypeError);
 });
+
+test('restore validation rejects unmountable profile and malformed migration metadata while preserving extensions',async()=>{
+ const {canonicalFixture,malformedRestores}=await import('./fixtures/canonical.js');
+ const valid=canonicalFixture(owner);valid.meta.push({ownerId:owner,key:'future-key',value:{untouched:[1,null,'x']}});
+ assert.deepEqual(validateBackup(owner,valid),valid);
+ for(const malformed of malformedRestores(owner))assert.throws(()=>validateBackup(owner,malformed),/profile|locales|migration|projection/i);
+});
+
+test('malformed restore never reaches preview capture or repository restoration',async()=>{
+ const {malformedRestores}=await import('./fixtures/canonical.js');let captures=0,restores=0;
+ const service=createBackupService({capture:async()=>{captures++;return snapshot();},restore:async()=>{restores++;}});
+ for(const malformed of malformedRestores(owner))await assert.rejects(()=>service.restoreBackup(owner,JSON.stringify(malformed)),/profile|locales|migration|projection/i);
+ assert.equal(captures,0);assert.equal(restores,0);
+});

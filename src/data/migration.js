@@ -64,3 +64,33 @@ export function projectDay(day,ownerId,id,place,origin='local') {
  const session=validateRecord('workoutSessions',{...envelope(ownerId,id,origin),date:day.date,place:place??'unknown',status:day.status==='completed'?'completed':!day.exercises.length?'rest':active?'in-progress':'scheduled',planRevision:0,setIds:sets.map(s=>s.id),elapsed:day.elapsed??0,startedAt:day.startedAt??null,timerStarted:Boolean(day.timerStarted||day.startedAt||day.elapsed),legacyDay:structuredClone(day)});
  return {session,sets};
 }
+
+/** Recognized migration metadata is boot input, not an opaque JSON extension.
+ * Validate consumed fields while retaining every ordinary future JSON field. */
+export function validateMigration(value,ownerId) {
+ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+ const requireField=(ok,field)=>{if(!ok)throw new Error(`Invalid migration metadata: ${field}`);};
+ requireField(object(value)&&value.version===1,'version');
+ requireField(['empty','ready','attention'].includes(value.status),'status');
+ requireField(value.selectedSource===null||['primary','recovery'].includes(value.selectedSource),'selectedSource');
+ requireField(Array.isArray(value.sources)&&value.sources.length===2,'sources');
+ for(const [index,source]of value.sources.entries()){
+  requireField(object(source)&&source.name===['primary','recovery'][index],'source.name');
+  requireField(source.raw===null||typeof source.raw==='string','source.raw');
+  requireField(['absent','valid','corrupt'].includes(source.status),'source.status');
+  requireField(source.status==='absent'?source.raw===null:typeof source.raw==='string','source.raw/status');
+  requireField(source.status==='valid'?object(source.state):source.state===null,'source.state');
+  if(source.state!==null)normalizeLegacyState(source.state);
+ }
+ requireField(value.state===null||object(value.state),'state');
+ if(value.state!==null)normalizeLegacyState(value.state);
+ requireField(value.selectedSource===null?value.state===null:value.state!==null&&value.sources.some(s=>s.name===value.selectedSource&&s.status==='valid'),'selected state');
+ requireField(object(value.records),'records');
+ for(const collection of ['workoutSessions','workoutSets']){
+  requireField(Array.isArray(value.records[collection]),collection);
+  for(const record of value.records[collection]){validateRecord(collection,record);requireField(record.ownerId===ownerId,'owner');}
+ }
+ requireField(object(value.mappings)&&Object.values(value.mappings).every(id=>typeof id==='string'&&id.length>0),'mappings');
+ requireField(Array.isArray(value.conflicts)&&value.conflicts.every(object),'conflicts');
+ return value;
+}
