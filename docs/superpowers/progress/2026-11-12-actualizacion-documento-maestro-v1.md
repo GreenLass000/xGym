@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Continuación autorizada el 13/11/2026: diseño aceptado provisionalmente; comienza tarea 3.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
+**Entrega B en marcha: tarea 3 completada y revisada; comienza tarea 4. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -18,8 +18,9 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | P5 QA y revisión técnica | Revisión del feedback cerrada sin hallazgos abiertos en su alcance; head de diseño `822035b`. |
 | P6 Entrega predesarrollo | Aceptación provisional recibida el13/11/2026; auditoría final pendiente. |
 | Tarea 2 Viabilidad | Documentación revisada en `c6d6d9d`. Tarea global pendiente de pruebas reales/proveedor/dispositivo. |
-| Tarea 3 | En ejecución: extracción de arranque y contratos de dominio. |
-| Tareas 4–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
+| Tarea 3 | Completada y revisada en6c68f1f:48/48 pruebas y build correcto. |
+| Tarea 4 | En ejecución: IndexedDB, migración recuperable y copias. |
+| Tareas 5–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
 
@@ -63,7 +64,7 @@ El prototipo es una demo en memoria: cerrar/recargar reinicia. No acredita persi
 
 Registro detallado y artefactos de coordinación: `.superpowers/sdd/2026-11-12-actualizacion-documento-maestro-v1/`. Leer primero `progress.md`. Brief literal de feedback: `user-visual-feedback-brief.md`; implementación y fix: `user-visual-feedback-report.md`; revisión inicial: `user-visual-feedback-review.md`; cierre técnico: `user-visual-feedback-rereview-2.md`. Hay backups del trabajo previo y paquetes diff. Este workspace es scratch ignorado; el documento actual conserva el mapa versionado.
 
-Al retomar, comprobar git status/log y no repetir trabajo ya revisado. Presentar versión corregida. Si el usuario pide cambios, aplicarlos con revisión scoped y guardar evidencia. **Solo si aprueba explícitamente, registrar mensaje/fecha/alcance en review.md y ledger, y después iniciar tarea3 con SDD.** Todavía no se ha concedido esa aprobación.
+Al retomar, comprobar git status/log y no repetir trabajo ya revisado. Presentar versión corregida. Si el usuario pide cambios, aplicarlos con revisión scoped y guardar evidencia. **Aprobación provisional recibida13/11/2026 y registrada en review.md: continuar el plan.** La auditoría completa de interfaz sigue pendiente en17; no reabrir el gate de diseño para tareas ordinarias.
 
 La biblioteca recursiva de vídeo+JSON/etiquetas se conserva para tarea5 y el motor local se implementará en6; IA opcional en16. No se han cambiado ni desarrollado esos módulos ahora.
 
@@ -71,10 +72,16 @@ No hay sesión Harbiz/fichero real, teléfono, proveedor probado/seleccionado ni
 
 Observaciones menores anteriores fuera del feedback actual: conservar foco al cambiar alternativa P05 al implementar/revisión final; aclarar antes de tarea13 la distinción entre tokens de sesión y credenciales privilegiadas en backend/README.md:13. No son nuevos hallazgos de esta revisión.
 
-Los cambios previos del usuario siguen fuera de los commits nuevos y se conservan con copia; maestro, planes, biblioteca y archivos de producto no se han sustituido. No resetear ni limpiar la base sucia.
+Los once archivos previos del usuario se preservaron byte a byte en el snapshot dedicado679c77b antes del código funcional. Ahora src/main.js y src/library.js tienen cambios deliberados y revisados de tarea3, con origen recuperable en ese commit. Maestro y planes se conservan. No resetear ni limpiar datos/archivos del usuario.
 
 Verificación de cierre: 11 archivos originales comparados byte a byte con la copia inicial, sin diferencias. Los cambios desde c0e3cd3 están limitados a diseño/spec; evidencia GREEN 35/35,67/67 y39/39 confirmada en archivos, sin repetir suites.
 
 ## Reanudación del 13/11/2026
 
 La autorización actual sustituye las notas históricas que indicaban falta de aprobación. Continuar desde tarea 3 con SDD, revisiones por tarea y progreso en disco. Auditoría completa definida en `docs/qa/interface-audit-plan.md` para el cierre17; no confundir con QA del prototipo. Snapshot dedicado de los once archivos previos antes del desarrollo, verificados byte a byte: preservación intencional, sin mezclar con commits funcionales nuevos.
+
+## Tarea 3 cerrada / siguiente tarea 4
+
+Commit6c68f1f, revisión task-3-review.md: cumplimiento y calidad aprobados,0Critical/Important. Se extraen mountApp/destroy y validadores opt-in de dominio/fechas; pruebas DOM ahora importan módulos reales. El cambio mínimo de biblioteca añade desmontaje/fetch inyectable sin cambiar emparejamiento/etiquetas.48/48 pruebas y build correcto. Minor de representación JS exótica se incorpora a frontera de persistencia de4.
+
+La persistencia sigue legada hasta completar4; no afirmar migración ni cumplimiento del nuevo motor. Las reglas esfuerzo/dolor se retiran en6. Continuar SDD desde4, no repetir3 ni tareas de diseño/viabilidad ya revisadas.
