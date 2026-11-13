@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Entrega B en marcha: tarea 3 completada y revisada; tarea 4 implementada y en correcciones de revisión. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
+**Entrega B en marcha: tarea 3 completada y revisada; tarea 4 completada y revisada; siguiente tarea 5. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -19,8 +19,9 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | P6 Entrega predesarrollo | Aceptación provisional recibida el13/11/2026; auditoría final pendiente. |
 | Tarea 2 Viabilidad | Documentación revisada en `c6d6d9d`. Tarea global pendiente de pruebas reales/proveedor/dispositivo. |
 | Tarea 3 | Completada y revisada en6c68f1f:48/48 pruebas y build correcto. |
-| Tarea 4 | Implementada en43d3b88; revisión detectó2Important, corrección1/5 en curso. |
-| Tareas 5–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
+| Tarea 4 | Completada y revisada enafd1f50:64/64, build,9grupos IndexedDB y E2E390/1440. |
+| Tarea 5 | Siguiente: biblioteca canónica, vídeos revisados y colecciones. |
+| Tareas 6–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
 
@@ -93,3 +94,9 @@ Candidato43d3b88: repositorio IndexedDB transaccional, migración conservando or
 La revisión independiente exige corregir dos casos antes de aceptar: conservar repeticiones prescritas nulas o distintas por serie al guardar preferencias, y rechazar perfiles/metadatos de copia malformados antes de sustituir datos. Fix round1/5 con implementador original en curso; tarea4 todavía abierta. Minor diferido: explicar formato de descarga de emergencia y su recuperación.
 
 Punto de continuación: task-4-report.md y task-4-review.md en el workspace SDD. No repetir tarea3 ni iniciar5 antes de cerrar hallazgos Important. El núcleo funcional ya cambia deliberadamente desde3; las notas anteriores sobre ausencia de cambios funcionales describen únicamente la entrega del prototipo.
+
+## Tarea 4 cerrada / siguiente tarea 5
+
+Fixafd1f50, re-review task-4-rereview-1.md: I1/I2 ADDRESSED, cumplimiento y calidad aprobados, sin nuevos hallazgos. Conservación de prescripción por serie y validación semántica de restauración verificadas.64/64 pruebas, build20módulos,9grupos IndexedDB y E2E de producción390/1440 correctos. La observación menor sobre explicar el formato de emergencia se conserva para revisión de interfaz.
+
+Continuar desde5 con los contratos documentados en task-4-report.md; no repetir3/4. Vídeos reales, identidad entre instalaciones y servicios externos siguen con sus límites explícitos.
