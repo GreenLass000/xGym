@@ -1,18 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import * as engine from '../src/engine.js';
-const source = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
+import { mountApp } from '../src/app.js';
 function app(saved, setup = () => {}) {
  const dom = new JSDOM('<div id="app"></div>', { url:'https://xgym.test', runScripts:'outside-only' });
  const w=dom.window;
- Object.assign(w,engine);
  w.scrollTo=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
  if(saved)w.localStorage.setItem('xgym-prototype-v1',typeof saved==='string'?saved:JSON.stringify(saved));
  setup(w);
- try { w.eval(source); } catch(error) { w.close(); throw error; }
+ let mounted;
+ try { mounted = mountApp(w.document.querySelector('#app')); } catch(error) { w.close(); throw error; }
+ const close = w.close.bind(w);
+ w.close = () => { mounted.destroy(); close(); };
  const q=s=>w.document.querySelector(s);
  const click=s=>{assert.ok(q(s),`Missing control ${s}`);q(s).click();};
  const change=(s,v)=>{q(s).value=v;q(s).dispatchEvent(new w.Event('change',{bubbles:true}));};
@@ -191,4 +192,128 @@ test('successive new weeks move forward rather than replacing same dates',()=>{
  for(let i=0;i<2;i++){a.click('[data-view="profile"]');a.click('[data-action="new-week"]');a.click('[data-action="confirm-week"]');}
  assert.ok(new Date(a.state().week[0].date)-new Date(first)>=14*86400000);
  }finally{a.dom.window.close();}
+});
+
+// A forgotten listener flips the first set twice on remount; leaked timers keep
+// reading/rendering an instance after its owner has destroyed it.
+test('destroy releases resources and remount registers each interaction once', () => {
+ const dom = new JSDOM('<div id="app"></div>', {url:'https://xgym.test'});
+ const w = dom.window; w.scrollTo = () => {};
+ const root = w.document.querySelector('#app');
+ const timers = new Map(); let next = 0; let writes = 0;
+ const values = new Map(); let now = 1800000000000;
+ const services = {
+  storage: {getItem:key=>values.get(key) ?? null, setItem:(key,value)=>{writes++;values.set(key,value);}},
+  now: () => now,
+  timers: {
+   setInterval:fn=>{const id=++next;timers.set(id,fn);return id;},
+   clearInterval:id=>timers.delete(id),
+   setTimeout:fn=>{const id=++next;timers.set(id,fn);return id;},
+   clearTimeout:id=>timers.delete(id),
+  },
+ };
+ try {
+  const first = mountApp(root, services);
+  root.querySelector('[data-view="session"]').click();
+  root.querySelector('[data-action="finish"]').click(); // toast owns a timeout
+  assert.equal(timers.size,2);
+  const stale = root.querySelector('[data-action="timer"]');
+  const staleTick = [...timers.values()][0];
+  first.destroy(); first.destroy();
+  assert.equal(timers.size,0);
+  const afterDestroy = writes;
+  stale.click();w.dispatchEvent(new w.Event('pagehide'));
+  assert.equal(writes,afterDestroy,'destroyed handlers must not persist');
+  assert.equal(root.childElementCount,0);
+  const second = mountApp(root, services);
+  root.querySelector('[data-view="session"]').click();
+  root.querySelector('[data-action="set-done"]').click();
+  assert.equal(JSON.parse(values.get(KEY)).week[0].exercises[0].sets[0].done,true);
+  assert.equal(writes,afterDestroy+2,'one initial save and one user save');
+  now += 17000;
+  [...timers.values()][0]();
+  assert.equal(root.querySelector('[data-timer]').textContent,'00:17');
+  staleTick();
+  assert.equal(root.querySelector('[data-timer]').textContent,'00:17','already queued callbacks from destroyed mounts must be inert');
+  first.destroy(); // old handles must not remove a newer mount
+  assert.ok(root.querySelector('[data-action="set-done"]'));
+  second.destroy();assert.equal(timers.size,0);
+ } finally {w.close();}
+});
+
+test('two instances in one document keep selectors, storage, clocks and toasts isolated', () => {
+ const dom = new JSDOM('<div id="one"></div><div id="two"></div>', {url:'https://xgym.test'});
+ const w=dom.window;w.scrollTo=()=>{};
+ const roots=['one','two'].map(id=>w.document.getElementById(id));
+ let now=1800000000000;
+ const stores=roots.map(()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};});
+ const ticks=[];
+ const mounts=roots.map((root,i)=>mountApp(root,{storage:stores[i],now:()=>now,timers:{setInterval:fn=>{ticks[i]=fn;return i;},clearInterval:()=>{},setTimeout:w.setTimeout.bind(w),clearTimeout:w.clearTimeout.bind(w)}}));
+ try {
+  for(const root of roots) root.querySelector('[data-view="session"]').click();
+  roots[1].querySelector('[data-action="timer"]').click();now+=17000;
+  ticks[0]();ticks[1]();
+  assert.equal(roots[0].querySelector('[data-timer]').textContent,'00:00');
+  assert.equal(roots[1].querySelector('[data-timer]').textContent,'00:17');
+  roots[0].querySelector('[data-action="finish"]').click();
+  assert.ok(roots[0].querySelector('.toast'));
+  assert.equal(roots[1].querySelector('.toast'),null);
+  mounts[0].destroy();
+  roots[1].querySelector('[data-action="set-done"]').click();
+  assert.equal(JSON.parse(stores[0].getItem(KEY)).week[0].exercises[0].sets[0].done,false);
+  assert.equal(JSON.parse(stores[1].getItem(KEY)).week[0].exercises[0].sets[0].done,true);
+ } finally {mounts.forEach(m=>m.destroy());w.close();}
+});
+
+test('leaving library cancels its request and detached controls cannot restart it', async () => {
+ const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'});
+ const w=dom.window;w.scrollTo=()=>{};
+ const root=w.document.querySelector('#app');
+ let calls=0, signal, resolve;
+ const mounted=mountApp(root,{fetch:(_url,options)=>{calls++;signal=options.signal;return new Promise(r=>{resolve=r;});}});
+ try {
+  root.querySelector('[data-view="library"]').click();
+  const library=root.querySelector('#video-library');
+  const refresh=library.querySelector('[data-library-refresh]');
+  const before=library.innerHTML;
+  root.querySelector('[data-view="session"]').click();
+  assert.equal(signal.aborted,true);
+  refresh.click();assert.equal(calls,1);
+  resolve({ok:true,json:async()=>[{id:'late',url:'/exercises/late.mp4',filename:'late.mp4',metadata:{name:'Late'}}]});
+  await new Promise(r=>setImmediate(r));
+  assert.equal(library.innerHTML,before,'a late response must not touch a destroyed library');
+  assert.ok(root.querySelector('[data-timer]'));
+ } finally {mounted.destroy();w.close();}
+});
+
+test('restricted localStorage getter still renders a usable warning and memory-only session', () => {
+ const a=app(undefined,w=>{Object.defineProperty(w,'localStorage',{get(){throw new w.DOMException('Blocked','SecurityError');}});});
+ try {
+  assert.ok(a.q('[role="alert"]'));
+  a.click('[data-view="session"]');a.click('[data-action="set-done"]');
+  assert.equal(a.q('[data-action="set-done"]').getAttribute('aria-pressed'),'true');
+  assert.ok(a.q('[role="alert"]'));
+ } finally {a.w.close();}
+});
+
+test('destroy releases pending download URLs and prevents delayed revocation twice', () => {
+ const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'});
+ const w=dom.window;w.scrollTo=()=>{};
+ w.HTMLAnchorElement.prototype.click=()=>{};
+ const revoked=[];w.URL.createObjectURL=()=> 'blob:xgym';w.URL.revokeObjectURL=url=>revoked.push(url);
+ const timers=new Map();let id=0;
+ const mounted=mountApp(w.document.querySelector('#app'),{timers:{
+  setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:id=>timers.delete(id),
+  setInterval:fn=>{timers.set(++id,fn);return id;},clearInterval:id=>timers.delete(id),
+ }});
+ try {
+  w.document.querySelector('[data-view="profile"]').click();
+  w.document.querySelector('[data-action="export"]').click();
+  assert.equal(timers.size,3); // clock, URL release, toast
+  const queued=[...timers.values()];
+  mounted.destroy();
+  assert.deepEqual(revoked,['blob:xgym']);assert.equal(timers.size,0);
+  queued.forEach(fn=>fn());
+  assert.deepEqual(revoked,['blob:xgym']);
+ } finally {mounted.destroy();w.close();}
 });

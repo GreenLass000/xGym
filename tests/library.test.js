@@ -75,3 +75,55 @@ test('failed library requests show an error and can be retried to an honest empt
     assert.equal(container.querySelectorAll('video').length,0);
   } finally {globalThis.fetch=previous;dom.window.close();}
 });
+
+test('destroyed connected library ignores pending data and releases its controls', async () => {
+  const dom = new JSDOM('<section></section>');
+  const container=dom.window.document.querySelector('section');
+  let resolve, calls=0, signal;
+  const mounted=mountLibrary(container,{fetch:(_url,options)=>{
+    calls++;signal=options.signal;
+    return new Promise(r=>{resolve=r;});
+  }});
+  try {
+    const before=container.innerHTML;
+    assert.equal(container.isConnected,true);
+    mounted.destroy();mounted.destroy();
+    assert.equal(signal.aborted,true);
+    container.querySelector('[data-library-refresh]').click();
+    const search=container.querySelector('input');search.value='ignored';
+    search.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
+    const filter=container.querySelector('select');filter.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+    assert.equal(calls,1);
+    resolve({ok:true,json:async()=>[{id:'late',url:'/exercises/late.mp4',filename:'late.mp4',metadata:{name:'Late'}}]});
+    await new Promise(r=>setImmediate(r));
+    assert.equal(container.innerHTML,before);
+  } finally {dom.window.close();}
+});
+
+test('destroy pauses active playback and releases media capture handlers', async () => {
+  const dom=new JSDOM('<section></section>');
+  const container=dom.window.document.querySelector('section');
+  const mounted=mountLibrary(container,{fetch:async()=>({ok:true,json:async()=>[
+    {id:'one',filename:'one.mp4',url:'/exercises/one.mp4',metadata:{}},
+    {id:'two',filename:'two.mp4',url:'/exercises/two.mp4',metadata:{}},
+  ]})});
+  try {
+    await new Promise(r=>setImmediate(r));
+    const [one,two]=container.querySelectorAll('video');
+    let onePaused=false,twoPaused=false,pauses=0;
+    Object.defineProperty(one,'paused',{get:()=>onePaused});
+    Object.defineProperty(two,'paused',{get:()=>twoPaused});
+    one.pause=()=>{onePaused=true;pauses++;};two.pause=()=>{twoPaused=true;};
+    one.dispatchEvent(new dom.window.Event('play'));
+    assert.equal(twoPaused,true,'only one preview plays at a time');
+    one.dispatchEvent(new dom.window.Event('error'));
+    assert.equal(one.nextElementSibling.hidden,false);
+    mounted.destroy();
+    assert.equal(onePaused,true);assert.equal(pauses,1);
+    onePaused=false;twoPaused=false;one.nextElementSibling.hidden=true;
+    two.dispatchEvent(new dom.window.Event('play'));
+    one.dispatchEvent(new dom.window.Event('error'));
+    assert.equal(onePaused,false,'destroyed media listeners cannot pause another player');
+    assert.equal(one.nextElementSibling.hidden,true,'destroyed error handlers cannot edit the view');
+  } finally {mounted.destroy();dom.window.close();}
+});

@@ -1,0 +1,108 @@
+import { validateInstant, validateLocalDate } from './dates.js';
+
+// An opt-in boundary for NEW records. Legacy storage is intentionally untouched.
+export const MODEL_VERSION = 1;
+const origins = ['local', 'legacy-demo', 'harbiz', 'manual', 'health-connect'];
+const categories = ['workout', 'sleep', 'activity', 'cycle', 'personal'];
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const string = value => typeof value === 'string' && value.trim().length > 0;
+const integer = value => Number.isSafeInteger(value) && value >= 0;
+const measurement = value => value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
+function requireValue(condition, field) {
+  if (!condition) throw new TypeError(`Invalid record field: ${field}`);
+}
+function utc(value) { validateInstant(value); requireValue(value.endsWith('Z'), 'UTC instant'); }
+function envelope(value) {
+  for (const field of ['id', 'ownerId']) requireValue(string(value[field]), field);
+  requireValue(integer(value.revision), 'revision');
+  utc(value.updatedAt);
+  requireValue(origins.includes(value.origin), 'origin');
+}
+function revision(value, field) { requireValue(integer(value[field]), field); }
+function references(value, field) { requireValue(Array.isArray(value[field]) && value[field].every(string), field); }
+function measurements(value, field) {
+  requireValue(object(value[field]), field);
+  for (const key of ['reps', 'kg']) requireValue(measurement(value[field][key]), `${field}.${key}`);
+  requireValue(value[field].reps === null || integer(value[field].reps), `${field}.reps`);
+}
+
+const validators = {
+  workoutSessions(value) {
+    validateLocalDate(value.date);
+    requireValue(string(value.place), 'place');
+    requireValue(['scheduled', 'in-progress', 'completed', 'skipped', 'rest'].includes(value.status), 'status');
+    revision(value, 'planRevision');
+    references(value, 'setIds');
+  },
+  workoutSets(value) {
+    for (const field of ['sessionId', 'exerciseId']) requireValue(string(value[field]), field);
+    revision(value, 'order');
+    measurements(value, 'planned'); measurements(value, 'actual');
+  },
+  exerciseVideos(value) {
+    for (const field of ['id', 'exerciseId', 'source', 'rightsStatus']) requireValue(string(value[field]), field);
+    requireValue(value.url === null || string(value.url), 'url');
+    requireValue(value.language === null || string(value.language), 'language');
+    requireValue(['pending', 'validated', 'rejected', 'unavailable'].includes(value.reviewStatus), 'reviewStatus');
+    if (value.reviewedAt !== null) utc(value.reviewedAt);
+  },
+  planProposals(value) {
+    revision(value, 'baseRevision');
+    requireValue(Array.isArray(value.changes), 'changes');
+    references(value, 'reasons');
+    requireValue(['pending', 'approved', 'rejected'].includes(value.status), 'status');
+  },
+  privacyPolicies(value) {
+    requireValue(categories.includes(value.category), 'category');
+    requireValue(['local', 'cloud'].includes(value.storage), 'storage');
+    requireValue(typeof value.consent === 'boolean', 'consent');
+    requireValue(value.storage !== 'cloud' || value.consent, 'cloud consent');
+    requireValue(integer(value.version) && value.version > 0, 'version');
+  },
+  changeEvents(value) {
+    for (const field of ['entity', 'recordId', 'operation', 'authorId', 'deviceId']) requireValue(string(value[field]), field);
+    requireValue(value.previousVersion === null || object(value.previousVersion), 'previousVersion');
+    revision(value, 'baseRevision');
+  },
+  syncOperations(value) {
+    for (const field of ['operationId', 'recordId', 'status']) requireValue(string(value[field]), field);
+    requireValue(categories.includes(value.category), 'category');
+    revision(value, 'baseRevision');
+    requireValue(object(value.payload), 'payload');
+  },
+};
+
+// Preserve future JSON fields; never silently turn NaN/Infinity into JSON null,
+// discard undefined, or accept cyclic graphs that cannot be persisted faithfully.
+function jsonValue(value, ancestors = new Set()) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
+  if (typeof value === 'number') { requireValue(Number.isFinite(value), 'finite number'); return; }
+  requireValue(typeof value === 'object' && value !== null, 'JSON value');
+  requireValue(!ancestors.has(value), 'acyclic JSON');
+  const prototype = Object.getPrototypeOf(value);
+  requireValue(Array.isArray(value) || prototype === Object.prototype || prototype === null, 'JSON object');
+  ancestors.add(value);
+  for (const item of Array.isArray(value) ? value : Object.values(value)) jsonValue(item, ancestors);
+  ancestors.delete(value);
+}
+
+/** Validate and detach a versioned record, without migration, defaults or I/O.
+ * Collections: workoutSessions, workoutSets, exerciseVideos (public catalogue),
+ * planProposals, privacyPolicies, changeEvents, syncOperations (private).
+ * Queue statuses, event operations and payloads stay extensible; their execution
+ * and cross-record authorization/revision checks belong to their services.
+ */
+export function validateRecord(collection, value) {
+  requireValue(Object.hasOwn(validators, collection), 'collection');
+  requireValue(object(value), 'record');
+  requireValue(value.schemaVersion === MODEL_VERSION, 'schemaVersion');
+  try {
+    jsonValue(value);
+    if (collection !== 'exerciseVideos') envelope(value);
+    validators[collection](value);
+  } catch (error) {
+    if (error instanceof RangeError) throw new TypeError(`Invalid record date: ${error.message}`, {cause:error});
+    throw error;
+  }
+  return structuredClone(value);
+}

@@ -10,7 +10,15 @@ export function libraryRecords(entries) {
   });
 }
 
-export function mountLibrary(container) {
+export function mountLibrary(container, services = {}) {
+  const fetchLibrary = services.fetch ?? globalThis.fetch.bind(globalThis);
+  const listeners = [];
+  let destroyed = false;
+  let controller;
+  function listen(type, handler, options) {
+    container.addEventListener(type, handler, options);
+    listeners.push(() => container.removeEventListener(type, handler, options));
+  }
   let records = [], query = '', tag = '', loading = true, failed = false;
   let request = 0;
   function results() {
@@ -25,10 +33,13 @@ export function mountLibrary(container) {
     results();
   }
   async function load() {
+    if (destroyed) return;
+    controller?.abort();
+    controller = new AbortController();
     const current = ++request;
     loading = true; failed = false; render();
     try {
-      const response = await fetch('/exercise-library.json', {cache:'no-store'});
+      const response = await fetchLibrary('/exercise-library.json', {cache:'no-store', signal:controller.signal});
       if (!response.ok) throw new Error('Library unavailable');
       const entries = await response.json();
       if (!Array.isArray(entries)) throw new Error('Invalid library');
@@ -38,16 +49,26 @@ export function mountLibrary(container) {
     loading = false;
     if (container.isConnected) render();
   }
-  container.addEventListener('input', event => { if (event.target.matches('[data-library-search]')) { query = event.target.value; results(); } });
-  container.addEventListener('change', event => { if (event.target.matches('[data-library-filter]')) { tag = event.target.value; results(); } });
-  container.addEventListener('click', event => {
+  listen('input', event => { if (event.target.matches('[data-library-search]')) { query = event.target.value; results(); } });
+  listen('change', event => { if (event.target.matches('[data-library-filter]')) { tag = event.target.value; results(); } });
+  listen('click', event => {
     const button = event.target.closest('button');
     if (!button) return;
     if (button.hasAttribute('data-library-refresh')) load();
     if (button.hasAttribute('data-library-tag')) { tag=button.dataset.libraryTag; container.querySelector('[data-library-filter]').value=tag; results(); }
     if (button.hasAttribute('data-library-clear')) { query='';tag='';render(); }
   });
-  container.addEventListener('play', event => { if (event.target.matches('video')) container.querySelectorAll('video').forEach(v=>{if(v!==event.target&&!v.paused)v.pause();}); }, true);
-  container.addEventListener('error', event => { if (event.target.matches('video')) event.target.nextElementSibling.hidden=false; }, true);
+  listen('play', event => { if (event.target.matches('video')) container.querySelectorAll('video').forEach(v=>{if(v!==event.target&&!v.paused)v.pause();}); }, true);
+  listen('error', event => { if (event.target.matches('video')) event.target.nextElementSibling.hidden=false; }, true);
   load();
+  return {
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      request++;
+      controller?.abort();
+      for (const remove of listeners) remove();
+      container.querySelectorAll('video').forEach(video => { if (!video.paused) video.pause(); });
+    },
+  };
 }
