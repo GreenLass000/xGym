@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Entrega B en marcha: tarea 3 completada y revisada; tareas 4 y 5 completadas y revisadas; siguiente tarea 6. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
+**Entrega B en marcha: tarea 3 completada y revisada; tareas 4 y 5 completadas y revisadas; tarea 6 en ejecución. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -21,7 +21,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | Tarea 3 | Completada y revisada en6c68f1f:48/48 pruebas y build correcto. |
 | Tarea 4 | Completada y revisada enafd1f50:64/64, build,9grupos IndexedDB y E2E390/1440. |
 | Tarea 5 | Completada y revisada en08f3a8c:78/78, build,10grupos IndexedDB, E2E y contraste corregido. |
-| Tarea 6 | Siguiente: algoritmo local, propuestas aprobadas y rutinas. |
+| Tarea 6 | En ejecución: primer bloque puro7/7; aprobación transaccional e interfaz en desarrollo. |
 | Tareas 7–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
@@ -111,3 +111,7 @@ El primer intento de5 no llegó a modificar archivos por límite de uso. Reanuda
 Commitdc2c373 más fix08f3a8c, revisión task-5-review.md y cierre task-5-rereview-1.md: cumplimiento/calidad aprobados,0Critical/Important. Catálogo por identidad explícita/correspondencia, fichas y etiquetas originales, revisión manual ligada al archivo/URL vigente, favoritos y colecciones privados. Entrenamiento enlaza por ID sin reescribir historial.78/78pruebas, build24,10grupos IndexedDB y E2E390/1440 correctos; fixCSS posterior verificado en navegador conAA6,89claro/9,16oscuro y44px.
 
 No se ha reproducido un vídeo real autorizado (no disponible), ni se activa nuevo motor hasta6. Carpetas/enlaces/revisión descritos en README. Las colecciones conservan IDs anteriores tras asignar identidad nueva y permiten edición explícita. Próximo6; las API de integración y detalles están en task-5-report.md.
+
+## Tarea 6 en curso
+
+BASEfbf9e22, implementador nuevo; checkpointtask-6-report.md. Primer bloque RED7→GREEN7: planner con disponibilidad1–7, duración libre positiva, material/lugar/restricciones declaradas y vídeos validados; progresión objetiva orientativa, sin aplicar cambios ni usar resúmenes subjetivos. RED del navegador confirmado antes de integrar servicio de aprobación al almacenamiento. Aún faltan integración, interfaz, regresión y revisión independiente: no se declara el algoritmo terminado.
