@@ -86,3 +86,16 @@ test('I2 a rollback after recent forward ticks pauses once, preserves shown time
   a.reload();await settle(a.saved);a.click('.sidebar [data-view="session"]');a.click('[data-action="rest-open"]');assert.equal(a.q('[data-rest-remaining]').textContent,'01:30');assert.ok(a.q('[data-action="rest-resume"]'));assert.match(a.q('[data-rest-state]').textContent,/reloj.*cambiado|revisa/i);
  }finally{a.close();}
 });
+
+test('R09 navigation and explicit theme preserve paused rest, cleared draft, modal focus and historical identity',async()=>{
+ const a=fixture({planned:{reps:8,kg:30}});try{
+  await settle(a.saved);a.click('.sidebar [data-view="session"]');
+  for(const field of ['reps','kg']){const input=a.q(`[data-field="${field}"]`);input.value='';input.dispatchEvent(new a.w.Event('change',{bubbles:true}));await settle(a.saved);}
+  a.click('[data-action="set-done"]');await settle(()=>a.q('dialog')&&a.saved());a.click('[data-action="rest-pause"]');await settle(a.saved);
+  const id=a.p.workouts.currentState().week[2]._sessionId,before=await a.p.workouts.load(id);
+  a.q('dialog').dispatchEvent(new a.w.Event('cancel',{cancelable:true}));assert.equal(a.w.document.activeElement.dataset.action,'set-done');
+  a.q('[data-action="navigate"][data-view="settings"]').focus();a.click('[data-action="navigate"][data-view="settings"]');assert.equal(a.w.document.activeElement.dataset.view,'settings','navigation retains keyboard focus');a.q('button[data-theme="dark"]').focus();a.click('button[data-theme="dark"]');await settle(()=>a.w.document.documentElement.dataset.theme==='dark');assert.equal(a.w.document.activeElement.dataset.theme,'dark','theme retains keyboard focus');
+  a.click('.sidebar [data-view="session"]');a.click('[data-action="rest-open"]');assert.ok(a.q('[data-action="rest-resume"]'));assert.ok(a.q('dialog').contains(a.w.document.activeElement));
+  assert.deepEqual((await a.p.workouts.load(id)).sets,before.sets);assert.deepEqual((await a.p.workouts.load(id)).session.restTimer,before.session.restTimer);
+ }finally{a.close();}
+});

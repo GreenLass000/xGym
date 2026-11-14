@@ -37,11 +37,13 @@ try {
   await context.addInitScript(raw=>{if(!localStorage.getItem('xgym-prototype-v1'))localStorage.setItem('xgym-prototype-v1',raw);},JSON.stringify({...legacyFixture(),selectedDay:2}));
   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`http://127.0.0.1:${port}`,{waitUntil:'domcontentloaded'});
+  const initialNav=width<800?'.bottom-nav':'.sidebar';
+  await page.locator(`${initialNav} [data-view="week"]`).click();
   await page.locator('.featured-session').waitFor();
   assert.equal(await page.locator('.day-tile').count(),7);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Page overflows horizontally');
   await page.screenshot({path:`test-results/week-${width}.png`,fullPage:true});
-  const nav=width<700?'.bottom-nav':'.sidebar';
+  const nav=width<800?'.bottom-nav':'.sidebar';
   await page.locator(`${nav} [data-view="session"]`).click();
   await page.locator('[data-field="kg"]').first().fill('40');
   await page.locator('[data-field="reps"]').first().fill('10');

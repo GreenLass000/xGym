@@ -8,7 +8,7 @@ export function mountPersistentApp(root,{createPersistence=createAppPersistence,
  root.textContent='Abriendo tus datos locales…';
  const ready=createPersistence({legacyStorage:{getItem:key=>root.ownerDocument.defaultView.localStorage.getItem(key)},...options}).then(service=>{
   persistence=service;if(destroyed){service.close();return;}
-  mounted=mountApp(root,{persistence:service});return service;
+  mounted=mountApp(root,{...options,persistence:service});return service;
  }).catch(()=>{if(!destroyed)root.textContent='No se han podido abrir tus datos. Los originales no se han sustituido. Recarga para volver a intentarlo.';});
  const handle={ready,destroy(){if(destroyed)return;destroyed=true;mounted?.destroy();persistence?.close();if(mounts.get(root)===handle){mounts.delete(root);root.replaceChildren();}}};
  mounts.set(root,handle);return handle;

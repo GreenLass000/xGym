@@ -1,0 +1,36 @@
+/* Approved prototype palette: purple primary, light default, warm accents. */
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --bg: #fafafc;
+  --paper: #fff;
+  --ink: #262b3b;
+  --muted: #596176;
+  --line: #dfe3ed;
+  --primary: #6b3fa0;
+  --primary-soft: #f2eafb;
+  --on-primary: #fff;
+  --lavender: #f1edfa;
+  --peach: #fce8df;
+  --warm-text: #773e27;
+  --green: #176d63;
+  --orange: var(--primary);
+  --display: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151a29;
+  --paper: #1e2639;
+  --ink: #f1f3fb;
+  --muted: #bcc5de;
+  --line: #59647d;
+  --primary: #d3b7ff;
+  --primary-soft: #3a2a52;
+  --on-primary: #2a1941;
+  --lavender: #332d48;
+  --peach: #4d352f;
+  --warm-text: #ffceb9;
+  --green: #80d5bf;
+}

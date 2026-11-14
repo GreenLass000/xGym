@@ -1,3 +1,4 @@
+import {validateLayout} from '../navigation.js';
 import {normalizeLegacyState} from './legacy-state.js';
 
 /** The appStates entity contains references/preferences only. All performed
@@ -30,7 +31,7 @@ export function hydrateSnapshot(snapshot) {
 
 /** Validate exactly the representation consumed by mountApp before a restore. */
 export function validateAppProjection(snapshot) {
- try {const state=hydrateSnapshot(snapshot);return state===null?null:normalizeLegacyState(state);}
+ try {const state=hydrateSnapshot(snapshot);if(state?.navigation){validateLayout(state.navigation.layout);if(!['light','dark'].includes(state.navigation.theme))throw new Error('Invalid navigation theme');}return state===null?null:normalizeLegacyState(state);}
  catch(error){throw new Error('Invalid application projection: '+error.message,{cause:error});}
 }
 

@@ -1,3 +1,5 @@
+import {createShell} from './views/shell.js';
+import {destinations} from './navigation.js';
 import {authorizedMediaUrl,validateReviewedVideo} from './exercises/videos.js';
 import {workoutControls,restModal,historicalEditor} from './views/workout.js';
 import {remainingRest,reviewRest} from './workouts/timers.js';
@@ -93,7 +95,8 @@ export function mountApp(root, services = {}) {
       }
     }
   }
-  let view = 'week';
+  let view = persistence?.navigation ? 'home' : 'week';
+  let shell;
   let modal = null;
   let toastTimer;
   let sessionOrigin='week';
@@ -183,11 +186,32 @@ export function mountApp(root, services = {}) {
   }
   function toast(message) { cancelTimeout(toastTimer); toastElement?.remove(); const el = document.createElement('div'); toastElement = el; el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = message; root.append(el); toastTimer = scheduleTimeout(() => { el.remove(); if (toastElement === el) toastElement = null; }, 4200); }
   function heading(kicker, title, description = '') { return `<div class="page-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1>${description ? `<p>${description}</p>` : ''}</div><span class="today-label">${new Date(now()).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>`; }
-  function nav() { return [['week', 'Mi semana'], ['session', 'Entrenar'], ['progress', 'Progreso'], ['library', 'Biblioteca'], ['profile', 'Mi perfil']].map(([key, label]) => `<button class="nav-item ${view === key ? 'active' : ''}" data-action="navigate" data-view="${key}" ${view === key ? 'aria-current="page"' : ''}>${icon(key)}<span>${label}</span>${view === key ? '<i></i>' : ''}</button>`).join(''); }
+  function nav(explore=false) {
+    const entries=explore
+      ? destinations.filter(([id])=>!shell.tabs.includes(id)&&!['personal','health','modes'].includes(id))
+      : shell.tabs.map(id=>destinations.find(destination=>destination[0]===id));
+    return entries.map(([key,label])=>`<button class="nav-item ${view===key?'active':''}" data-action="navigate" data-view="${key}" ${view===key?'aria-current="page"':''}>${icon(key)}<span>${label}</span>${view===key?'<i></i>':''}</button>`).join('');
+  }
+  function captureFocus() {
+    const active=document.activeElement;
+    if(!root.contains(active)||active.closest('dialog'))return null;
+    const names=['id','name','data-action','data-view','data-theme','data-mode','data-index','data-field','data-exercise','data-set','data-widget-move','data-direction'];
+    const attributes=names.filter(name=>active.hasAttribute(name)).map(name=>[name,active.getAttribute(name)]);
+    const region=['.sidebar','.bottom-nav','.shell-toolbar'].find(selector=>active.closest(selector));
+    return {tag:active.tagName.toLowerCase(),attributes,region,scrollTop:region?active.closest(region).scrollTop:0};
+  }
+  function restoreFocus(saved) {
+    if(!saved||modal)return;
+    const container=saved.region?root.querySelector(saved.region):root;
+    const candidate=saved.attributes.length?[...container?.querySelectorAll(saved.tag)??[]].find(element=>saved.attributes.every(([name,value])=>element.getAttribute(name)===value)):null;
+    if(saved.region&&container)container.scrollTop=saved.scrollTop;
+    (candidate??root.querySelector('#main-content'))?.focus({preventScroll:true});
+  }
   function render() {
+    const focused=captureFocus();
     library?.destroy(); library = null;
     planningView?.destroy(); planningView = null;
-    root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Navegación principal">${nav()}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small data-save-status="${saveStatus}">${saveLabel()}</small></div></div></div></aside><main class="main"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> <span data-save-status="${saveStatus}">${saveLabel()}</span></span></div>${recoveryNotice()}${view === 'week' ? (showPlan && persistence?.planning ? '<section id="planning-view"></section>' : weekView()) : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `${heading('CADA MOVIMIENTO CUENTA', 'Tu biblioteca.<br><span>Todos tus ejercicios.</span>', 'Vídeos, descripciones y etiquetas en un mismo lugar.')}<section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : profileView()}<footer class="footnote">XGYM · PLANIFICACIÓN LOCAL <span>Datos locales · Sin cuenta ni sincronización${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
+    root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Favoritos" data-favorite-tabs>${nav()}</nav><div class="sidebar-explore-label">EXPLORAR</div><nav aria-label="Otros destinos">${nav(true)}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small data-save-status="${saveStatus}">${saveLabel()}</small></div></div></div></aside><main class="main" id="main-content" tabindex="-1"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> <span data-save-status="${saveStatus}">${saveLabel()}</span></span></div>${recoveryNotice()}${shell.toolbar()}${view === 'week' ? (showPlan && persistence?.planning ? '<section id="planning-view"></section>' : weekView()) : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `${heading('CADA MOVIMIENTO CUENTA', 'Tu biblioteca.<br><span>Todos tus ejercicios.</span>', 'Vídeos, descripciones y etiquetas en un mismo lugar.')}<section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : view === 'profile' ? profileView() : shell.view(view)}<footer class="footnote">XGYM · PLANIFICACIÓN LOCAL <span>Datos locales · Sin cuenta ni sincronización${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
     if (toastElement) root.append(toastElement);
     if (view === 'week' && showPlan && persistence?.planning) planningView=mountPlan(root.querySelector('#planning-view'),{
       context:planningContext,planning:persistence.planning,library:persistence.library,fetch:services.fetch,state,
@@ -196,7 +220,7 @@ export function mountApp(root, services = {}) {
     });
     if (view === 'library') library = mountLibrary(root.querySelector('#video-library'), {fetch: services.fetch, library:services.library ?? persistence?.library, exerciseId:libraryExerciseId});
     if (modal) { const dialog = root.querySelector('dialog'); dialog.showModal(); dialog.querySelector('button, input, select')?.focus(); }
-    repaintClock();
+    restoreFocus(focused);repaintClock();shell.paintOffline();
   }
   function weekView() {
     const completed = state.week.filter(d => d.status === 'completed').length;
@@ -208,7 +232,7 @@ export function mountApp(root, services = {}) {
     const d = day();
     if (!d) return heading('TU ESPACIO', 'Todavía no hay sesión.');
     if (!d.exercises.length || ['rest','skipped'].includes(d.planStatus)) return `${heading('RECUPERAR TAMBIÉN CUENTA', 'Baja el ritmo.<br><span>Sigue sumando.</span>', fmtDate(d.date))}<section class="empty-state"><div class="empty-icon">${icon('clock')}</div><h2>${d.planStatus === 'skipped' ? 'Sesión omitida.' : 'Hoy toca recuperación.'}</h2><p>Reserva espacio para descansar. Vuelve a tu semana para elegir tu próxima sesión.</p><button class="button button-dark" data-action="navigate" data-view="week">Ver mi semana ${icon('arrow')}</button></section>`;
-    return `${heading('PRESENTE, SERIE A SERIE', esc(d.title), `${fmtDate(d.date)} · ${d.exercises.length} ejercicios · ${d.status === 'completed' ? 'Completada' : 'A tu ritmo'}`)}${workoutControls(d,state.selectedDay,state.week.length,{origin:sessionOrigin==='plan'?`calendario ${planningContext.mode==='month'?'mensual':'semanal'}`:'Mi semana',previousDate:state.week[state.selectedDay-1]?.date,nextDate:state.week[state.selectedDay+1]?.date})}<div class="session-toolbar"><div class="timer-display">${icon('clock')}<span data-timer>${clock(elapsed(d))}</span><small>TIEMPO DE SESIÓN</small></div>${d.status !== 'completed' ? `<button class="button button-small button-light" data-action="timer">${d.startedAt ? 'Pausar' : elapsed(d) ? 'Reanudar' : 'Iniciar tiempo'}</button><button class="button button-small button-outline" data-action="adapt">${icon('tune')} Adaptar</button>` : `<span class="completed-label" data-save-status="${saveStatus}">${saveLabel()}</span>`}</div><div class="session-progress"><span>${doneCount(d)} de ${totalSets(d)} series registradas</span><strong>${progress(d)}%</strong><div><i style="width:${progress(d)}%"></i></div></div><div class="exercise-list">${d.exercises.map((e, i) => (d.workoutView==='focus'&&i!==(d.exerciseIndex??0))?'':exerciseCard(e, i, d.status === 'completed')).join('')}</div><div class="session-bottom"><p ${d.status === 'completed' ? 'data-persisted-copy' : ''}>${d.status === 'completed' ? (saveStatus === 'confirmed' ? 'Tu trabajo queda guardado en este dispositivo.' : 'La sesión está en pantalla. ' + saveLabel()) : 'Escucha a tu cuerpo. Puedes registrar molestias y adaptar el plan.'}</p>${d.status !== 'completed' ? '<button class="button button-dark" data-action="finish">Terminar sesión '+icon('check')+'</button>' : '<button class="button button-dark" data-action="navigate" data-view="progress">Ver mi progreso '+icon('arrow')+'</button>'}</div>`;
+    return `${heading('PRESENTE, SERIE A SERIE', esc(d.title), `${fmtDate(d.date)} · ${d.exercises.length} ejercicios · ${d.status === 'completed' ? 'Completada' : 'A tu ritmo'}`)}${workoutControls(d,state.selectedDay,state.week.length,{origin:sessionOrigin==='plan'?`calendario ${planningContext.mode==='month'?'mensual':'semanal'}`:sessionOrigin==='home'?'Inicio':'Mi semana',previousDate:state.week[state.selectedDay-1]?.date,nextDate:state.week[state.selectedDay+1]?.date})}<div class="session-toolbar"><div class="timer-display">${icon('clock')}<span data-timer>${clock(elapsed(d))}</span><small>TIEMPO DE SESIÓN</small></div>${d.status !== 'completed' ? `<button class="button button-small button-light" data-action="timer">${d.startedAt ? 'Pausar' : elapsed(d) ? 'Reanudar' : 'Iniciar tiempo'}</button><button class="button button-small button-outline" data-action="adapt">${icon('tune')} Adaptar</button>` : `<span class="completed-label" data-save-status="${saveStatus}">${saveLabel()}</span>`}</div><div class="session-progress"><span>${doneCount(d)} de ${totalSets(d)} series registradas</span><strong>${progress(d)}%</strong><div><i style="width:${progress(d)}%"></i></div></div><div class="exercise-list">${d.exercises.map((e, i) => (d.workoutView==='focus'&&i!==(d.exerciseIndex??0))?'':exerciseCard(e, i, d.status === 'completed')).join('')}</div><div class="session-bottom"><p ${d.status === 'completed' ? 'data-persisted-copy' : ''}>${d.status === 'completed' ? (saveStatus === 'confirmed' ? 'Tu trabajo queda guardado en este dispositivo.' : 'La sesión está en pantalla. ' + saveLabel()) : 'Escucha a tu cuerpo. Puedes registrar molestias y adaptar el plan.'}</p>${d.status !== 'completed' ? '<button class="button button-dark" data-action="finish">Terminar sesión '+icon('check')+'</button>' : '<button class="button button-dark" data-action="navigate" data-view="progress">Ver mi progreso '+icon('arrow')+'</button>'}</div>`;
   }
   function exerciseCard(e, i, locked) {
     const rec = recommend(e);
@@ -261,12 +285,12 @@ export function mountApp(root, services = {}) {
     if (!button || button.disabled) return;
     const action = button.dataset.action;
     const d = day();
-    if (action === 'home') { event.preventDefault(); view = 'week'; }
-    else if (action === 'navigate') { if(button.dataset.view==='session')sessionOrigin=showPlan?'plan':'week';libraryExerciseId=null; view = button.dataset.view; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (action === 'home') { event.preventDefault(); view = 'home';shell.refresh(); }
+    else if (action === 'navigate') { if(button.dataset.view==='session')sessionOrigin=showPlan?'plan':'week';libraryExerciseId=null; view = button.dataset.view;if(view==='home')shell.refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (action === 'library-exercise') { libraryExerciseId=button.dataset.exerciseId;modal=null;view='library'; }
     else if (action === 'workout-view') return updateWorkoutView({workoutView:button.dataset.mode,exerciseIndex:Math.min(d.exerciseIndex??0,d.exercises.length-1)});
     else if (action === 'exercise-prev'||action==='exercise-next') return updateWorkoutView({exerciseIndex:Math.max(0,Math.min(d.exercises.length-1,(d.exerciseIndex??0)+(action==='exercise-next'?1:-1)))});
-    else if (action === 'workout-back') {view='week';showPlan=sessionOrigin==='plan';}
+    else if (action === 'workout-back') {view=sessionOrigin==='home'?'home':'week';showPlan=sessionOrigin==='plan';if(view==='home')shell.refresh();}
     else if (action === 'day-prev'||action==='day-next') {state.selectedDay=Math.max(0,Math.min(state.week.length-1,state.selectedDay+(action==='day-next'?1:-1)));persist();}
     else if (action === 'history-edit'&&workouts) return workoutRun(workouts.load(button.dataset.sessionId).then(record=>{modal={type:'history-edit',record};}));
     else if (action === 'history-restore'&&workouts) {button.disabled=true;const id=button.dataset.sessionId;return workoutRun(workouts.reviseSession(persistence.ownerId,id,{restoreRevision:Number(button.dataset.restoreRevision)},Number(button.dataset.revision)).then(()=>workouts.load(id)).then(record=>{modal={type:'history-edit',record};}));}
@@ -303,7 +327,7 @@ export function mountApp(root, services = {}) {
         if (destroyed) return;
         restoreCommitted = true;
         if (!restored) throw new Error('Restored copy has no visible week');
-        state = normalizeState(restored); recoveryOnly = false; saveStatus = 'confirmed'; storageError = false; restorePreview = null; closeModal(); toast('Copia restaurada. Conservamos una copia anterior.');
+        state = normalizeState(restored); recoveryOnly = false; saveStatus = 'confirmed'; storageError = false; restorePreview = null; closeModal();shell.refresh(); toast('Copia restaurada. Conservamos una copia anterior.');
       }).catch(error => {
         if (destroyed) return;
         restorePreview = null;
@@ -351,7 +375,7 @@ export function mountApp(root, services = {}) {
   listen(root, 'cancel', event => { if (event.target.matches('dialog')) { event.preventDefault(); closeModal(); } }, true);
   listen(root, 'click', event => { if (event.target.matches('dialog')) { const r = event.target.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeModal(); } });
   function repaintClock(){
-    if(destroyed)return;const d=day();const el=root.querySelector('[data-timer]');if(el)el.textContent=clock(elapsed(d));
+    if(destroyed)return;shell?.tick(view);const d=day();const el=root.querySelector('[data-timer]');if(el)el.textContent=clock(elapsed(d));
     if(d?.restTimer){
       const at=now(),canonical=d.restTimer,source=JSON.stringify(canonical);
       const previous=restObservations.get(canonical.sessionId);
@@ -372,15 +396,23 @@ export function mountApp(root, services = {}) {
       if(remaining===0&&d.restAlerts&&!checked.needsReview&&restAlertedFor!==alertId){restAlertedFor=alertId;try{const Audio=window.AudioContext??window.webkitAudioContext;if(Audio){audioContext??=new Audio();const oscillator=audioContext.createOscillator();oscillator.connect(audioContext.destination);oscillator.start();oscillator.stop(audioContext.currentTime+.15);}}catch{/* Visual fallback stays visible. */}}
     }
   }
+  shell=createShell({root,persistence,now,timeZone:services.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,
+    getState:()=>state,onState:updated=>{state=normalizeState(updated);saveStatus='confirmed';},render,notice:toast,offline:services.offline,fetcher:services.fetch??window.fetch?.bind(window),
+    navigate:(destination,options={})=>{view=destination;if(options.plan)showPlan=true;if(options.date){planningContext.selected=options.date;planningContext.period=options.date;}if(options.request)planningContext.rescheduleId=options.request;if(options.routineId)planningContext.routineId=options.routineId;render();},
+    openSession:async(id,date)=>{try{if(workouts&&persistence.planning){await persistence.planning.selectWeek(date);await persistence.navigation.selectSession(persistence.ownerId,id);state=normalizeState(workouts.currentState());const index=state.week.findIndex(d=>d._sessionId===id);if(index<0)throw new Error('Sesión no disponible');state.selectedDay=index;await persist();}sessionOrigin='home';view='session';render();}catch(error){toast(error.message);}},
+    showHistory:async id=>{if(!workouts)return;try{const record=await workouts.load(id);modal={type:'history-edit',record};modalReturnFocus='[data-action="navigate"][data-view="more"]';render();}catch(error){toast(error.message);}},
+    showExercise:id=>{libraryExerciseId=id;view='library';render();},
+  });
   const interval=timers.setInterval(repaintClock,1000);
   listen(document,'visibilitychange',repaintClock);
   listen(root,'keydown',event=>{if(event.key!=='Tab'||!modal)return;const controls=[...root.querySelectorAll('dialog button:not(:disabled),dialog input:not(:disabled),dialog select,dialog textarea')];if(!controls.length)return;const first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
   listen(window, 'pagehide', persist);
-  persist(); render();
+  persist(); render();shell.refresh();
 
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    shell?.destroy();
     library?.destroy(); library = null;
     planningView?.destroy(); planningView = null;
     for (const remove of listeners) remove();
