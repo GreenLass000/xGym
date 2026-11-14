@@ -1,3 +1,4 @@
+import {legacyFixture} from './fixtures/legacy.js';
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -18,8 +19,22 @@ try {
  const systemChrome=process.env.CHROME_PATH || ['/opt/google/chrome/chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
  browser=await chromium.launch({headless:true,...(systemChrome?{executablePath:systemChrome}:{}),args:['--no-sandbox']});
  mkdirSync('test-results',{recursive:true});
+ const emptyContext=await browser.newContext();const emptyPage=await emptyContext.newPage();
+ await emptyPage.goto(`http://127.0.0.1:${port}`,{waitUntil:'domcontentloaded'});
+ await emptyPage.locator('[data-save-status="confirmed"]').first().waitFor();
+ await emptyPage.locator('.sidebar [data-view="session"]').click();
+ assert.equal(await emptyPage.locator('[data-action="set-done"]').count(),0,'fresh installation has no active demo workout');
+ await emptyPage.locator('.sidebar [data-view="week"]').click();await emptyPage.locator('[data-action="plan-open"]').click();
+ await emptyPage.waitForFunction(()=>{const b=document.querySelector('[data-plan-form] button');return b&&!b.disabled;});
+ await emptyPage.locator('[data-plan-form] button').click();
+ await emptyPage.locator('.planning-preview').waitFor();
+ assert.match(await emptyPage.locator('.planning-preview').textContent(),/No hay ejercicios compatibles con vídeo validado/);
+ assert.equal(await emptyPage.locator('[data-plan-action="approve"]').isDisabled(),true);
+ await emptyContext.close();
  for(const width of [390,1440]) {
   const context=await browser.newContext({viewport:{width,height:900}});
+  // Explicit v1 migration fixture for the existing durable training flow.
+  await context.addInitScript(raw=>{if(!localStorage.getItem('xgym-prototype-v1'))localStorage.setItem('xgym-prototype-v1',raw);},JSON.stringify({...legacyFixture(),selectedDay:2}));
   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`http://127.0.0.1:${port}`,{waitUntil:'domcontentloaded'});
   await page.locator('.featured-session').waitFor();
@@ -48,7 +63,7 @@ try {
     read.onerror=()=>reject(read.error);read.onsuccess=()=>{const rows=read.result;const view=rows.find(r=>r.collection==='appStates'&&r.id==='current').value;resolve(view.historyIds.map(id=>rows.find(r=>r.collection==='workoutSessions'&&r.id===id).value.legacyDay));};tx.oncomplete=()=>db.close();
    };
   }));
-  assert.equal(history.length,1);assert.equal(history[0].exercises[0].effort,7);
+  assert.equal(history.length,2);assert.equal(history[0].exercises[0].sets[0].kg,40,'legacy history retained');assert.equal(history.at(-1).exercises[0].effort,7);
   const manifest=await page.request.get(`http://127.0.0.1:${port}/manifest.webmanifest`);assert.equal(manifest.status(),200);
   assert.equal((await manifest.json()).display,'standalone');
   await page.evaluate(()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Service worker not ready')),10000))]));

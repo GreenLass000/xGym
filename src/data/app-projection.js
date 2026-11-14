@@ -10,7 +10,7 @@ export function hydrateSnapshot(snapshot) {
   if(!session||session.deletedAt)throw new Error('Referenced session missing or removed');
   const result=structuredClone(session.legacyDay??{title:'Sesión',exercises:[],note:''});
   result._sessionId=id;result.date=session.date;result.elapsed=session.elapsed??0;result.startedAt=session.startedAt??null;result.timerStarted=session.timerStarted??false;
-  result.status=session.status==='completed'?'completed':'pending';
+  result.status=session.status==='completed'?'completed':'pending';result.planStatus=session.status;
   result.exercises.forEach(e=>{e.sets=[];});
   for(const setId of session.setIds){
    const set=entities.get(`workoutSets/${setId}`);

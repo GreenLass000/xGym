@@ -1,0 +1,145 @@
+import {proposeWeek,proposeBlock,proposeReschedule,proposal,addDays,compatible,plannedExercise,validateProfile} from './planner.js';
+import {suggestProgression} from './progression.js';
+import {duplicateRoutine} from './routines.js';
+import {envelope,projectDay} from '../data/migration.js';
+import {validateRecord} from '../domain/model.js';
+
+/** transact(builder) shares app-persistence's queue and displayed baseline.
+ * Builder gets a detached snapshot, returns {changes,result}; commits atomically.
+ * No separate repository writer, network, or IndexedDB access lives here. */
+export function createPlanningService({ownerId,transact,currentState,library,newId=()=>crypto.randomUUID()}){
+ const checkOwner=owner=>{if(owner!==ownerId)throw new Error('Owner mismatch');};
+ const rows=(snapshot,collection)=>snapshot.entities.filter(r=>r.collection===collection&&!r.value.deletedAt).map(r=>r.value);
+ const get=(snapshot,collection,id)=>rows(snapshot,collection).find(r=>r.id===id);
+ const put=(collection,record)=>({collection,record:validateRecord(collection,record),expectedRevision:record.revision});
+ const planFor=snapshot=>get(snapshot,'plans','current')??{...envelope(ownerId,'current'),sessionIds:rows(snapshot,'workoutSessions').map(s=>s.id)};
+ const sessionsFor=snapshot=>{const ids=new Set(planFor(snapshot).sessionIds);return rows(snapshot,'workoutSessions').filter(s=>ids.has(s.id));};
+ const savePreview=(snapshot,draft,extras={})=>{
+  const fixed=rows(snapshot,'workoutSessions').filter(s=>['completed','in-progress'].includes(s.status));
+  draft=structuredClone(draft);
+  for(const change of draft.changes)if(change.days)change.days=change.days.map(day=>{const kept=fixed.find(s=>s.date===day.date);return kept?{...structuredClone(kept.legacyDay),date:kept.date}:day;});
+  const record=validateRecord('planProposals',{...draft,...envelope(ownerId,newId()),baseRevision:planFor(snapshot).revision,...extras});
+  return {changes:[put('planProposals',record)],result:results=>results[0]};
+ };
+ const contextForRange=(snapshot,start,weeks)=>{const end=addDays(start,weeks*7-1);const relevant=[...sessionsFor(snapshot).filter(s=>s.date<start||s.date>end),...historyFor(snapshot)];return [...new Map(relevant.map(s=>[s.id,s])).values()];};
+ const historyFor=snapshot=>rows(snapshot,'workoutSessions').filter(s=>['completed','in-progress'].includes(s.status));
+ function objectiveHistory(snapshot){
+  const sets=rows(snapshot,'workoutSets');return historyFor(snapshot).flatMap(s=>{
+   const ids=[...new Set(s.setIds.map(id=>sets.find(x=>x.id===id)?.exerciseId).filter(Boolean))];
+   return ids.map(id=>({exerciseId:library.resolveExerciseId(id)??id,date:s.date,muscles:s.legacyDay?.exercises.find(e=>e.id===id)?.muscles??[],sets:sets.filter(x=>s.setIds.includes(x.id)&&x.exerciseId===id).map(x=>({done:x.completed??false,...x.actual}))}));
+  });
+ }
+ const service={
+  ownerId,currentState,
+  load(){return transact(snapshot=>({changes:[],result:()=>({plan:planFor(snapshot),sessions:sessionsFor(snapshot),routines:rows(snapshot,'routines'),proposals:rows(snapshot,'planProposals')})}));},
+  proposeWeek(profile,startDate,weeks=1){return transact(snapshot=>savePreview(snapshot,(weeks===1?proposeWeek:proposeBlock)(profile,library.recommendable(),contextForRange(snapshot,startDate,weeks),startDate,weeks),{profile:structuredClone(profile)}));},
+  proposeReschedule(request){return transact(snapshot=>{
+   const plan={...planFor(snapshot),sessions:sessionsFor(snapshot)};
+   const drafts=proposeReschedule(plan,request,[]).map(d=>({...d,...envelope(ownerId,newId()),baseRevision:plan.revision}));
+   return {changes:drafts.map(d=>put('planProposals',d)),result:r=>r};
+  });},
+  suggestProgression(constraints){return transact(snapshot=>savePreview(snapshot,suggestProgression(objectiveHistory(snapshot),constraints)));},
+  rejectProposal(owner,id){checkOwner(owner);return transact(snapshot=>{
+   const draft=get(snapshot,'planProposals',id);if(!draft)throw new Error('Propuesta desconocida');
+   if(draft.status==='approved')throw new Error('Propuesta ya aprobada');
+   if(draft.status==='rejected')return {changes:[],result:()=>draft};
+   return {changes:[put('planProposals',{...draft,status:'rejected'})],result:r=>r[0]};
+  });},
+  approveProposal(owner,id,expectedRevision){checkOwner(owner);return transact(snapshot=>{
+   const draft=get(snapshot,'planProposals',id);if(!draft)throw new Error('Propuesta desconocida');
+   if(draft.status==='approved')return {changes:[],result:()=>draft.approvedPlan};
+   if(draft.status!=='pending')throw new Error('Propuesta cancelada');
+   const plan=planFor(snapshot);
+   if(!Number.isSafeInteger(expectedRevision)||expectedRevision!==plan.revision||draft.baseRevision!==plan.revision)throw new Error('Propuesta obsoleta: revision changed; recalcular');
+   if(!draft.changes.length)throw new Error('Propuesta vacía: revisa la biblioteca o los límites');
+   const entities=new Map(snapshot.entities.map(r=>[`${r.collection}/${r.id}`,r.value]));
+   const pending=new Map();const stage=(collection,record)=>{pending.set(`${collection}/${record.id}`,put(collection,record));entities.set(`${collection}/${record.id}`,record);};
+   const sessionIds=new Set(plan.sessionIds);let visibleDates=null;
+   const recommendable=library.recommendable();
+   for(const change of draft.changes){
+    if(change.type==='replace-days'){
+     if(!change.days.length)throw new Error('No days');visibleDates=change.days.slice(0,7).map(d=>d.date);
+     for(const [index,day]of change.days.entries()){
+      const existing=[...sessionIds].map(sid=>entities.get(`workoutSessions/${sid}`)).filter(s=>s?.date===day.date);
+      if(existing.some(s=>['completed','in-progress'].includes(s.status)))continue;
+      for(const ex of day.exercises)if(!recommendable.some(e=>e.id===ex.id&&(!draft.profile||compatible(e,draft.profile))))throw new Error('Vídeo o ejercicio ya no disponible: recalcular propuesta');
+      const sid=`${draft.id}:session:${index}`;const clean=duplicateRoutine({id:'preview',days:[day]},sid).days[0];
+      const material=projectDay({...clean,_sessionId:sid},ownerId,sid,change.place,'local');
+      material.session.planRevision=plan.revision+1;stage('workoutSessions',material.session);
+      for(const set of material.sets)stage('workoutSets',set);
+      for(const old of existing)sessionIds.delete(old.id);sessionIds.add(sid);
+     }
+    }else if(change.type==='move'||change.type==='status'){
+     const session=entities.get(`workoutSessions/${change.sessionId}`);
+     if(!session||!sessionIds.has(session.id)||['completed','in-progress'].includes(session.status))throw new Error('Sesión realizada/en curso: recalcular');
+     if(change.type==='move'){
+      // Recompute against the current objective sessions before approval.
+      const valid=proposeReschedule({...plan,sessions:[...sessionIds].map(sid=>entities.get(`workoutSessions/${sid}`))},{sessionId:session.id,fromDate:change.date,toDate:change.date},[]);
+      if(!valid.some(p=>p.changes[0].type==='move'))throw new Error('Solapamiento o frecuencia: recalcular');
+      // An empty calendar day at the destination is replaced, not overlapped.
+      for(const sid of sessionIds){const other=entities.get(`workoutSessions/${sid}`);if(sid!==session.id&&other.date===change.date&&other.status==='rest')sessionIds.delete(sid);}
+     }
+     stage('workoutSessions',{...session,...(change.type==='move'?{date:change.date}:{status:change.status}),planRevision:plan.revision+1});
+    }else if(change.type==='progression'){
+     if(!recommendable.some(e=>e.id===change.exerciseId))throw new Error('Ejercicio sin vídeo vigente');
+     let count=0;
+     for(const sid of sessionIds){const session=entities.get(`workoutSessions/${sid}`);if(session.status!=='scheduled')continue;
+      for(const setId of session.setIds){const set=entities.get(`workoutSets/${setId}`);if((library.resolveExerciseId(set.exerciseId)??set.exerciseId)!==change.exerciseId||set.completed)continue;
+       stage('workoutSets',{...set,planned:change.planned,draft:change.planned});count++;
+       stage('workoutSessions',{...session,planRevision:plan.revision+1});
+      }
+     }
+     if(!count)throw new Error('No hay series pendientes compatibles para progresión');
+    }else throw new Error('Tipo de cambio no permitido');
+   }
+   const approvedPlan={...plan,sessionIds:[...sessionIds]};stage('plans',approvedPlan);
+   const view=get(snapshot,'appStates','current');
+   if(!view)throw new Error('Primero guarda el estado de la aplicación');
+   const currentWeek=view.weekIds.map(id=>entities.get(`workoutSessions/${id}`));
+   const start=visibleDates?.[0]??currentWeek[0].date;
+   const week=[];
+   for(let i=0;i<7;i++){
+    const date=addDays(start,i);let session=[...sessionIds].map(sid=>entities.get(`workoutSessions/${sid}`)).find(s=>s.date===date);
+    if(!session){const sid=`${draft.id}:rest:${date}`;session=projectDay({date,title:'Recuperación',exercises:[],status:'pending',elapsed:0,startedAt:null,note:''},ownerId,sid,view.profile.place).session;session.planRevision=plan.revision+1;stage('workoutSessions',session);sessionIds.add(sid);}
+    week.push(session.id);
+   }
+   approvedPlan.sessionIds=[...sessionIds];stage('plans',approvedPlan);
+   stage('appStates',{...view,weekIds:week,selectedDay:0,extensions:{...view.extensions,planningRevision:plan.revision+1}});
+   stage('planProposals',{...draft,status:'approved',approvedPlan:{...approvedPlan,revision:plan.revision+1}});
+   return {changes:[...pending.values()],refreshDisplay:true,result:results=>results.find(r=>r.id===draft.id).approvedPlan};
+  });},
+  saveRoutine(owner,routine){checkOwner(owner);if(routine.ownerId!==undefined)checkOwner(routine.ownerId);return transact(snapshot=>{
+   const record={...envelope(owner,routine.id),...structuredClone(routine),ownerId:owner};
+   return {changes:[put('routines',record)],result:r=>r[0]};
+  });},
+  duplicateRoutine(owner,id){checkOwner(owner);return transact(snapshot=>{
+   const original=get(snapshot,'routines',id);if(!original)throw new Error('Rutina desconocida');
+   const record=duplicateRoutine(original,newId());record.name=original.name+' · copia';
+   return {changes:[put('routines',record)],result:r=>r[0]};
+  });},
+  proposeRoutine(owner,id,startDate,profile){checkOwner(owner);validateProfile(profile);return transact(snapshot=>{
+   const routine=get(snapshot,'routines',id);if(!routine)throw new Error('Rutina desconocida');
+   const available=library.recommendable();let excluded=0;
+   const days=duplicateRoutine(routine,newId()).days.map((day,i)=>({...day,date:addDays(startDate,i),exercises:day.exercises.flatMap(ex=>{
+    const canonical=library.resolveExerciseId(ex.id);const candidate=available.find(e=>e.id===canonical&&compatible(e,profile));if(!candidate){excluded++;return [];}
+    const planned=plannedExercise(candidate,profile.goal);return [{...planned,targetReps:ex.targetReps,rest:ex.rest,sets:ex.sets.map(()=>({reps:null,kg:null,done:false}))}];
+   })}));
+   // Copies preserve intent only when objective availability permits it.
+   const capacity=Math.min(5,Math.floor(profile.minutes/10));let used=[];const fixed=contextForRange(snapshot,startDate,days.length/7);
+   const counts=new Map();
+   for(const [index,day]of days.entries()){const week=Math.floor(index/7);day.exercises=day.exercises.slice(0,capacity);if((counts.get(week)??0)>=profile.days||!fitsRoutine(day,[...fixed,...used]))day.exercises=[];if(day.exercises.length){used.push(day);counts.set(week,(counts.get(week)??0)+1);}}
+   const changes=days.some(d=>d.exercises.length)?[{type:'replace-days',days,place:profile.place}]:[];
+   return savePreview(snapshot,proposal(changes,[`Copia de rutina con IDs nuevos. ${excluded} ejercicios excluidos por vídeo/material/restricciones. Recuperación, tiempo y series realizadas se conservan.`]),{profile:structuredClone(profile),sourceRoutineId:id});
+  });},
+  selectWeek(startDate){return transact(snapshot=>{
+   const view=get(snapshot,'appStates','current');if(!view)throw new Error('No hay estado');const sessions=sessionsFor(snapshot);const changes=[];const ids=[];
+   for(let i=0;i<7;i++){const date=addDays(startDate,i);let session=sessions.find(s=>s.date===date);
+    if(!session){session=projectDay({date,title:'Sin planificación',exercises:[],status:'pending',elapsed:0,startedAt:null,note:''},ownerId,newId(),view.profile.place).session;changes.push(put('workoutSessions',session));}ids.push(session.id);
+   }
+   changes.push(put('appStates',{...view,weekIds:ids,selectedDay:0}));return {changes,refreshDisplay:true,result:()=>true};
+  });},
+ };
+ return service;
+}
+import {fits,sessionMuscles} from './planner.js';
+const fitsRoutine=(day,sessions)=>fits(day.date,sessionMuscles(day),sessions);

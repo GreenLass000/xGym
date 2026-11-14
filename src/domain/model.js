@@ -1,3 +1,4 @@
+import {normalizeDay} from '../data/legacy-state.js';
 import {validateReviewedVideo} from '../exercises/videos.js';
 import { validateInstant, validateLocalDate } from './dates.js';
 
@@ -28,6 +29,11 @@ function measurements(value, field) {
 }
 
 const validators = {
+  plans(value) { references(value, 'sessionIds'); requireValue(new Set(value.sessionIds).size === value.sessionIds.length, 'unique sessionIds'); },
+  routines(value) {
+    requireValue(string(value.name), 'name'); requireValue(Array.isArray(value.days) && value.days.length >= 1 && value.days.length <= 84, 'routine days');
+    value.days.forEach(normalizeDay);
+  },
   exerciseReviews(value) {
     validateReviewedVideo(value.video);
     requireValue(value.id === value.video.id, 'review identity');

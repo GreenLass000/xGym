@@ -1,3 +1,4 @@
+import {createPlanningService} from '../planning/proposals.js';
 import {createLibraryService} from '../exercises/collections.js';
 import {validateAppProjection} from './app-projection.js';
 export {hydrateSnapshot} from './app-projection.js';
@@ -55,16 +56,43 @@ export async function createAppPersistence({db,open=openDatabase,legacyStorage={
   const result=pending.catch(()=>{}).then(execute);pending=result;return result;
  };
  const library=createLibraryService({repository,ownerId,write:libraryWrite,isWritable:()=>!closed&&!!baseline&&!initialError});
+ let displayEpoch=0;
+ const planningTransact=builder=>{
+  if(closed)return Promise.reject(new Error('Persistence is closed'));
+  const execute=async()=>{
+   if(!repository||!baseline||initialError)throw initialError??new Error('Storage unavailable');
+   const transaction=builder(structuredClone(baseline));
+   let results=[];
+   if(transaction.changes.length){
+    // A malformed projection must fail before commit, never after replacing the
+    // plan. Reuse the same validation boundary as backup restore.
+    if(transaction.refreshDisplay){
+     const preview=new Map(baseline.entities.map(row=>[`${row.collection}/${row.id}`,row]));
+     for(const {collection,record}of transaction.changes)preview.set(`${collection}/${record.id}`,{ownerId,collection,id:record.id,value:record});
+     validateAppProjection({...baseline,entities:[...preview.values()]});
+    }
+    results=await repository.batch(ownerId,transaction.changes,{operationId:crypto.randomUUID(),expectedVersion:baseline.storeVersion});
+    const entities=new Map(baseline.entities.map(row=>[`${row.collection}/${row.id}`,row]));
+    results.forEach((value,index)=>{const collection=transaction.changes[index].collection;entities.set(`${collection}/${value.id}`,{ownerId,collection,id:value.id,value});});
+    baseline={...baseline,storeVersion:baseline.storeVersion+1,entities:[...entities.values()]};
+   }
+   if(transaction.refreshDisplay){displayBaseline=validateAppProjection(baseline);displayEpoch++;}
+   return transaction.result(results);
+  };
+  const result=pending.catch(()=>{}).then(execute);pending=result;return result;
+ };
+ const planning=createPlanningService({ownerId,transact:planningTransact,library,currentState:()=>structuredClone(displayBaseline)});
  const service={
-  ownerId,library,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
+  ownerId,library,planning,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
   initialState,initialError,attention:migration.status==='attention',conflicts:migration.conflicts,
   async load(){await pending;baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);return structuredClone(displayBaseline);},
   save(state){
    if(closed)return Promise.reject(new Error('Persistence is closed'));
    // Identity assignment is synchronous UI bookkeeping, never a save success.
-   assignIds(state);const captured=normalizeLegacyState(structuredClone(state));
+   assignIds(state);const captured=normalizeLegacyState(structuredClone(state));const epoch=displayEpoch;
    const execute=async()=>{
     if(!repository||!baseline||initialError)throw initialError??new Error('Storage unavailable');
+    if(epoch!==displayEpoch||captured.planningRevision!==displayBaseline?.planningRevision)throw new Error('Display revision changed: actualiza la vista aprobada');
     const previous=new Map(baseline.entities.map(r=>[`${r.collection}/${r.id}`,r.value]));
     const candidates=new Map();
     const displayedDays=new Map();const displayedSets=new Map();

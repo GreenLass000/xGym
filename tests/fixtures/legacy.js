@@ -1,4 +1,4 @@
-import {createWeek} from '../../src/engine.js';
+import {createWeek} from './legacy-engine.js';
 export function legacyFixture() {
  const profile={name:'Synthetic',days:3,minutes:45,place:'gym',goal:'strength'};
  const week=createWeek(profile,'2026-10-26');

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import * as engine from '../src/engine.js';
+import {createWeek as legacyWeek} from './fixtures/legacy-engine.js';
 import { mountApp } from '../src/app.js';
 function app(saved, setup = () => {}) {
  const dom = new JSDOM('<div id="app"></div>', { url:'https://xgym.test', runScripts:'outside-only' });
@@ -11,7 +12,7 @@ function app(saved, setup = () => {}) {
  if(saved)w.localStorage.setItem('xgym-prototype-v1',typeof saved==='string'?saved:JSON.stringify(saved));
  setup(w);
  let mounted;
- try { mounted = mountApp(w.document.querySelector('#app')); } catch(error) { w.close(); throw error; }
+ try { mounted = mountApp(w.document.querySelector('#app'),{engine:{...engine,createWeek:legacyWeek}}); } catch(error) { w.close(); throw error; }
  const close = w.close.bind(w);
  w.close = () => { mounted.destroy(); close(); };
  const q=s=>w.document.querySelector(s);
@@ -34,7 +35,7 @@ const KEY = 'xgym-prototype-v1';
 const BACKUP_KEY = `${KEY}-recovery`;
 function savedState() {
  const profile={name:'Alex',days:3,minutes:45,place:'gym',goal:'strength'};
- return {profile,week:engine.createWeek(profile,'2026-10-26'),history:[],selectedDay:0};
+ return {profile,week:legacyWeek(profile,'2026-10-26'),history:[],selectedDay:0};
 }
 test('malformed saved records recover before rendering and retain the original bytes',()=>{
  const mutations=[
@@ -140,33 +141,19 @@ test('a session with neither started time nor performed sets still requires acti
   assert.equal(a.q('#finish-form'),null);assert.equal(a.state().history.length,0);
  }finally{a.w.close();}
 });
-test('adapting again with keep-location selected preserves a prior home adaptation',()=>{
- const a=app();try{
-  a.click('[data-view="session"]');a.click('[data-action="adapt"]');
-  a.change('[name="place"]','home');a.change('[name="minutes"]','30');a.submit('#adapt-form');
-  assert.ok(a.state().week[0].exercises.every(e=>e.equipment==='bodyweight'));
-  a.click('[data-action="adapt"]');assert.equal(a.q('[name="place"]').value,'');a.submit('#adapt-form');
-  assert.ok(a.state().week[0].exercises.every(e=>e.equipment==='bodyweight'));
+test('legacy adaptation cannot mutate training without an approved proposal',()=>{
+ const a=app();try{a.click('[data-view="session"]');const before=a.state().week;
+ a.click('[data-action="adapt"]');a.change('[name="place"]','home');a.change('[name="minutes"]','30');a.change('[name="pain"]','rodilla');a.submit('#adapt-form');
+ assert.deepEqual(a.state().week,before);
  }finally{a.w.close();}
 });
-test('adapting for home preserves recorded work and pain pauses remaining weekly movements',()=>{
+test('finishing records effort and pain in history without changing future exercises',()=>{
  const a=app();try{
- a.click('[data-view="session"]');a.change('[data-field="kg"]','35');a.click('[data-action="set-done"]');
- const before=a.state().week[0].exercises[0];
- a.click('[data-action="adapt"]');a.change('[name="place"]','home');a.change('[name="minutes"]','30');a.change('[name="pain"]','rodilla');a.submit('#adapt-form');
- const s=a.state();assert.deepEqual(s.week[0].exercises[0].sets,before.sets);
- assert.ok(s.week[0].exercises[0].blocked);
- for(const d of s.week)for(const e of d.exercises.filter(e=>e.zones.includes('rodilla')))assert.ok(e.blocked);
- assert.ok(s.week[0].exercises.slice(1).every(e=>e.blocked||e.equipment==='bodyweight'));
- }finally{a.dom.window.close();}
-});
-test('finishing records effort and pain in history and pauses future affected exercises',()=>{
- const a=app();try{
- a.click('[data-view="session"]');a.click('[data-action="set-done"]');a.click('[data-action="finish"]');
+ a.click('[data-view="session"]');a.click('[data-action="set-done"]');const future=structuredClone(a.state().week.slice(1));a.click('[data-action="finish"]');
  a.change('[name="effort-0"]','8');a.change('[name="pain-0"]','rodilla');a.change('[name="note"]','Sesión corta');a.submit('#finish-form');
  const s=a.state();assert.equal(s.history.length,1);assert.equal(s.history[0].exercises[0].effort,8);assert.equal(s.history[0].note,'Sesión corta');
  assert.equal(s.history[0].exercises[0].pain,'rodilla');assert.equal(s.week[0].status,'completed');
- assert.ok(s.week[2].exercises.find(e=>e.zones.includes('rodilla')).blocked);
+ assert.deepEqual(s.week.slice(1),future);
  assert.ok(a.q('[data-field="kg"]').disabled);
  a.click('[data-view="progress"]');a.click('[data-action="history"]');assert.match(a.q('dialog').textContent,/Sesión corta/);
  }finally{a.dom.window.close();}
@@ -203,6 +190,7 @@ test('destroy releases resources and remount registers each interaction once', (
  const timers = new Map(); let next = 0; let writes = 0;
  const values = new Map(); let now = 1800000000000;
  const services = {
+  engine:{...engine,createWeek:legacyWeek},
   storage: {getItem:key=>values.get(key) ?? null, setItem:(key,value)=>{writes++;values.set(key,value);}},
   now: () => now,
   timers: {
@@ -248,7 +236,7 @@ test('two instances in one document keep selectors, storage, clocks and toasts i
  let now=1800000000000;
  const stores=roots.map(()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};});
  const ticks=[];
- const mounts=roots.map((root,i)=>mountApp(root,{storage:stores[i],now:()=>now,timers:{setInterval:fn=>{ticks[i]=fn;return i;},clearInterval:()=>{},setTimeout:w.setTimeout.bind(w),clearTimeout:w.clearTimeout.bind(w)}}));
+ const mounts=roots.map((root,i)=>mountApp(root,{engine:{...engine,createWeek:legacyWeek},storage:stores[i],now:()=>now,timers:{setInterval:fn=>{ticks[i]=fn;return i;},clearInterval:()=>{},setTimeout:w.setTimeout.bind(w),clearTimeout:w.clearTimeout.bind(w)}}));
  try {
   for(const root of roots) root.querySelector('[data-view="session"]').click();
   roots[1].querySelector('[data-action="timer"]').click();now+=17000;
@@ -270,7 +258,7 @@ test('leaving library cancels its request and detached controls cannot restart i
  const w=dom.window;w.scrollTo=()=>{};
  const root=w.document.querySelector('#app');
  let calls=0, signal, resolve;
- const mounted=mountApp(root,{fetch:(_url,options)=>{calls++;signal=options.signal;return new Promise(r=>{resolve=r;});}});
+ const mounted=mountApp(root,{engine:{...engine,createWeek:legacyWeek},fetch:(_url,options)=>{calls++;signal=options.signal;return new Promise(r=>{resolve=r;});}});
  try {
   root.querySelector('[data-view="library"]').click();
   const library=root.querySelector('#video-library');
