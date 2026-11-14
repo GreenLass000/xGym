@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Entrega B en marcha: tarea 3 completada y revisada; tarea 4 completada y revisada; siguiente tarea 5. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
+**Entrega B en marcha: tarea 3 completada y revisada; tarea 4 completada y revisada; tarea 5 en ejecución. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -20,7 +20,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | Tarea 2 Viabilidad | Documentación revisada en `c6d6d9d`. Tarea global pendiente de pruebas reales/proveedor/dispositivo. |
 | Tarea 3 | Completada y revisada en6c68f1f:48/48 pruebas y build correcto. |
 | Tarea 4 | Completada y revisada enafd1f50:64/64, build,9grupos IndexedDB y E2E390/1440. |
-| Tarea 5 | Siguiente: biblioteca canónica, vídeos revisados y colecciones. |
+| Tarea 5 | En ejecución: identidad/candidatos y frontera privada probados; servicios e interfaz pendientes. |
 | Tareas 6–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
@@ -100,3 +100,7 @@ Punto de continuación: task-4-report.md y task-4-review.md en el workspace SDD.
 Fixafd1f50, re-review task-4-rereview-1.md: I1/I2 ADDRESSED, cumplimiento y calidad aprobados, sin nuevos hallazgos. Conservación de prescripción por serie y validación semántica de restauración verificadas.64/64 pruebas, build20módulos,9grupos IndexedDB y E2E de producción390/1440 correctos. La observación menor sobre explicar el formato de emergencia se conserva para revisión de interfaz.
 
 Continuar desde5 con los contratos documentados en task-4-report.md; no repetir3/4. Vídeos reales, identidad entre instalaciones y servicios externos siguen con sus límites explícitos.
+
+## Reanudación 14/11/2026 — biblioteca en ejecución
+
+El primer intento de5 no llegó a modificar archivos por límite de uso. Reanudado el mismo implementador desde6acb19a, sin repetir1–4. Checkpoint y evidencia en task-5-report.md. Primer bloque RED→GREEN10/10 focalizados: identidades por ID/correspondencias, fichas completas/etiquetas, candidatos pendientes, archivo sustituido invalida revisión y contratos privados. Servicios asíncronos, revisión manual y colecciones siguen en desarrollo; todavía no se declara5 terminada ni reproducción real.
