@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Entrega B en marcha: tarea 3 completada y revisada; tareas 4 y 5 completadas y revisadas; tarea 6 implementada y en correcciones de revisión. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
+**Entrega B en marcha: tarea 3 completada y revisada; tareas 3–6 completadas y revisadas; siguiente tarea 7. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -21,8 +21,9 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | Tarea 3 | Completada y revisada en6c68f1f:48/48 pruebas y build correcto. |
 | Tarea 4 | Completada y revisada enafd1f50:64/64, build,9grupos IndexedDB y E2E390/1440. |
 | Tarea 5 | Completada y revisada en08f3a8c:78/78, build,10grupos IndexedDB, E2E y contraste corregido. |
-| Tarea 6 | Candidata3d7f42d probada; revisión exige4correcciones, ronda1/5 en curso. |
-| Tareas 7–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
+| Tarea 6 | Completada y revisada endc73523: algoritmo local, propuestas aprobadas, rutinas y calendario. |
+| Tarea 7 | Siguiente: registro diario, dos vistas y descanso recuperable. |
+| Tareas 8–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
 
@@ -121,3 +122,9 @@ BASEfbf9e22, implementador nuevo; checkpointtask-6-report.md. Primer bloque RED7
 Candidato3d7f42d guarda algoritmo local, propuestas/aprobación, rutinas y calendario. Evidencia:82/82 pruebas, build28,11grupos IndexedDB y E2E390/1440 correctos; posterior ajusteCSS44px comprobado320/390 con buildactualizado. La revisión task-6-review.md detecta cuatro casos fuera de esas pruebas: cambios de sesión posteriores al preview, comparación incompleta de dosis/rango, dosis reiniciadas al renombrar rutina y guardado de otra semana tras navegar.
 
 Corrección1/5 con el implementador original en marcha. Tarea6 no está cerrada; no comenzar7 hasta resolverImportant con re-review. Punto de recuperación: task-6-report.md/task-6-review.md/progress.md en workspaceSDD.
+
+## Tarea 6 cerrada / siguiente tarea 7
+
+Candidato3d7f42d y fixdc73523, cierre task-6-rereview-1.md: I1–I4ADDRESSED, cumplimiento y calidad aprobados,0Critical/Important. Algoritmo local usa vídeos validados y datos objetivos, genera propuestas que requieren aprobación, conserva realizados y rechaza contextos desactualizados. Rutinas y calendario mantienen identidad, dosis y semana elegida. Comparación antes/después incluye prescripción y rango real.
+
+Evidencia inicial82/82+build28+11grupos IndexedDB+E2E390/1440; fix posterior37focales+build28+11grupos incluidos rechazo real tras registrar32kg y UIrealpreview/approve/28kg/reopen. No se afirma nuevoE2Eglobaldespuésfix. Reglas orientativas/revisables, sin validación clínica ni vídeos reales disponibles. APIs para7 en task-6-report.md, con presentation/readWeek/workoutContext y guards de estado vigente. Continuar7, no repetir6.
