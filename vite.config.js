@@ -2,9 +2,12 @@ import { defineConfig } from 'vite';
 import { scanLibrary } from './scripts/library.js';
 import { resolve } from 'node:path';
 
+let libraryDirectory=resolve('public/exercises');
+
 export default defineConfig({
   plugins: [{
     name:'xgym-video-library',
+    configResolved(config) { libraryDirectory=resolve(config.publicDir,'exercises'); },
     configureServer(server) {
       server.middlewares.use('/exercise-library.json', async (req,res,next) => {
         if (req.method !== 'GET') return next();
@@ -17,7 +20,7 @@ export default defineConfig({
       });
     },
     async generateBundle() {
-      this.emitFile({type:'asset', fileName:'exercise-library.json', source:JSON.stringify(await scanLibrary(resolve('public/exercises')))});
+      this.emitFile({type:'asset', fileName:'exercise-library.json', source:JSON.stringify(await scanLibrary(libraryDirectory))});
     },
   }],
 });

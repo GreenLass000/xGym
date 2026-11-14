@@ -36,6 +36,7 @@ export function mountApp(root, services = {}) {
   const objectUrls = new Set();
   let destroyed = false;
   let library = null;
+  let libraryExerciseId = null;
   let toastElement = null;
   function listen(target, type, handler, options) {
     target.addEventListener(type, handler, options);
@@ -157,7 +158,7 @@ export function mountApp(root, services = {}) {
     library?.destroy(); library = null;
     root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Navegación principal">${nav()}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small data-save-status="${saveStatus}">${saveLabel()}</small></div></div></div></aside><main class="main"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> <span data-save-status="${saveStatus}">${saveLabel()}</span></span></div>${recoveryNotice()}${view === 'week' ? weekView() : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `${heading('CADA MOVIMIENTO CUENTA', 'Tu biblioteca.<br><span>Todos tus ejercicios.</span>', 'Vídeos, descripciones y etiquetas en un mismo lugar.')}<section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : profileView()}<footer class="footnote">XGYM · CATÁLOGO DE DEMOSTRACIÓN <span>Datos locales · Sin cuenta ni sincronización${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
     if (toastElement) root.append(toastElement);
-    if (view === 'library') library = mountLibrary(root.querySelector('#video-library'), {fetch: services.fetch});
+    if (view === 'library') library = mountLibrary(root.querySelector('#video-library'), {fetch: services.fetch, library:services.library ?? persistence?.library, exerciseId:libraryExerciseId});
     if (modal) { const dialog = root.querySelector('dialog'); dialog.showModal(); dialog.querySelector('button, input, select')?.focus(); }
   }
   function weekView() {
@@ -197,9 +198,9 @@ export function mountApp(root, services = {}) {
     if (modal.type === 'detail') {
       const e = day().exercises[modal.index]; const info = catalogue.find?.(c => c.id === e.id) || e;
       const tags = info.tags || e.tags || []; const muscles = info.muscles || e.muscles || [];
-      const url = info.video?.url || e.video?.url;
-      const safeUrl = typeof url === 'string' && /^https?:\/\//.test(url) ? url : null;
-      content = `<div class="eyebrow">CATÁLOGO DE DEMOSTRACIÓN</div><h2>${esc(e.name)}</h2>${safeUrl ? `<video controls preload="metadata" class="exercise-video" src="${esc(safeUrl)}"></video>` : `<div class="video-placeholder">${icon('play')}<strong>Vídeo pendiente</strong><span>Se añadirá con el catálogo definitivo.</span></div>`}<p>${esc(info.description || e.description || 'Movimiento de ejemplo para probar el registro de entrenamiento.')}</p><h3>Músculos</h3><div class="tag-list">${muscles.length ? muscles.map(m => `<span>${esc(m)}</span>`).join('') : '<span>Por definir</span>'}</div><h3>Etiquetas</h3><div class="tag-list">${tags.length ? tags.map(t => `<span>${esc(t)}</span>`).join('') : '<span>Catálogo de ejemplo</span>'}</div><p class="form-help">ID del ejercicio: ${esc(e.id)} · Vídeo: ${esc(info.video?.id || e.video?.id || 'pendiente')}</p>`;
+      // Legacy snapshot URLs carry no review evidence. Open the canonical
+      // library by ID instead of bypassing its manual review boundary.
+      content = `<div class="eyebrow">CATÁLOGO DE DEMOSTRACIÓN</div><h2>${esc(e.name)}</h2><div class="video-placeholder">${icon('play')}<strong>Vídeo pendiente</strong><span>Consulta el catálogo y la revisión actual en la biblioteca.</span></div><p>${esc(info.description || e.description || 'Movimiento de ejemplo para probar el registro de entrenamiento.')}</p><h3>Músculos</h3><div class="tag-list">${muscles.length ? muscles.map(m => `<span>${esc(m)}</span>`).join('') : '<span>Por definir</span>'}</div><h3>Etiquetas</h3><div class="tag-list">${tags.length ? tags.map(t => `<span>${esc(t)}</span>`).join('') : '<span>Catálogo de ejemplo</span>'}</div><p class="form-help">ID del ejercicio: ${esc(e.id)} · Vídeo: ${esc(info.video?.id || e.video?.id || 'pendiente')}</p><button class="button button-outline" data-action="library-exercise" data-exercise-id="${esc(e.id)}">Abrir ficha y vídeos en biblioteca</button>`;
     }
     if (modal.type === 'history') {
       const d = state.history[modal.index];
@@ -216,7 +217,8 @@ export function mountApp(root, services = {}) {
     const action = button.dataset.action;
     const d = day();
     if (action === 'home') { event.preventDefault(); view = 'week'; }
-    else if (action === 'navigate') { view = button.dataset.view; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (action === 'navigate') { libraryExerciseId=null; view = button.dataset.view; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (action === 'library-exercise') { libraryExerciseId=button.dataset.exerciseId;modal=null;view='library'; }
     else if (action === 'select-day') { state.selectedDay = Number(button.dataset.index); persist(); }
     else if (action === 'adapt') { if (!d?.exercises.length) return toast('Hoy es un día de recuperación. Elige una sesión de entrenamiento.'); if (d?.status === 'completed') return toast('Esta sesión ya está terminada. Elige otra sesión de tu semana.'); modal = { type: 'adapt' }; }
     else if (action === 'detail' || action === 'history') modal = { type: action, index: Number(button.dataset.index) };

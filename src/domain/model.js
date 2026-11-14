@@ -1,3 +1,4 @@
+import {validateReviewedVideo} from '../exercises/videos.js';
 import { validateInstant, validateLocalDate } from './dates.js';
 
 // An opt-in boundary for NEW records. Legacy storage is intentionally untouched.
@@ -27,6 +28,21 @@ function measurements(value, field) {
 }
 
 const validators = {
+  exerciseReviews(value) {
+    validateReviewedVideo(value.video);
+    requireValue(value.id === value.video.id, 'review identity');
+    requireValue(value.video.evidence.reviewerId === value.ownerId, 'review owner');
+  },
+  exerciseCollections(value) {
+    requireValue(string(value.name), 'name'); references(value, 'exerciseIds');
+    requireValue(new Set(value.exerciseIds).size === value.exerciseIds.length, 'unique exerciseIds');
+  },
+  exerciseMappings(value) {
+    for(const field of ['sourceKey','exerciseId']) requireValue(string(value[field]),field);
+    references(value, 'legacyIds');
+    requireValue(object(value.evidence) && string(value.evidence.notes) && value.evidence.reviewerId === value.ownerId, 'mapping evidence');
+    utc(value.evidence.reviewedAt);
+  },
   appStates(value) {
     requireValue(object(value.profile), 'profile');
     references(value, 'weekIds'); references(value, 'historyIds');

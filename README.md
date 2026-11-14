@@ -42,7 +42,7 @@ Las pruebas de interfaz con DOM se incluyen en `npm test`. Para la prueba con na
 
 ## Estructura del catálogo
 
-`src/catalogue.js` contiene los ejemplos sustituibles: `id` estable de ejercicio, `video: { id, url }`, `tags`, `muscles`, `description`, `equipment`, `zones` y `alternativeId`. El historial conserva una copia de los datos y las series de cada sesión; cambiar el vídeo no cambia el identificador del ejercicio. Las URLs de muestra son `null`. El selector de vídeos de producción y la importación del catálogo se añadirán al recibir tus materiales.
+`src/catalogue.js` contiene los ejemplos sustituibles: `id` estable de ejercicio, `video: { id, url }`, `tags`, `muscles`, `description`, `equipment`, `zones` y `alternativeId`. El historial conserva una copia de los datos y las series de cada sesión; cambiar el vídeo no cambia el identificador del ejercicio. Las URLs de muestra son `null`. La biblioteca enlaza los ejercicios por ID explícito o por una correspondencia privada revisada. El motor deportivo continúa siendo de demostración hasta su actualización posterior; las instantáneas históricas no se reescriben.
 
 El generador inicial usa objetivo, días, tiempo y material. Las sugerencias de carga se muestran al revisar una sesión: todavía no se trasladan automáticamente a la semana siguiente. La planificación de recuperación a largo plazo, las recomendaciones con todas las etiquetas del catálogo y la progresión entre semanas quedan para la siguiente iteración del algoritmo.
 
@@ -54,4 +54,17 @@ Las fichas pueden usar `name`/`nombre`, `description`/`descripcion`, `tags`/`eti
 
 Vite genera el índice `exercise-library.json` en cada compilación. En desarrollo se relee la carpeta al pulsar **Actualizar**. En producción, añadir o cambiar archivos requiere volver a compilar y desplegar. Los vídeos se sirven como archivos estáticos y no se descargan todos al abrir la biblioteca. Las fichas ausentes o incorrectas se indican en su tarjeta.
 
-Esta copia no contenía vídeos ni JSON de ejercicios al crear la biblioteca; no se han añadido materiales ficticios. El catálogo de entrenamiento de demostración y el historial se mantienen independientes.
+Esta copia no contiene un vídeo real autorizado para verificar reproducción. Los fixtures de pruebas son sintéticos y no se incorporan al catálogo publicado. La reproducción real queda pendiente de recibir un archivo autorizado.
+
+
+### Identidad, ficha y revisión manual
+
+Incluye `exerciseId` en cada ficha JSON para fijar el ID canónico. Un nombre igual no demuestra identidad. Dos extensiones con el mismo nombre base se conservan como vídeos distintos; solo comparten ejercicio cuando la ficha declara el mismo `exerciseId` o se conservan correspondencias explícitas en **Correspondencia de identidad**. Para mover un archivo, conserva una correspondencia de la ruta nueva al mismo ID; las rutas/alias anteriores no se eliminan. El cambio de ruta o de bytes exige revisar de nuevo ese vídeo. Un conflicto entre ID de ficha y correspondencia queda pendiente hasta corregir la fuente o la correspondencia, sin unión silenciosa.
+
+La ficha admite `primaryMuscles`, `secondaryMuscles`, `pattern`, `equipment`, `difficulty`, `execution`, `errors`, `precautions`, `variants`, `progressions` y `regressions`, con sus equivalentes en español. También admite `muscles: {primary: [], secondary: []}`. Los campos ausentes se muestran como «Sin informar»; el JSON completo se conserva aunque use otras claves. Una ficha JSON sin vídeo permanece visible.
+
+En **Revisión manual B05**, comprueba que el vídeo corresponde al ejercicio, los derechos de uso y la reproducción; después registra notas y la decisión. Un archivo, una URL, una extensión o un `reviewStatus` escrito en JSON nunca lo validan. Los candidatos pendientes, rechazados o retirados siguen visibles y se excluyen de la API de nuevos planes `canRecommend`. El motor de demostración no se ha sustituido en esta tarea. Ante un fallo de reproducción se ofrece otra URL del mismo ejercicio solo si ya está validada; si no existe se avisa.
+
+Los vídeos locales viven en `public/exercises/` y se publican con la aplicación; no pongas datos privados en esa carpeta ni en sus JSON. El índice conserva URL y huella del archivo local. No se descargan medios externos: una URL HTTPS solo puede validarse mediante revisión y autorización manual exactas. Un enlace externo puede cambiar de contenido sin que la aplicación lo detecte automáticamente.
+
+Las decisiones de revisión, correspondencias de identidad, favoritos y colecciones se guardan en IndexedDB con propietario local y revisión, nunca en los JSON públicos. Se incluyen en **Mi perfil → Descargar mis datos** y en la restauración versionada de ese mismo propietario. No hay nube, cuenta ni sincronización. Borrar el almacenamiento del navegador los elimina; conserva una copia descargada. En producción hay que recompilar y desplegar para incorporar archivos o fichas nuevos; **Actualizar** solo relee el índice publicado.

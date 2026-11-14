@@ -1,3 +1,4 @@
+import {createLibraryService} from '../exercises/collections.js';
 import {validateAppProjection} from './app-projection.js';
 export {hydrateSnapshot} from './app-projection.js';
 import {openDatabase,localOwner} from './database.js';
@@ -39,8 +40,23 @@ export async function createAppPersistence({db,open=openDatabase,legacyStorage={
  initialState??=migration.state;
  let displayBaseline=initialState?structuredClone(initialState):null;
  let pending=Promise.resolve();let closed=false;
+ const libraryWrite=changes=>{
+  if(closed)return Promise.reject(new Error('Persistence is closed'));
+  const execute=async()=>{
+   if(!repository||!baseline||initialError)throw initialError??new Error('Storage unavailable');
+   const results=await repository.batch(ownerId,changes,{operationId:crypto.randomUUID(),expectedVersion:baseline.storeVersion});
+   // Advance only our own committed records/version. Never capture and silently
+   // adopt a concurrent workout edit which this UI has not displayed.
+   const entities=new Map(baseline.entities.map(row=>[`${row.collection}/${row.id}`,row]));
+   results.forEach((value,index)=>{const collection=changes[index].collection;entities.set(`${collection}/${value.id}`,{ownerId,collection,id:value.id,value});});
+   baseline={...baseline,storeVersion:baseline.storeVersion+1,entities:[...entities.values()]};
+   return results;
+  };
+  const result=pending.catch(()=>{}).then(execute);pending=result;return result;
+ };
+ const library=createLibraryService({repository,ownerId,write:libraryWrite,isWritable:()=>!closed&&!!baseline&&!initialError});
  const service={
-  ownerId,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
+  ownerId,library,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
   initialState,initialError,attention:migration.status==='attention',conflicts:migration.conflicts,
   async load(){await pending;baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);return structuredClone(displayBaseline);},
   save(state){

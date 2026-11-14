@@ -365,3 +365,13 @@ test('post-commit presentation error reports restoration honestly and keeps prev
   const before=writes;root.querySelector('#profile-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setImmediate(r));assert.equal(writes,before,'old visible state must not overwrite restored data');
  }finally{mounted.destroy();w.close();}
 });
+
+test('training detail joins the library by explicit ID without trusting a raw legacy video URL or changing snapshots',async()=>{
+ const state=savedState();const id=state.week[0].exercises[0].id;state.week[0].exercises[0].video={id:'unreviewed',url:'https://example.org/not-reviewed.mp4'};
+ const a=app(state);try{
+  a.click('[data-view="session"]');a.click('[data-action="detail"]');
+  assert.equal(a.q('video'),null,'raw URLs in legacy snapshots cannot bypass catalogue review');
+  const link=a.q('[data-action="library-exercise"]');assert.ok(link);assert.equal(link.dataset.exerciseId,id);
+  a.click('[data-action="library-exercise"]');assert.ok(a.q('#video-library'));assert.equal(a.state().week[0].exercises[0].id,id);
+ }finally{a.w.close();}
+});

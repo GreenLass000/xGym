@@ -127,3 +127,73 @@ test('destroy pauses active playback and releases media capture handlers', async
     assert.equal(one.nextElementSibling.hidden,true,'destroyed error handlers cannot edit the view');
   } finally {mounted.destroy();dom.window.close();}
 });
+
+test('recursive scanner gives different asset identities to two extensions and retains orphan cards',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'xgym-identity-'));
+ try{
+  await writeFile(join(dir,'same.mp4'),'synthetic');await writeFile(join(dir,'same.webm'),'synthetic');
+  await writeFile(join(dir,'same.json'),JSON.stringify({exerciseId:'explicit',name:'Same'}));
+  await writeFile(join(dir,'orphan.json'),JSON.stringify({exerciseId:'without-video',name:'Sin vídeo'}));
+  const entries=await scanLibrary(dir);
+  assert.equal(entries.length,3);assert.equal(new Set(entries.map(e=>e.sourceKey)).size,3);
+  assert.equal(entries.find(e=>e.filename==='orphan.json').url,null);
+  assert.match(entries.find(e=>e.filename==='orphan.json').issue,/vídeo/);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+import {createLibraryService} from '../src/exercises/collections.js';
+import {validateRecord} from '../src/domain/model.js';
+test('B05 manual review, private favorites and collections expose honest state and validated playback alternative',async()=>{
+ const rows=new Map(),ownerId='local:ui';
+ const repository={async list(owner,collection){return [...rows.entries()].filter(([key,value])=>key.startsWith(collection+'/')&&value.ownerId===owner).map(([,value])=>structuredClone(value));},async save(owner,collection,value,{expectedRevision}){const key=collection+'/'+value.id;if((rows.get(key)?.revision??0)!==expectedRevision)throw new Error('Revision conflict');const saved=validateRecord(collection,{...value,revision:expectedRevision+1});rows.set(key,saved);return structuredClone(saved);}};
+ const service=createLibraryService({repository,ownerId,now:()=> '2026-11-14T10:00:00.000Z'});
+ const entries=[{id:'one',sourceKey:'local:/exercises/one.mp4',filename:'one.mp4',url:'/exercises/one.mp4',metadata:{exerciseId:'squat',name:'Sentadilla',execution:['Baja con control'],precautions:['Sin dolor']}},{id:'two',sourceKey:'local:/exercises/two.webm',filename:'two.webm',url:'/exercises/two.webm',metadata:{exerciseId:'squat',name:'Sentadilla'}}];
+ const dom=new JSDOM('<section></section>'),container=dom.window.document.querySelector('section');
+ const mounted=mountLibrary(container,{library:service,fetch:async()=>({ok:true,json:async()=>entries})});
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ try{
+  await tick();assert.match(container.textContent,/Pendiente/);assert.match(container.textContent,/Baja con control/);assert.match(container.textContent,/public\/exercises/);
+  const form=container.querySelector('[data-review-video]');assert.ok(form,'manual B05 review is accessible');
+  form.elements.decision.value='validated';form.elements.rights.checked=true;form.elements.playback.checked=true;form.elements.notes.value='Fixture sintético revisado';form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
+  await tick();assert.match(container.textContent,/Validado/);
+  container.querySelector('[data-library-favorite]').click();await tick();
+  assert.equal(container.querySelector('[data-library-favorite]').getAttribute('aria-pressed'),'true');
+  const collection=container.querySelector('[data-collection-form]');collection.elements.name.value='Piernas';collection.querySelector('option[value="squat"]').selected=true;
+  collection.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await tick();
+  assert.ok((await service.load(entries)).collections.some(c=>c.name==='Piernas'&&c.exerciseIds.includes('squat')));
+  const second=container.querySelectorAll('video')[1];second.dispatchEvent(new dom.window.Event('error'));
+  assert.equal(second.nextElementSibling.hidden,false);assert.ok(second.nextElementSibling.querySelector('[data-library-alternative]'));
+  second.nextElementSibling.querySelector('button').click();assert.equal(second.getAttribute('src'),'/exercises/two.webm','failed source stays distinct from its validated alternative');assert.equal(dom.window.document.activeElement.getAttribute('src'),'/exercises/one.mp4');
+ }finally{mounted.destroy();dom.window.close();}
+});
+
+test('library keeps broken/no-video cards and unsafe candidates visible without loading an unauthorized URL',async()=>{
+ const dom=new JSDOM('<section></section>'),container=dom.window.document.querySelector('section');
+ const mounted=mountLibrary(container,{fetch:async()=>({ok:true,json:async()=>[
+  {id:'broken',filename:'bad.mp4',url:'/exercises/bad.mp4',metadata:null,issue:'Ficha JSON no válida'},
+  {id:'unsafe',filename:'unsafe.mp4',url:'javascript:alert(1)',metadata:{name:'Unsafe',exerciseId:'unsafe'}},
+  {id:'no-video',filename:'card.json',url:null,metadata:{name:'Solo ficha',exerciseId:'solo'},issue:'Sin vídeo disponible'},
+ ]})});
+ try{await new Promise(r=>setImmediate(r));assert.equal(container.querySelectorAll('.library-card').length,3);assert.match(container.textContent,/Solo ficha/);assert.match(container.textContent,/URL no autorizada/);assert.equal(container.querySelector('[src^="javascript:"]'),null);}
+ finally{mounted.destroy();dom.window.close();}
+});
+
+test('Vite build indexes its resolved public directory and never treats JSON review flags as evidence',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'xgym-build-'));
+ try{
+  await mkdir(join(dir,'exercises'));await writeFile(join(dir,'exercises/clip.mp4'),'synthetic');await writeFile(join(dir,'exercises/clip.json'),JSON.stringify({exerciseId:'build-id',reviewStatus:'validated'}));
+  const config=(await import('../vite.config.js')).default;const plugin=config.plugins.find(p=>p.name==='xgym-video-library');
+  plugin.configResolved?.({publicDir:dir});let asset;
+  await plugin.generateBundle.call({emitFile:value=>{asset=value;}});
+  const entries=JSON.parse(asset.source);assert.equal(entries.length,1);assert.equal(entries[0].metadata.exerciseId,'build-id');
+  assert.equal(entries[0].reviewStatus,undefined);assert.equal(typeof entries[0].contentHash,'string');
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('an owner identity without working private storage cannot imply saved reviews or enable collection writes',async()=>{
+ const dom=new JSDOM('<section></section>'),container=dom.window.document.querySelector('section');
+ const library=createLibraryService({ownerId:'local:unavailable'});
+ const mounted=mountLibrary(container,{library,fetch:async()=>({ok:true,json:async()=>[{id:'a',filename:'a.mp4',url:'/exercises/a.mp4',metadata:{exerciseId:'a'}}]})});
+ try{await new Promise(r=>setImmediate(r));assert.equal(container.querySelector('[data-library-favorite]').disabled,true);assert.match(container.querySelector('.library-collections').textContent,/no disponible/);}
+ finally{mounted.destroy();dom.window.close();}
+});

@@ -1,3 +1,4 @@
+import {libraryStorageScenarios} from './library-storage-scenarios.js';
 import {mountApp} from '../src/app.js';
 import {malformedRestores} from './fixtures/canonical.js';
 import {openDatabase,localOwner} from '../src/data/database.js';
@@ -12,6 +13,7 @@ const rejects=async(fn,pattern)=>{try{await fn();}catch(e){check(pattern.test(`$
 const record=(owner,id='s')=>({schemaVersion:1,ownerId:owner,id,revision:0,updatedAt:'2026-11-13T00:00:00.000Z',origin:'local',date:'2026-11-13',place:'gym',status:'scheduled',planRevision:0,setIds:[]});
 
 export async function storageScenarios() {
+ const libraryPassed=await libraryStorageScenarios();
  const name=`storage-test-${crypto.randomUUID()}`;let db=await openDatabase({name});
  const owner=await localOwner(db);const repo=createRepository(db);const passed=[];
  try {
@@ -145,6 +147,7 @@ export async function storageScenarios() {
   passed.push('I2 invalid profile / internal migration rejected before preview and commit; unchanged stores / valid restore / bootstrap / previous-copy recovery');
   metadataService.close();indexedDB.deleteDatabase(uiName);
   passed.push('migration quota rollback / retry / exact originals / canonical hydration / stale writer rejection');
+  passed.push(libraryPassed);
   return {passed,owner};
  } finally {db.close();indexedDB.deleteDatabase(name);}
 }
