@@ -100,6 +100,7 @@ export function mountApp(root, services = {}) {
   let modalReturnFocus=null;
   let modalScroll=0;
   let restAlertedFor=null;
+  const restObservations=new Map();
   let audioContext=null;
   const workouts=persistence?.workouts;
   const operationId=()=>window.crypto.randomUUID();
@@ -195,6 +196,7 @@ export function mountApp(root, services = {}) {
     });
     if (view === 'library') library = mountLibrary(root.querySelector('#video-library'), {fetch: services.fetch, library:services.library ?? persistence?.library, exerciseId:libraryExerciseId});
     if (modal) { const dialog = root.querySelector('dialog'); dialog.showModal(); dialog.querySelector('button, input, select')?.focus(); }
+    repaintClock();
   }
   function weekView() {
     const completed = state.week.filter(d => d.status === 'completed').length;
@@ -351,16 +353,27 @@ export function mountApp(root, services = {}) {
   function repaintClock(){
     if(destroyed)return;const d=day();const el=root.querySelector('[data-timer]');if(el)el.textContent=clock(elapsed(d));
     if(d?.restTimer){
-      const checked=reviewRest(d.restTimer,now()),remaining=remainingRest(checked,now()),rest=root.querySelector('[data-rest-remaining]'),opener=root.querySelector('[data-action="rest-open"]');
+      const at=now(),canonical=d.restTimer,source=JSON.stringify(canonical);
+      const previous=restObservations.get(canonical.sessionId);
+      const observed=previous?.source===source?previous.timer:canonical;
+      const checked=reviewRest(observed,at);
+      restObservations.set(canonical.sessionId,{source,timer:checked});
+      if(checked.needsReview&&!observed.needsReview){
+        // Keep the detected pause visible immediately, then commit it exactly
+        // once through workouts. Normal ticks retain observations only in memory.
+        d.restTimer=checked;
+        if(workouts)workoutRun(workouts.updateRest(persistence.ownerId,d._sessionId,'review',{timer:canonical,observedAt:observed.observedAt,detectedAt:at},operationId()));
+      }
+      const remaining=remainingRest(checked,at),rest=root.querySelector('[data-rest-remaining]'),opener=root.querySelector('[data-action="rest-open"]');
       if(rest)rest.textContent=clock(remaining);
       if(opener)opener.textContent=checked.needsReview?'Revisar descanso · cambió el reloj':remaining===0?'Descanso terminado · Reabrir descanso':`${clock(remaining)} · Reabrir descanso`;
-      if(checked.needsReview){const label=root.querySelector('[data-rest-state]');if(label)label.textContent='El reloj ha cambiado. Revisa la duración y reanuda cuando quieras.';}
+      if(checked.needsReview){const label=root.querySelector('[data-rest-state]');if(label)label.textContent='El reloj ha cambiado. Revisa la duración y reanuda cuando quieras.';const resume=root.querySelector('[data-action="rest-pause"]');if(resume){resume.dataset.action='rest-resume';resume.textContent='Reanudar descanso';}}
       const alertId=`${checked.sessionId}:${checked.setId}:${checked.startedAt}`;
       if(remaining===0&&d.restAlerts&&!checked.needsReview&&restAlertedFor!==alertId){restAlertedFor=alertId;try{const Audio=window.AudioContext??window.webkitAudioContext;if(Audio){audioContext??=new Audio();const oscillator=audioContext.createOscillator();oscillator.connect(audioContext.destination);oscillator.start();oscillator.stop(audioContext.currentTime+.15);}}catch{/* Visual fallback stays visible. */}}
     }
   }
   const interval=timers.setInterval(repaintClock,1000);
-  listen(document,'visibilitychange',()=>{repaintClock();const d=day();if(workouts&&d?.restTimer&&!document.hidden)workoutRun(workouts.updateRest(persistence.ownerId,d._sessionId,'review',0,operationId()),null,{redraw:false});});
+  listen(document,'visibilitychange',repaintClock);
   listen(root,'keydown',event=>{if(event.key!=='Tab'||!modal)return;const controls=[...root.querySelectorAll('dialog button:not(:disabled),dialog input:not(:disabled),dialog select,dialog textarea')];if(!controls.length)return;const first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
   listen(window, 'pagehide', persist);
   persist(); render();
@@ -371,7 +384,7 @@ export function mountApp(root, services = {}) {
     library?.destroy(); library = null;
     planningView?.destroy(); planningView = null;
     for (const remove of listeners) remove();
-    timers.clearInterval(interval);audioContext?.close().catch(()=>{});
+    timers.clearInterval(interval);restObservations.clear();audioContext?.close().catch(()=>{});
     for (const id of timeouts) timers.clearTimeout(id);
     timeouts.clear();
     for (const url of objectUrls) revokeUrl(url);

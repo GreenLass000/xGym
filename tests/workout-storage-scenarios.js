@@ -7,6 +7,7 @@ const check=(ok,m)=>{if(!ok)throw new Error(m);};
 const equal=(a,b,m)=>check(JSON.stringify(a)===JSON.stringify(b),m+': '+JSON.stringify(a));
 const wait=async(fn,m)=>{for(let i=0;i<300;i++){if(await fn())return;await new Promise(r=>setTimeout(r,10));}throw new Error(m);};
 export async function workoutStorageScenarios(){
+ const fix1Passed=await workoutFix1StorageScenarios();
  const name='workout-'+crypto.randomUUID(),legacyStorage={getItem:key=>key==='xgym-prototype-v1'?JSON.stringify(legacyFixture()):null};
  let now=100000;
  let db=await openDatabase({name}),p=await createAppPersistence({db,legacyStorage,now:()=>now}),repo=createRepository(db),mounted;
@@ -59,6 +60,35 @@ export async function workoutStorageScenarios(){
   const oldState=p.workouts.currentState();await p.workouts.reviseSession(owner,sid,{note:'Later note'},(await p.workouts.load(sid)).session.revision);
   let rejected=false;try{await p.save(oldState);}catch{rejected=true;}check(rejected,'old pre-workout UI snapshot rejected');
   const fresh=p.workouts.currentState();fresh.profile.name='Fresh one';await p.save(fresh);const second=p.workouts.currentState();second.profile.name='Fresh two';await p.save(second);equal(p.workouts.currentState().profile.name,'Fresh two','fresh own saves after rejecting stale state');
-  return ['workouts real IndexedDB + mountApp: three canonical series / zero / correction / rest pause+adjust+reopen / views / missing video / connection close+reopen / idempotent finish / previous event / stale UI'];
+  return [...fix1Passed,'workouts real IndexedDB + mountApp: three canonical series / zero / correction / rest pause+adjust+reopen / views / missing video / connection close+reopen / idempotent finish / previous event / stale UI'];
+ }finally{mounted?.destroy();root.remove();p.close();await new Promise((resolve,reject)=>{const r=indexedDB.deleteDatabase(name);r.onsuccess=resolve;r.onerror=()=>reject(r.error);});}
+}
+
+export async function workoutFix1StorageScenarios(){
+ const name='workout-fix1-'+crypto.randomUUID();let now=100000,tick=()=>{},mounted;
+ const legacyStorage={getItem:key=>key==='xgym-prototype-v1'?JSON.stringify(legacyFixture()):null};
+ let db=await openDatabase({name}),p=await createAppPersistence({db,legacyStorage,now:()=>now}),repo=createRepository(db);const owner=p.ownerId;
+ const root=document.createElement('div');document.body.append(root);
+ const q=s=>root.querySelector(s),click=s=>{check(q(s),'Missing '+s);q(s).click();},saved=()=>q('[data-save-status]')?.dataset.saveStatus==='confirmed';
+ const mount=()=>mountApp(root,{persistence:p,now:()=>now,timers:{setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{},setTimeout:window.setTimeout.bind(window),clearTimeout:window.clearTimeout.bind(window)}});
+ const change=async(field,index,value)=>{const input=q(`[data-field="${field}"][data-exercise="0"][data-set="${index}"]`);input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));await wait(saved,'fix1 input save');};
+ try{
+  // Explicit known-dose test fixture. Seed before mounting, then open a fresh
+  // production writer so no second writer shares the UI's displayed baseline.
+  await p.save(p.initialState);const sid=p.workouts.currentState().week[2]._sessionId,initial=await p.workouts.load(sid);p.close();db=await openDatabase({name});repo=createRepository(db);
+  const first=await repo.get(owner,'workoutSets',initial.sets[0].id);await repo.save(owner,'workoutSets',{...first,planned:{reps:8,kg:30}},{operationId:'fixture-known-dose',expectedRevision:first.revision});db.close();
+  db=await openDatabase({name});p=await createAppPersistence({db,legacyStorage,now:()=>now});repo=createRepository(db);mounted=mount();await wait(saved,'fix1 initial mount');click('.sidebar [data-view="session"]');
+  await change('reps',0,'');await change('kg',0,'');equal((await p.workouts.load(sid)).sets[0].draft,{reps:null,kg:null},'I1 canonical draft retains both cleared measurements');
+  click('[data-action="workout-view"][data-mode="focus"]');await wait(saved,'fix1 focus save');click('[data-action="workout-view"][data-mode="list"]');await wait(saved,'fix1 list save');
+  mounted.destroy();mounted=null;p.close();db=await openDatabase({name});p=await createAppPersistence({db,legacyStorage,now:()=>now});repo=createRepository(db);mounted=mount();await wait(saved,'fix1 reopen');click('.sidebar [data-view="session"]');
+  equal(q('[data-field="reps"]').value,'','I1 blank reps after reload');equal(q('[data-field="kg"]').value,'','I1 blank load after reload');click('[data-action="set-done"]');await wait(()=>saved()&&q('dialog'),'fix1 complete unknowns');
+  const before=await p.workouts.load(sid);equal(before.sets[0].actual,{reps:null,kg:null},'I1 no prescribed value invented as actual');const eventsBefore=(await repo.list(owner,'changeEvents')).length;
+  now=120000;tick();now=130000;tick();equal(q('[data-rest-remaining]').textContent,'01:30','I2 forward elapsed shown');equal((await repo.list(owner,'changeEvents')).length,eventsBefore,'I2 no periodic writes');
+  now=120000;tick();equal(q('[data-rest-remaining]').textContent,'01:30','I2 rollback does not add time');await wait(async()=>saved()&&(await p.workouts.load(sid)).session.restTimer.needsReview,'I2 discontinuity persisted');
+  const reviewed=await p.workouts.load(sid);check(reviewed.session.restTimer.paused,'I2 review is paused');equal(reviewed.sets,before.sets,'I2 clock cannot alter sets');const eventsAfter=(await repo.list(owner,'changeEvents')).length;equal(eventsAfter,eventsBefore+1,'I2 one session event for discontinuity');tick();tick();await wait(saved,'I2 repeated ticks');equal((await repo.list(owner,'changeEvents')).length,eventsAfter,'I2 no duplicate discontinuity commits');
+  click('[data-action="close"]');tick();check(q('[data-action="rest-open"]').textContent.includes('Revisar'),'I2 closed modal still warns');click('[data-action="rest-open"]');check(q('[data-action="rest-resume"]'),'I2 reopen presents resume and review');
+  mounted.destroy();mounted=null;p.close();db=await openDatabase({name});p=await createAppPersistence({db,legacyStorage,now:()=>now});repo=createRepository(db);mounted=mount();await wait(saved,'I2 durable reopen');click('.sidebar [data-view="session"]');click('[data-action="rest-open"]');equal(q('[data-rest-remaining]').textContent,'01:30','I2 reviewed duration survived reopen');check(q('[data-rest-state]').textContent.includes('reloj'),'I2 review warning survived reopen');click('[data-action="close"]');
+  await change('reps',1,'');await change('kg',1,'0');click('[data-action="set-done"][data-exercise="0"][data-set="1"]');await wait(()=>saved()&&q('dialog'),'I1 explicit zero commit');equal((await p.workouts.load(sid)).sets[1].actual,{reps:null,kg:0},'I1 zero remains distinct from missing');
+  return ['fix1 I1 real IndexedDB cleared known prescription/draft null/zero/views/reopen/actual; I2 forward+rollback observation/one durable review/no periodic writes/closed-modal signal/reopen'];
  }finally{mounted?.destroy();root.remove();p.close();await new Promise((resolve,reject)=>{const r=indexedDB.deleteDatabase(name);r.onsuccess=resolve;r.onerror=()=>reject(r.error);});}
 }

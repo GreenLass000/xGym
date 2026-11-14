@@ -20,3 +20,9 @@ test('malformed persisted timer records are rejected by the canonical model',asy
  const valid=timers.startRest('s','x',90,100000);assert.doesNotThrow(()=>validateRecord('workoutSessions',{...session,restTimer:valid}));
  for(const patch of [{deadline:-1},{remainingSeconds:-5},{paused:'yes'},{sessionId:'other'},{setId:'absent'},{observedAt:null}])assert.throws(()=>validateRecord('workoutSessions',{...session,restTimer:{...valid,...patch}}),/timer|rest/i);
 });
+test('I2 advancing observed state detects a rollback that remains later than the rest start',()=>{
+ let timer=timers.startRest('session','set',120,100000);
+ timer=timers.reviewRest(timer,120000);timer=timers.reviewRest(timer,130000);
+ assert.equal(timer.observedAt,130000);assert.equal(timers.remainingRest(timer,130000),90);
+ timer=timers.reviewRest(timer,120000);assert.equal(timer.needsReview,true);assert.equal(timer.paused,true);assert.equal(timers.remainingRest(timer,120000),90);
+});

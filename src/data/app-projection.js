@@ -19,7 +19,7 @@ export function hydrateSnapshot(snapshot) {
    const exercise=result.exercises[set.exerciseIndex??result.exercises.findIndex(e=>e.id===set.exerciseId)];
    if(!exercise)throw new Error('Exercise presentation missing');
    const done=set.completed??(set.actual.reps!==null||set.actual.kg!==null);
-   exercise.sets.push({...set.legacySet,_setId:set.id,planned:structuredClone(set.planned),done,reps:done?set.actual.reps:(set.draft?.reps??set.planned.reps??null),kg:done?set.actual.kg:(set.draft?.kg??set.planned.kg??null)});
+   exercise.sets.push({...set.legacySet,_setId:set.id,planned:structuredClone(set.planned),done,reps:done?set.actual.reps:(set.draft!==undefined?set.draft.reps:set.planned.reps),kg:done?set.actual.kg:(set.draft!==undefined?set.draft.kg:set.planned.kg)});
    if(set.planned.reps!==null)exercise.targetReps=set.planned.reps;
   }
   return result;

@@ -85,3 +85,21 @@ test('historical correction targets its own ID and a previous version is explici
  const restored=await s.load(sid);assert.deepEqual(restored.sets[0].actual,{reps:8,kg:0});assert.equal(restored.session.legacyDay.note,'Original');
  assert.deepEqual(f.read().entities.filter(r=>r.collection==='workoutSets'&&r.value.sessionId!==sid),other);
 });
+test('I2 observed rollback is committed from the latest shown instant and stale observations cannot change a newer timer',async()=>{
+ const f=fixture(),{service:s,ownerId:o,sid,ids}=f;
+ await s.recordSet(o,sid,ids[0],{reps:8,kg:0},'one');const before=await s.load(sid);
+ f.setNow(120000);await s.updateRest(o,sid,'review',{timer:before.session.restTimer,observedAt:130000},'observed-rollback');const checked=await s.load(sid);
+ assert.equal(checked.session.restTimer.paused,true);assert.equal(checked.session.restTimer.needsReview,true);assert.equal(checked.session.restTimer.remainingSeconds,90);assert.deepEqual(checked.sets,before.sets);
+ await s.recordSet(o,sid,ids[1],{reps:8,kg:0},'two');const newer=await s.load(sid),writes=f.writes();await s.updateRest(o,sid,'review',{timer:before.session.restTimer,observedAt:130000},'stale-observation');assert.equal(f.writes(),writes);assert.deepEqual(await s.load(sid),newer);
+});
+test('I1 prescription fallback applies only when no draft exists, while an existing null draft wins',async()=>{
+ const f=fixture(),{service:s,sid,ids}=f;const record=f.read().entities.find(r=>r.collection==='workoutSets'&&r.id===ids[0]).value;
+ record.planned={reps:8,kg:30};delete record.draft;
+ assert.equal(s.currentState().week[2].exercises[0].sets[0].reps,8);assert.equal(s.currentState().week[2].exercises[0].sets[0].kg,30);
+ record.draft={reps:null,kg:0};assert.equal(s.currentState().week[2].exercises[0].sets[0].reps,null);assert.equal(s.currentState().week[2].exercises[0].sets[0].kg,0);
+});
+test('I2 a detected discontinuity remains reviewable if the clock rebounds before the queued write executes',async()=>{
+ const f=fixture(),{service:s,ownerId:o,sid,ids}=f;await s.recordSet(o,sid,ids[0],{reps:8,kg:0},'one');const before=await s.load(sid);
+ f.setNow(140000);await s.updateRest(o,sid,'review',{timer:before.session.restTimer,observedAt:130000,detectedAt:120000},'clock-rebound');const checked=await s.load(sid);
+ assert.equal(checked.session.restTimer.needsReview,true);assert.equal(checked.session.restTimer.paused,true);assert.equal(checked.session.restTimer.remainingSeconds,90);
+});

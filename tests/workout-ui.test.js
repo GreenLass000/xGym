@@ -5,13 +5,13 @@ import {mountApp} from '../src/app.js';
 import {workoutUIFixture} from './fixtures/workout-ui.js';
 import {exercises} from './fixtures/planning.js';
 const settle=async(fn=()=>true)=>{for(let i=0;i<100;i++){await new Promise(r=>setTimeout(r,0));if(fn())return;}throw new Error('UI did not settle');};
-function fixture(){
+function fixture(options={}){
  const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'}),w=dom.window;let now=100000;
  w.scrollTo=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
- const p=workoutUIFixture(()=>now);
- let tick=()=>{};const root=w.document.querySelector('#app'),mounted=mountApp(root,{persistence:p,now:()=>now,fetch:async()=>({ok:true,json:async()=>[]}),timers:{setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{},setTimeout:w.setTimeout.bind(w),clearTimeout:w.clearTimeout.bind(w)}});
+ const p=workoutUIFixture(()=>now,options);
+ let tick=()=>{};const root=w.document.querySelector('#app');const mount=()=>mountApp(root,{persistence:p,now:()=>now,fetch:async()=>({ok:true,json:async()=>[]}),timers:{setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{},setTimeout:w.setTimeout.bind(w),clearTimeout:w.clearTimeout.bind(w)}});let mounted=mount();
  const q=s=>root.querySelector(s),click=s=>{assert.ok(q(s),'Missing '+s);q(s).click();},saved=()=>q('[data-save-status]')?.dataset.saveStatus==='confirmed';
- return {w,p,q,click,saved,root,tick:()=>tick(),setNow:t=>now=t,close:()=>{mounted.destroy();w.close();}};
+ return {w,p,q,click,saved,root,reload:()=>{mounted.destroy();mounted=mount();},tick:()=>tick(),setNow:t=>now=t,close:()=>{mounted.destroy();w.close();}};
 }
 test('rest is a focusable recoverable modal over the same exercise and Escape returns focus',async()=>{
  const a=fixture();try{
@@ -57,4 +57,32 @@ test('daily rows distinguish the prescribed dose from draft and performed entry,
 
 test('closing the rest modal keeps an overdue visual signal available on the daily register',async()=>{
  const a=fixture();try{await settle(a.saved);a.click('.sidebar [data-view="session"]');a.click('[data-action="set-done"]');await settle(()=>a.q('dialog')&&a.saved());a.click('[data-action="close"]');a.setNow(400000);a.tick();assert.match(a.q('[data-action="rest-open"]').textContent,/terminado/i);}finally{a.close();}
+});
+
+test('I1 cleared drafts stay unknown through view changes and remount before completion; explicit zero remains zero',async()=>{
+ const a=fixture({planned:{reps:8,kg:30}});
+ const change=async(field,index,value)=>{const input=a.q(`[data-field="${field}"][data-exercise="0"][data-set="${index}"]`);input.value=value;input.dispatchEvent(new a.w.Event('change',{bubbles:true}));await settle(a.saved);};
+ try{
+  await settle(a.saved);a.click('.sidebar [data-view="session"]');const id=a.p.workouts.currentState().week[2]._sessionId;
+  await change('reps',0,'');await change('kg',0,'');
+  assert.deepEqual((await a.p.workouts.load(id)).sets[0].draft,{reps:null,kg:null});
+  assert.equal(a.p.workouts.currentState().week[2].exercises[0].sets[0].reps,null,'blank input cannot silently become planned reps in state');
+  a.click('[data-action="workout-view"][data-mode="focus"]');await settle(a.saved);assert.equal(a.q('[data-field="reps"]').value,'');assert.equal(a.q('[data-field="kg"]').value,'');
+  a.click('[data-action="workout-view"][data-mode="list"]');await settle(a.saved);a.reload();await settle(a.saved);a.click('.sidebar [data-view="session"]');
+  assert.equal(a.q('[data-field="reps"]').value,'');assert.equal(a.q('[data-field="kg"]').value,'');a.click('[data-action="set-done"]');await settle(()=>a.saved()&&a.q('dialog'));assert.deepEqual((await a.p.workouts.load(id)).sets[0].actual,{reps:null,kg:null});a.click('[data-action="close"]');
+  await change('reps',1,'');await change('kg',1,'0');a.reload();await settle(a.saved);a.click('.sidebar [data-view="session"]');
+  assert.equal(a.q('[data-field="kg"][data-exercise="0"][data-set="1"]').value,'0');a.click('[data-action="set-done"][data-exercise="0"][data-set="1"]');await settle(()=>a.saved()&&a.q('dialog'));assert.deepEqual((await a.p.workouts.load(id)).sets[1].actual,{reps:null,kg:0});
+ }finally{a.close();}
+});
+test('I2 a rollback after recent forward ticks pauses once, preserves shown time and survives modal close/reopen and remount',async()=>{
+ const a=fixture();try{
+  await settle(a.saved);a.click('.sidebar [data-view="session"]');a.click('[data-action="set-done"]');await settle(()=>a.saved()&&a.q('dialog'));
+  const id=a.p.workouts.currentState().week[2]._sessionId,before=await a.p.workouts.load(id);
+  a.setNow(120000);a.tick();a.setNow(130000);a.tick();assert.equal(a.q('[data-rest-remaining]').textContent,'01:30');assert.equal((await a.p.workouts.load(id)).session.revision,before.session.revision,'forward repaints cause no writes');
+  a.setNow(120000);a.tick();assert.equal(a.q('[data-rest-remaining]').textContent,'01:30','rollback cannot silently add ten seconds');await settle(()=>a.saved()&&a.q('[data-action="rest-resume"]'));
+  assert.match(a.q('[data-rest-state]').textContent,/reloj.*cambiado|revisa/i);const saved=await a.p.workouts.load(id);assert.equal(saved.session.restTimer.paused,true);assert.equal(saved.session.restTimer.needsReview,true);assert.equal(saved.session.revision,before.session.revision+1);assert.deepEqual(saved.sets,before.sets);
+  a.tick();a.tick();await settle(a.saved);assert.equal((await a.p.workouts.load(id)).session.revision,saved.session.revision,'one discontinuity causes one commit');
+  a.click('[data-action="close"]');a.tick();assert.match(a.q('[data-action="rest-open"]').textContent,/revisar descanso/i);a.click('[data-action="rest-open"]');assert.ok(a.q('[data-action="rest-resume"]'));assert.match(a.q('[data-rest-state]').textContent,/reloj.*cambiado|revisa/i);
+  a.reload();await settle(a.saved);a.click('.sidebar [data-view="session"]');a.click('[data-action="rest-open"]');assert.equal(a.q('[data-rest-remaining]').textContent,'01:30');assert.ok(a.q('[data-action="rest-resume"]'));assert.match(a.q('[data-rest-state]').textContent,/reloj.*cambiado|revisa/i);
+ }finally{a.close();}
 });

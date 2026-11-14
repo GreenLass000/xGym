@@ -104,8 +104,19 @@ export function createWorkoutService({ownerId,transact,currentState,now=()=>Date
    return resultSession(id,[put('workoutSessions',next)]);
   });},
   updateRest(owner,id,action,value,operationId){return run(owner,id,'rest',{action,value},operationId,(snapshot,session)=>{
-   if(!session.restTimer)throw new Error('No rest timer');let rest=reviewRest(session.restTimer,now());
-   if(action==='pause')rest=pauseRest(rest,now());else if(action==='resume')rest=resumeRest(rest,now());else if(action==='adjust')rest=adjustRest(rest,value,now());else if(action!=='review')throw new Error('Invalid rest action');
+   if(!session.restTimer)throw new Error('No rest timer');
+   const at=now();let source=session.restTimer,observedAt=at;
+   if(action==='review'&&value&&typeof value==='object'){
+    // The UI observed a discontinuity after ordinary forward repaints. Bind it
+    // to the exact persisted timer so a delayed observation cannot undo a newer
+    // set, pause, resume or adjustment already queued by the same writer.
+    if(stableJSON(value.timer)!==stableJSON(source))return {changes:[],result:()=>session};
+    if(!Number.isFinite(value.observedAt)||value.observedAt<source.observedAt)throw new Error('Invalid rest observation');
+    source={...source,observedAt:value.observedAt};
+    observedAt=value.detectedAt??at;
+   }
+   let rest=reviewRest(source,observedAt);
+   if(action==='pause')rest=pauseRest(rest,at);else if(action==='resume')rest=resumeRest(rest,at);else if(action==='adjust')rest=adjustRest(rest,value,at);else if(action!=='review')throw new Error('Invalid rest action');
    return resultSession(id,[put('workoutSessions',{...session,restTimer:rest})]);
   });},
   finishSession(owner,id,feedback={},operationId){return run(owner,id,'finish',feedback,operationId,(snapshot,session)=>{
