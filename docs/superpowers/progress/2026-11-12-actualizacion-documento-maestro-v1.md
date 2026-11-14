@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Entrega B en marcha: tarea 3 completada y revisada; tareas 4 y 5 completadas y revisadas; tarea 6 en ejecución. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
+**Entrega B en marcha: tarea 3 completada y revisada; tareas 4 y 5 completadas y revisadas; tarea 6 implementada y en correcciones de revisión. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -21,7 +21,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | Tarea 3 | Completada y revisada en6c68f1f:48/48 pruebas y build correcto. |
 | Tarea 4 | Completada y revisada enafd1f50:64/64, build,9grupos IndexedDB y E2E390/1440. |
 | Tarea 5 | Completada y revisada en08f3a8c:78/78, build,10grupos IndexedDB, E2E y contraste corregido. |
-| Tarea 6 | En ejecución: primer bloque puro7/7; aprobación transaccional e interfaz en desarrollo. |
+| Tarea 6 | Candidata3d7f42d probada; revisión exige4correcciones, ronda1/5 en curso. |
 | Tareas 7–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
@@ -115,3 +115,9 @@ No se ha reproducido un vídeo real autorizado (no disponible), ni se activa nue
 ## Tarea 6 en curso
 
 BASEfbf9e22, implementador nuevo; checkpointtask-6-report.md. Primer bloque RED7→GREEN7: planner con disponibilidad1–7, duración libre positiva, material/lugar/restricciones declaradas y vídeos validados; progresión objetiva orientativa, sin aplicar cambios ni usar resúmenes subjetivos. RED del navegador confirmado antes de integrar servicio de aprobación al almacenamiento. Aún faltan integración, interfaz, regresión y revisión independiente: no se declara el algoritmo terminado.
+
+## Tarea 6: revisión y correcciones
+
+Candidato3d7f42d guarda algoritmo local, propuestas/aprobación, rutinas y calendario. Evidencia:82/82 pruebas, build28,11grupos IndexedDB y E2E390/1440 correctos; posterior ajusteCSS44px comprobado320/390 con buildactualizado. La revisión task-6-review.md detecta cuatro casos fuera de esas pruebas: cambios de sesión posteriores al preview, comparación incompleta de dosis/rango, dosis reiniciadas al renombrar rutina y guardado de otra semana tras navegar.
+
+Corrección1/5 con el implementador original en marcha. Tarea6 no está cerrada; no comenzar7 hasta resolverImportant con re-review. Punto de recuperación: task-6-report.md/task-6-review.md/progress.md en workspaceSDD.
