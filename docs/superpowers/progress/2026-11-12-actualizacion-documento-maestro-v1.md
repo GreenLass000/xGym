@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Entrega B en marcha: tarea 3 completada y revisada; tareas 3–6 completadas y revisadas; tarea 7 en correcciones de revisión. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
+**Entrega B en marcha: tarea 3 completada y revisada; tareas 3–7 completadas y revisadas; siguiente tarea 8. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -22,8 +22,9 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | Tarea 4 | Completada y revisada enafd1f50:64/64, build,9grupos IndexedDB y E2E390/1440. |
 | Tarea 5 | Completada y revisada en08f3a8c:78/78, build,10grupos IndexedDB, E2E y contraste corregido. |
 | Tarea 6 | Completada y revisada endc73523: algoritmo local, propuestas aprobadas, rutinas y calendario. |
-| Tarea 7 | Implementada en5775cf3; revisión exige2correcciones, ronda1/5 en curso. |
-| Tareas 8–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
+| Tarea 7 | Completada y revisada enbae8d24: registro, dos vistas, descanso y corrección histórica recuperable. |
+| Tarea 8 | Siguiente: Inicio, navegación, temas y shell offline real. |
+| Tareas 9–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
 
@@ -134,3 +135,9 @@ Evidencia inicial82/82+build28+11grupos IndexedDB+E2E390/1440; fix posterior37fo
 Candidato5775cf3: series canónicas, lista/protagonista, descanso modal recuperable, cierre idempotente y editor histórico con versión anterior.109/109 pruebas, build32, almacenamiento/navegador reales y E2E390/1440 correctos. La revisión independiente task-7-review.md reproduce dos casos no cubiertos: vaciar una medición puede reponer el valor prescrito al marcarla y un retroceso entre ticks puede aumentar descanso sin revisión.
 
 Fix1/5 del implementador original en curso; no se declara7 cerrada ni comienza8. Recuperación en task-7-report.md/task-7-review.md/progress.md y controller-resume.md del workspaceSDD. Androidfísico/mediosreales/auditoría17 siguen pendientes explícitos.
+
+## Tarea 7 cerrada / siguiente tarea 8
+
+Candidato5775cf3 y fixbae8d24, re-review task-7-rereview-1.md: I1/I2ADDRESSED, cumplimiento y calidad aprobados. Se conservan null/0 y el descanso detecta retrocesos con pausa/aviso durable sin escrituras periódicas. Lista/protagonista mantienen IDs, T07 corrige/recupera sesión histórica, cierre idempotente sin modificar futuros.
+
+Evidencia inicial109/109+build32+IndexedDBreal+E2E390/1440; fix posterior47focales+build32+nativeinclnull/vistas/reopen/actualyreloj/únicoevento/seriesintactas. No se afirmaE2Eglobalpostfix. Androidfísico/mediosreales/auditoría17pendientes explícitos; Minorformateohistórico conservado para revisiónfinal. Continúa8 con APIsactualizadas de task-7-report.md.
