@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Entrega B en marcha: tarea 3 completada y revisada; tareas 3–7 completadas y revisadas; tarea 8 en ejecución. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
+**Entrega B en marcha: tarea 3 completada y revisada; tareas 3–7 completadas y revisadas; tarea 8 base guardada SIN revisión independiente. Parada solicitada por el usuario. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -23,7 +23,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | Tarea 5 | Completada y revisada en08f3a8c:78/78, build,10grupos IndexedDB, E2E y contraste corregido. |
 | Tarea 6 | Completada y revisada endc73523: algoritmo local, propuestas aprobadas, rutinas y calendario. |
 | Tarea 7 | Completada y revisada enbae8d24: registro, dos vistas, descanso y corrección histórica recuperable. |
-| Tarea 8 | En ejecución: navegación/estado13focales; temas y caché versionada en desarrollo. |
+| Tarea 8 | Base implementada en4b53d70 y comprobada; revisor NO ejecutado por petición del usuario. |
 | Tareas 9–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
@@ -145,3 +145,13 @@ Evidencia inicial109/109+build32+IndexedDBreal+E2E390/1440; fix posterior47focal
 ## Tarea 8 en curso
 
 BASE051fbd0, reporte task-8-report.md. Navegación/layout por propietario y Home por fecha civil integrados en la cola compartida; primerGREEN13/13focal. REDoffline real contra versión anterior confirmado por falta de preparación anunciada. Temas, caché versionada generada desde build y QA4tamaños siguen en desarrollo; todavía no se afirma recargaoffline aprobada ni cierre8.
+
+## PARADA — tarea 8 base guardada, sin revisor
+
+Última instrucción del usuario: terminar la base de8 y parar **sin ejecutar al revisor**. Cumplida: no se ha iniciado9 ni se ha despachado revisión independiente8. La implementación no se marca revisada ni como aceptación global.
+
+Commitbase **4b53d70**, rango de implementación **051fbd0..4b53d70**,27archivos. Incluye Inicio por fecha local/configurable, favoritos/widgets/búsqueda por propietario, temas morados claro/oscuro coherentes y shell offline con precache generado/versionado, estado honesto y activación segura. Ayuda de copia de emergencia aclara incompatibilidad con restaurador canónico (Minor4M1 implementado, pendiente evaluar en review8).
+
+Verificación básica guardada:123/123suite inicial; focales posteriores9/9foco y44/44sidebar/nav/UI, buildfinal38módulos. IndexedDB real con preferencias/owner/cola/reapertura correcto. Offline final y E2E390/1440 correctos, incluidos serie0kg9reps y descanso pausado conservados tras desconexión/recarga/reconexión. QAfinal360×800,390×844,1280×800,1440×900 en claro/oscuro correcta; capturas estables en test-results/task8. No se repitió suite123 tras cambios focales ni se declara auditoríaAAglobal17.
+
+**Para continuar otro día:** leer primero `.superpowers/sdd/2026-11-12-actualizacion-documento-maestro-v1/controller-resume.md` y `progress.md`; implementación/APIs9–12/evidencia/límites en `task-8-report.md`, requisitos en `task-8-brief.md`. Salvo nueva instrucción, queda revisar8 y resolver sus hallazgos antes de9. No repetir3–7. Vídeosreales, Androidfísico, proveedor/backend, pilotoHarbiz real y auditoría completa17 conservan los límites documentados.
