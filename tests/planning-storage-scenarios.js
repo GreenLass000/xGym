@@ -1,3 +1,5 @@
+import {emptyDay,addDays,plannedExercise} from '../src/planning/planner.js';
+import {profile as planningProfile,exercises as planningExercises} from './fixtures/planning.js';
 import {mountApp} from '../src/app.js';
 import {createAppPersistence} from '../src/data/app-persistence.js';
 import {openDatabase} from '../src/data/database.js';
@@ -8,6 +10,7 @@ const check=(ok,msg)=>{if(!ok)throw new Error(msg);};
 const equal=(a,b,msg)=>check(JSON.stringify(a)===JSON.stringify(b),msg);
 const rejects=async(fn,pattern)=>{try{await fn();}catch(e){check(pattern.test(e.message),'Unexpected rejection: '+e.message);return;}throw new Error('Expected rejection');};
 export async function planningStorageScenarios(){
+ await planningChangedContextScenario();
  const name='planning-'+crypto.randomUUID();let db=await openDatabase({name});
  const legacyStorage={getItem:key=>key==='xgym-prototype-v1'?JSON.stringify(legacyFixture()):null};
  let service=await createAppPersistence({db,legacyStorage});const owner=service.ownerId;let repo=createRepository(db);
@@ -83,5 +86,26 @@ export async function planningStorageScenarios(){
    equal(service.initialState.week[0].exercises[0].sets[0]._setId,setId,'reload preserves exact ID');
   }finally{mounted?.destroy();root.remove();}
   return 'task6 real IndexedDB: proposals preview/cancel/atomic approval/owner/stale/idempotency/completed preservation/UI baseline/routines/previous revision/backup/reopen + actual mountApp preview/approval/series/reopen';
+ }finally{service.close();indexedDB.deleteDatabase(name);}
+}
+
+// I1 regression: the writer is the actual shared persistence.save API, not a
+// manual change to a mocked snapshot or an independent repository writer.
+export async function planningChangedContextScenario(){
+ const name='planning-i1-'+crypto.randomUUID();const db=await openDatabase({name});
+ const initial={profile:{...planningProfile,name:'I1'},history:[],selectedDay:1,week:Array.from({length:7},(_,i)=>emptyDay(addDays('2026-10-26',i)))};
+ initial.week[1].exercises=[plannedExercise(planningExercises()[0])];
+ const service=await createAppPersistence({db,legacyStorage:{getItem:key=>key==='xgym-prototype-v1'?JSON.stringify(initial):null}});const owner=service.ownerId,repo=createRepository(db);
+ try{
+  await service.save(service.initialState);
+  const library=await service.library.load(entries);for(const video of library.videos)await service.library.reviewVideo(video.id,'validated',evidence(video,owner));
+  const preview=await service.planning.proposeWeek({...planningProfile,days:1},'2026-10-26');
+  check(preview.changes[0].days[0].exercises.length>0,'I1 initial preview schedules Monday');
+  const state=await service.load();const performed=state.week[1].exercises[0].sets[0];performed.done=true;performed.reps=8;performed.kg=32;
+  await service.save(state);
+  const before=await repo.capture(owner);
+  await rejects(()=>service.planning.approveProposal(owner,preview.id,0),/obsoleta|recalcular|context/i);
+  equal(await repo.capture(owner),before,'I1 rejected replacement changes no stores or performed values');
+  equal((await repo.get(owner,'workoutSets',performed._setId)).actual,{reps:8,kg:32},'I1 actual remains exact');
  }finally{service.close();indexedDB.deleteDatabase(name);}
 }

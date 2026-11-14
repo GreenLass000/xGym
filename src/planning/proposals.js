@@ -1,7 +1,7 @@
 import {proposeWeek,proposeBlock,proposeReschedule,proposal,addDays,compatible,plannedExercise,validateProfile} from './planner.js';
 import {suggestProgression} from './progression.js';
 import {duplicateRoutine} from './routines.js';
-import {envelope,projectDay} from '../data/migration.js';
+import {envelope,projectDay,stableJSON} from '../data/migration.js';
 import {validateRecord} from '../domain/model.js';
 
 /** transact(builder) shares app-persistence's queue and displayed baseline.
@@ -14,11 +14,25 @@ export function createPlanningService({ownerId,transact,currentState,library,new
  const put=(collection,record)=>({collection,record:validateRecord(collection,record),expectedRevision:record.revision});
  const planFor=snapshot=>get(snapshot,'plans','current')??{...envelope(ownerId,'current'),sessionIds:rows(snapshot,'workoutSessions').map(s=>s.id)};
  const sessionsFor=snapshot=>{const ids=new Set(planFor(snapshot).sessionIds);return rows(snapshot,'workoutSessions').filter(s=>ids.has(s.id));};
+ // Bind approval to objective work, not subjective notes, effort or sleep.
+ // The common UI writer can change this context without revising plans/current.
+ const workoutContext=snapshot=>stableJSON({
+  sessions:rows(snapshot,'workoutSessions').map(s=>({id:s.id,date:s.date,status:s.status,place:s.place,planRevision:s.planRevision,setIds:s.setIds,muscles:sessionMuscles(s)})).sort((a,b)=>a.id.localeCompare(b.id)),
+  sets:rows(snapshot,'workoutSets').map(s=>({id:s.id,sessionId:s.sessionId,exerciseId:s.exerciseId,planned:s.planned,actual:s.actual,completed:s.completed??false})).sort((a,b)=>a.id.localeCompare(b.id)),
+ });
+ const presentation=(snapshot,session)=>{
+  const sets=rows(snapshot,'workoutSets');
+  return {...structuredClone(session.legacyDay),date:session.date,place:session.place,planStatus:session.status,status:session.status==='completed'?'completed':'pending',
+   exercises:(session.legacyDay?.exercises??[]).map((exercise,index)=>({...structuredClone(exercise),canonicalId:library.resolveExerciseId(exercise.id)??exercise.id,
+    sets:session.setIds.map(id=>sets.find(s=>s.id===id)).filter(s=>s&&(s.exerciseIndex===undefined?s.exerciseId===exercise.id:s.exerciseIndex===index)).map(s=>({planned:structuredClone(s.planned),actual:structuredClone(s.actual),done:s.completed??false,reps:s.completed?s.actual.reps:null,kg:s.completed?s.actual.kg:null})),
+   })),
+  };
+ };
  const savePreview=(snapshot,draft,extras={})=>{
   const fixed=rows(snapshot,'workoutSessions').filter(s=>['completed','in-progress'].includes(s.status));
   draft=structuredClone(draft);
-  for(const change of draft.changes)if(change.days)change.days=change.days.map(day=>{const kept=fixed.find(s=>s.date===day.date);return kept?{...structuredClone(kept.legacyDay),date:kept.date}:day;});
-  const record=validateRecord('planProposals',{...draft,...envelope(ownerId,newId()),baseRevision:planFor(snapshot).revision,...extras});
+  for(const change of draft.changes)if(change.days)change.days=change.days.map(day=>{const kept=fixed.find(s=>s.date===day.date);return kept?{...presentation(snapshot,kept),preserved:true}:day;});
+  const record=validateRecord('planProposals',{...draft,...envelope(ownerId,newId()),baseRevision:planFor(snapshot).revision,workoutContext:workoutContext(snapshot),...extras});
   return {changes:[put('planProposals',record)],result:results=>results[0]};
  };
  const contextForRange=(snapshot,start,weeks)=>{const end=addDays(start,weeks*7-1);const relevant=[...sessionsFor(snapshot).filter(s=>s.date<start||s.date>end),...historyFor(snapshot)];return [...new Map(relevant.map(s=>[s.id,s])).values()];};
@@ -31,11 +45,11 @@ export function createPlanningService({ownerId,transact,currentState,library,new
  }
  const service={
   ownerId,currentState,
-  load(){return transact(snapshot=>({changes:[],result:()=>({plan:planFor(snapshot),sessions:sessionsFor(snapshot),routines:rows(snapshot,'routines'),proposals:rows(snapshot,'planProposals')})}));},
+  load(){return transact(snapshot=>({changes:[],result:()=>({plan:planFor(snapshot),sessions:sessionsFor(snapshot).map(s=>({...s,presentation:presentation(snapshot,s)})),routines:rows(snapshot,'routines'),proposals:rows(snapshot,'planProposals')})}));},
   proposeWeek(profile,startDate,weeks=1){return transact(snapshot=>savePreview(snapshot,(weeks===1?proposeWeek:proposeBlock)(profile,library.recommendable(),contextForRange(snapshot,startDate,weeks),startDate,weeks),{profile:structuredClone(profile)}));},
   proposeReschedule(request){return transact(snapshot=>{
    const plan={...planFor(snapshot),sessions:sessionsFor(snapshot)};
-   const drafts=proposeReschedule(plan,request,[]).map(d=>({...d,...envelope(ownerId,newId()),baseRevision:plan.revision}));
+   const drafts=proposeReschedule(plan,request,[]).map(d=>({...d,...envelope(ownerId,newId()),baseRevision:plan.revision,workoutContext:workoutContext(snapshot)}));
    return {changes:drafts.map(d=>put('planProposals',d)),result:r=>r};
   });},
   suggestProgression(constraints){return transact(snapshot=>savePreview(snapshot,suggestProgression(objectiveHistory(snapshot),constraints)));},
@@ -51,6 +65,7 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    if(draft.status!=='pending')throw new Error('Propuesta cancelada');
    const plan=planFor(snapshot);
    if(!Number.isSafeInteger(expectedRevision)||expectedRevision!==plan.revision||draft.baseRevision!==plan.revision)throw new Error('Propuesta obsoleta: revision changed; recalcular');
+   if(draft.workoutContext!==workoutContext(snapshot))throw new Error('Propuesta obsoleta: cambió el entrenamiento; recalcular y revisar antes de aprobar');
    if(!draft.changes.length)throw new Error('Propuesta vacía: revisa la biblioteca o los límites');
    const entities=new Map(snapshot.entities.map(r=>[`${r.collection}/${r.id}`,r.value]));
    const pending=new Map();const stage=(collection,record)=>{pending.set(`${collection}/${record.id}`,put(collection,record));entities.set(`${collection}/${record.id}`,record);};
@@ -130,6 +145,17 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    for(const [index,day]of days.entries()){const week=Math.floor(index/7);day.exercises=day.exercises.slice(0,capacity);if((counts.get(week)??0)>=profile.days||!fitsRoutine(day,[...fixed,...used]))day.exercises=[];if(day.exercises.length){used.push(day);counts.set(week,(counts.get(week)??0)+1);}}
    const changes=days.some(d=>d.exercises.length)?[{type:'replace-days',days,place:profile.place}]:[];
    return savePreview(snapshot,proposal(changes,[`Copia de rutina con IDs nuevos. ${excluded} ejercicios excluidos por vídeo/material/restricciones. Recuperación, tiempo y series realizadas se conservan.`]),{profile:structuredClone(profile),sourceRoutineId:id});
+  });},
+  readWeek(startDate){return transact(snapshot=>{
+   const sessions=sessionsFor(snapshot);const days=[];
+   for(let i=0;i<7;i++){
+    const date=addDays(startDate,i),matches=sessions.filter(s=>s.date===date);
+    if(matches.length>1)throw new Error('Hay varias sesiones para '+date+'; revisa el conflicto antes de guardar una rutina');
+    if(!matches.length){days.push({date,title:'Sin planificación',status:'pending',exercises:[],elapsed:0,startedAt:null,note:''});continue;}
+    const day=presentation(snapshot,matches[0]);delete day._sessionId;
+    days.push({...day,status:'pending',elapsed:0,startedAt:null,timerStarted:false,note:'',exercises:day.exercises.map(e=>({...e,effort:null,pain:null,blocked:false,sets:e.sets.map(s=>({planned:s.planned,reps:null,kg:null,done:false}))}))});
+   }
+   return {changes:[],result:()=>days};
   });},
   selectWeek(startDate){return transact(snapshot=>{
    const view=get(snapshot,'appStates','current');if(!view)throw new Error('No hay estado');const sessions=sessionsFor(snapshot);const changes=[];const ids=[];

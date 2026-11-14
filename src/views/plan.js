@@ -2,7 +2,35 @@ import {addDays,validateProfile,plannedExercise} from '../planning/planner.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const words=value=>String(value??'').split(',').map(x=>x.trim()).filter(Boolean);
 const label=s=>({completed:'Completada','in-progress':'En curso',scheduled:'Prevista',rest:'Descanso',skipped:'Omitida'}[s]??'Sin datos');
-const summary=days=>days.map(d=>`<li><strong>${esc(d.date)}</strong> · ${esc(d.title??label(d.status))} · ${(d.exercises??d.legacyDay?.exercises??[]).map(e=>esc(e.name)).join(', ')||'Descanso'}</li>`).join('');
+const placeLabel=value=>({home:'Casa',gym:'Gimnasio',outdoor:'Exterior'}[value]??'Lugar sin informar');
+const prescription=(exercise,set)=>set.planned??{reps:exercise.targetReps??null,kg:null};
+const measure=(value,unit)=>value===null||value===undefined?`Sin prescribir (${unit})`:`${esc(value)} ${unit}`;
+const dayView=item=>item.presentation??(item.legacyDay?{...item.legacyDay,date:item.date,place:item.place,planStatus:item.status}:item);
+const summary=items=>items.map(item=>{
+ const d=dayView(item),kept=d.preserved||['completed','in-progress'].includes(d.planStatus)||d.status==='completed';
+ return `<li><strong>${esc(d.date)} · ${esc(d.title??label(d.planStatus??d.status))}</strong>${kept?' · Trabajo conservado':''}<p>${placeLabel(d.place)} · Duración: ${d.plannedMinutes===null||d.plannedMinutes===undefined?'sin informar':`${esc(d.plannedMinutes)} min`}</p>${d.exercises?.length?`<ul>${d.exercises.map(e=>`<li><strong>${esc(e.name)}</strong> · ${e.sets.length} series · Descanso: ${e.rest===null||e.rest===undefined?'sin informar':`${esc(e.rest)} s`}<ol>${e.sets.map((set,i)=>{const p=prescription(e,set);return `<li>Serie ${i+1}: ${measure(p.reps,'repeticiones')} · ${measure(p.kg,'kg')}${set.done?` · Realizada (se conserva): ${measure(set.actual?.reps??set.reps,'repeticiones')} · ${measure(set.actual?.kg??set.kg,'kg')}`:''}</li>`;}).join('')}</ol></li>`).join('')}</ul>`:'<p>Sin series previstas · descanso o día sin planificación.</p>'}</li>`;
+}).join('');
+function comparison(preview,sessions){
+ const affected=new Set(),after=[],messages=[];
+ for(const change of preview.changes){
+  if(change.type==='replace-days'){
+   const dates=change.days.map(d=>d.date).sort(),start=dates[0],end=dates.at(-1);
+   sessions.filter(s=>s.date>=start&&s.date<=end).forEach(s=>affected.add(s.id));
+   after.push(...change.days.map(d=>({...d,place:d.preserved?d.place:change.place})));
+   messages.push(`Rango afectado: ${start} — ${end}`);
+  }else if(change.type==='move'||change.type==='status'){
+   const session=sessions.find(s=>s.id===change.sessionId);if(!session)continue;affected.add(session.id);const day=dayView(session);
+   messages.push(change.type==='move'?`${day.title??'Sesión'}: ${session.date} → ${change.date}`:`${day.title??'Sesión'} · ${session.date}: ${label(change.status)}`);
+   after.push({...day,date:change.date??session.date,planStatus:change.status??session.status});
+  }else if(change.type==='progression'){
+   for(const session of sessions){
+    const day=dayView(session);if(session.status!=='scheduled'||!day.exercises.some(e=>(e.canonicalId??e.id)===change.exerciseId))continue;
+    affected.add(session.id);after.push({...day,exercises:day.exercises.map(e=>(e.canonicalId??e.id)!==change.exerciseId?e:{...e,sets:e.sets.map(set=>set.done?set:{...set,planned:change.planned})})});
+   }
+  }
+ }
+ return {before:sessions.filter(s=>affected.has(s.id)).sort((a,b)=>a.date.localeCompare(b.date)),after,messages};
+}
 /** P01–P07. All writes are service calls; no persistence transport in views. */
 export function mountPlan(root,{planning,library,fetch:fetcher=globalThis.fetch,state,onState,onSession}){
  const window=root.ownerDocument.defaultView;const abort=new AbortController();let destroyed=false,busy=false,error='',notice='',data={plan:{revision:0},sessions:[],routines:[],proposals:[]},previews=[],selectedPreview=0;
@@ -14,11 +42,11 @@ export function mountPlan(root,{planning,library,fetch:fetcher=globalThis.fetch,
   const start=mode==='month'?period.slice(0,7)+'-01':period;
   const count=mode==='month'?new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),0)).getUTCDate():7;
   const dates=Array.from({length:count},(_,i)=>addDays(start,i));
-  const sessions=data.sessions.filter(s=>s.date===selected);const preview=previews[selectedPreview];
+  const sessions=data.sessions.filter(s=>s.date===selected);const preview=previews[selectedPreview];const compared=preview?comparison(preview,data.sessions):null;const routineStart=mode==='week'?period:selected;
   root.innerHTML=`<section class="planning-panel" aria-label="Planificación"><div class="section-title"><h2>Plan · revisión ${data.plan.revision}</h2>${button('back','← Volver a mi semana')}</div><p>Semanas, meses y bloques. Los cambios se aplican solo después de tu aprobación.</p><p role="status">${busy?'Guardando o cargando…':esc(notice)}</p>${error?`<p role="alert" class="soft-note">${esc(error)}</p>`:''}<div class="planning-actions">${button('previous','← Periodo anterior')}${button('week','Semana')}${button('month','Mes')}${button('next','Periodo siguiente →')}</div><div class="planning-calendar" aria-label="Calendario ${mode==='month'?'mensual':'semanal'}">${dates.map(date=>{const s=data.sessions.find(s=>s.date===date);return `<button type="button" data-plan-date="${date}" aria-pressed="${date===selected}"><strong>${esc(date.slice(8))}</strong><small>${s?label(s.status):'Sin datos'}</small></button>`;}).join('')}</div><article class="planning-detail"><h3>${esc(selected)} · Detalle</h3>${sessions.length?sessions.map(s=>`<div><p>${esc(label(s.status))} · ${esc(s.place)} · Origen: ${esc(s.origin)} · Revisión ${s.revision} · Plan ${s.planRevision??0}</p><ul>${summary([s])}</ul>${button('open','Abrir sesión completa',`data-id="${esc(s.id)}"`)}${s.status==='scheduled'?button('move','Recolocar / omitir',`data-id="${esc(s.id)}"`):''}</div>`).join(''):'<p>Sin datos para esta fecha. No se interpreta como actividad cero.</p>'}</article>
-  ${preview?`<section class="planning-preview"><h2>Revisar propuesta</h2>${previews.length>1?`<label class="form-label">Alternativas<select data-plan-option>${previews.map((p,i)=>`<option value="${i}" ${i===selectedPreview?'selected':''}>Opción ${i+1} · ${esc(p.changes[0]?.date??label(p.changes[0]?.status))}</option>`).join('')}</select></label>`:''}<div class="planning-compare"><article><h3>Antes · plan vigente</h3><ul>${summary(data.sessions.filter(s=>s.date>=period&&s.date<=addDays(period,27)))}</ul></article><article><h3>Después · cambios propuestos</h3>${preview.changes.map(c=>c.days?`<ul>${summary(c.days)}</ul>`:`<p>${esc(c.type==='move'?`Mover ${c.sessionId} a ${c.date}`:c.type==='status'?`${c.sessionId}: ${label(c.status)}`:`${c.exerciseId}: ${c.planned.reps} repeticiones, ${c.planned.kg} kg`)}</p>`).join('')||'<p>Propuesta vacía: el plan actual se conserva.</p>'}</article></div><ul>${preview.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><p>Las sesiones terminadas o en curso y sus series se conservan. La revisión anterior permanece recuperable en la copia de datos.</p>${button('approve','Aprobar propuesta explícitamente',!preview.changes.length?'disabled':'')}${button('cancel','Conservar plan actual')}</section>`:''}
+  ${preview?`<section class="planning-preview"><h2>Revisar propuesta</h2>${previews.length>1?`<label class="form-label">Alternativas<select data-plan-option>${previews.map((p,i)=>`<option value="${i}" ${i===selectedPreview?'selected':''}>Opción ${i+1} · ${esc(p.changes[0]?.date??label(p.changes[0]?.status))}</option>`).join('')}</select></label>`:''}<div class="planning-compare"><article><h3>Antes · plan vigente</h3><ul>${summary(compared.before)}</ul>${!compared.before.length?'<p>Sin sesiones anteriores en el rango afectado.</p>':''}</article><article><h3>Después · cambios propuestos</h3>${compared.messages.map(message=>`<p>${esc(message)}</p>`).join('')}<ul>${summary(compared.after)}</ul>${!preview.changes.length?'<p>Propuesta vacía: el plan actual se conserva.</p>':''}</article></div><ul>${preview.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><p>Las sesiones terminadas o en curso y sus series se conservan. La revisión anterior permanece recuperable en la copia de datos.</p>${button('approve','Aprobar propuesta explícitamente',!preview.changes.length?'disabled':'')}${button('cancel','Conservar plan actual')}</section>`:''}
   <details open><summary>Planificar semana o bloque</summary><form data-plan-form>${formProfile()}<p class="form-help">Material y restricciones deben coincidir con la ficha de biblioteca. Disponibilidad no obliga a completar todos los huecos: mínimo 2 días entre estímulos musculares y máximo 4 por 7 días; 10 minutos por movimiento, máximo 5. Reglas revisables sin validación clínica. Sueño, esfuerzo y molestias solo quedan en historial.</p><button class="button button-dark" type="submit" ${busy?'disabled':''}>Revisar propuesta</button></form></details>
-  <details><summary>Mis rutinas y plantillas</summary><p>Guardar una rutina no sustituye el plan. Duplicar crea una copia con nuevos IDs; usarla siempre pasa por propuesta y revisión de vídeos.</p><form data-routine-save><label class="form-label">Nombre<input name="name" required maxlength="100" placeholder="Mi semana"></label><button class="button button-outline" ${busy?'disabled':''}>Guardar semana visible como rutina</button></form><ul>${data.routines.map(r=>`<li><strong>${esc(r.name)}</strong> · revisión ${r.revision}${button('use-routine','Proponer rutina',`data-id="${esc(r.id)}"`)}${button('copy-routine','Duplicar',`data-id="${esc(r.id)}"`)}${button('edit-routine','Editar',`data-id="${esc(r.id)}"`)}</li>`).join('')}</ul><form data-routine-create><h3>Crear rutina propia</h3><label class="form-label">Nombre<input name="name" required maxlength="100"></label><label class="form-label">Repeticiones objetivo<input name="reps" type="number" min="1" max="100" value="8" required></label><label class="form-label">Series por ejercicio<input name="sets" type="number" min="1" max="10" value="3" required></label><p>Se guarda una semana con sesión en el primer día; al proponerla se comprueban tiempo, material y recuperación.</p>${catalogue.map(ex=>`<label class="planning-choice"><input type="checkbox" name="exerciseId" value="${esc(ex.id)}">${esc(ex.name)} · ${esc(ex.pattern)} · ${esc(ex.primaryMuscles.join(', '))} · ${esc(ex.equipment.join(', '))}</label>`).join('')||'<p>No hay ejercicios con vídeo validado. Revisa la biblioteca.</p>'}<button class="button button-outline" ${busy||!catalogue.length?'disabled':''}>Guardar rutina propia</button></form></details>
+  <details><summary>Mis rutinas y plantillas</summary><p>Guardar una rutina no sustituye el plan. Duplicar crea una copia con nuevos IDs; usarla siempre pasa por propuesta y revisión de vídeos.</p><form data-routine-save><p data-routine-range>${mode==='month'?'Semana desde la fecha seleccionada':'Semana visible'}: ${esc(routineStart)} — ${esc(addDays(routineStart,6))}</p><label class="form-label">Nombre<input name="name" required maxlength="100" placeholder="Mi semana"></label><button class="button button-outline" ${busy?'disabled':''}>Guardar semana visible como rutina</button></form><ul>${data.routines.map(r=>`<li><strong>${esc(r.name)}</strong> · revisión ${r.revision}${button('use-routine','Proponer rutina',`data-id="${esc(r.id)}"`)}${button('copy-routine','Duplicar',`data-id="${esc(r.id)}"`)}${button('edit-routine','Editar',`data-id="${esc(r.id)}"`)}</li>`).join('')}</ul><form data-routine-create><h3>Crear rutina propia</h3><label class="form-label">Nombre<input name="name" required maxlength="100"></label><label class="form-label">Repeticiones objetivo<input name="reps" type="number" min="1" max="100" value="${editing?esc(editing.reps):8}" ${editing?'placeholder="Conservar por ejercicio"':'required'}></label><label class="form-label">Series por ejercicio<input name="sets" type="number" min="1" max="10" value="${editing?esc(editing.sets):3}" ${editing?'placeholder="Conservar por ejercicio"':'required'}></label><p>${editing?'Los valores en blanco conservan cada prescripción. Cambiar un valor común lo aplica explícitamente a los ejercicios seleccionados del primer día. El resto de campos y días se conserva.':''}</p><p>Se guarda una semana con sesión en el primer día; al proponerla se comprueban tiempo, material y recuperación.</p>${[...catalogue,...(editing?.days[0]?.exercises??[]).filter(e=>!catalogue.some(c=>c.id===e.id))].map(ex=>`<label class="planning-choice"><input type="checkbox" name="exerciseId" value="${esc(ex.id)}">${esc(ex.name)} · ${esc(ex.pattern)} · ${esc((ex.primaryMuscles??ex.muscles??[]).join(', '))} · ${esc(Array.isArray(ex.equipment)?ex.equipment.join(', '):ex.equipment)}</label>`).join('')||'<p>No hay ejercicios con vídeo validado. Revisa la biblioteca.</p>'}<button class="button button-outline" ${busy||(!catalogue.length&&!editing)?'disabled':''}>Guardar rutina propia</button></form></details>
   <details><summary>Revisar progresión objetiva</summary><form data-progression-form><label class="form-label">Ejercicio<select name="exerciseId">${catalogue.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></label><label class="form-label">Repeticiones objetivo<input name="targetReps" type="number" min="1" max="100" value="10" required></label><button class="button button-outline" ${busy||!catalogue.length?'disabled':''}>Revisar progresión / estancamiento / descarga</button></form><p>Tres sesiones completas objetivas; aumento máximo 5 %, regresión 5 % bajo el 80 % del objetivo, descarga 10 % por frecuencia elevada. Ningún cambio automático.</p></details></section>`;
  }
  async function run(action){if(busy||destroyed)return;busy=true;error='';render();try{await action();}catch(e){if(!destroyed)error=`No se aplicó el cambio: ${e.message}. Si otra ventana cambió los datos, descarga tu trabajo y recarga para recalcular.`;}finally{busy=false;render();}}
@@ -37,12 +65,9 @@ export function mountPlan(root,{planning,library,fetch:fetcher=globalThis.fetch,
    if(action==='copy-routine'){await planning.duplicateRoutine(planning.ownerId,target.dataset.id);await reload();notice='Copia guardada con nuevos IDs.';}
    if(action==='use-routine'){previews=[await planning.proposeRoutine(planning.ownerId,target.dataset.id,period,profile)];selectedPreview=0;}
    if(action==='edit-routine'){
-    const r=data.routines.find(r=>r.id===target.dataset.id);busy=false;render();
-    const container=root.querySelector('[data-routine-create]');container.dataset.editId=r.id;container.dataset.editRevision=r.revision;container.querySelector('[name="name"]').value=r.name;
-    const first=r.days[0]?.exercises??[];container.querySelectorAll('[name="exerciseId"]').forEach(input=>input.checked=first.some(e=>e.id===input.value));
-    container.querySelector('h3').textContent='Editar rutina (sesión del primer día)';container.closest('details').open=true;container.scrollIntoView?.({block:'nearest'});
-    // Preserve editing state across run()'s final render below.
-    editing={id:r.id,revision:r.revision,name:r.name,ids:first.map(e=>e.id),days:structuredClone(r.days)};
+    const r=data.routines.find(r=>r.id===target.dataset.id),first=r.days[0]?.exercises??[];
+    const uniform=values=>values.length&&values.every(value=>value===values[0])?String(values[0]):'';
+    editing={id:r.id,revision:r.revision,name:r.name,ids:first.map(e=>e.id),days:structuredClone(r.days),reps:uniform(first.map(e=>e.targetReps)),sets:uniform(first.map(e=>e.sets.length))};
    }
   });
  };
@@ -53,12 +78,25 @@ export function mountPlan(root,{planning,library,fetch:fetcher=globalThis.fetch,
   run(async()=>{
    if(form.matches('[data-plan-form]')){period=f.get('startDate');previews=[await planning.proposeWeek(profile,period,Number(f.get('weeks')))];selectedPreview=0;}
    if(form.matches('[data-progression-form]')){previews=[await planning.suggestProgression({exerciseId:f.get('exerciseId'),targetReps:Number(f.get('targetReps'))})];selectedPreview=0;}
-   if(form.matches('[data-routine-save]')){await planning.saveRoutine(planning.ownerId,{id:crypto.randomUUID(),revision:0,name:f.get('name'),days:state.week});await reload();notice='Rutina guardada. Plan conservado.';}
+   if(form.matches('[data-routine-save]')){const days=await planning.readWeek(mode==='week'?period:selected);await planning.saveRoutine(planning.ownerId,{id:crypto.randomUUID(),revision:0,name:f.get('name'),days});await reload();notice='Rutina guardada. Plan conservado.';}
    if(form.matches('[data-routine-create]')){
-    const ids=f.getAll('exerciseId');if(!ids.length)throw new Error('Selecciona ejercicios con vídeo validado');
-    const days=state.week.map((d,i)=>({date:d.date,title:i===0?'Rutina propia':'Recuperación',status:'pending',exercises:i===0?catalogue.filter(e=>ids.includes(e.id)).map(e=>({...plannedExercise(e,profile.goal),targetReps:Number(f.get('reps')),sets:Array.from({length:Number(f.get('sets'))},()=>({reps:null,kg:null,done:false}))})):[],note:'',elapsed:0,startedAt:null}));
-    const preservedDays=editing?editing.days.map((day,i)=>i===0?{...day,exercises:days[0].exercises}:day):days;
-    await planning.saveRoutine(planning.ownerId,{id:editing?.id??crypto.randomUUID(),revision:editing?.revision??0,name:f.get('name'),days:preservedDays});editing=null;await reload();notice='Rutina guardada sin modificar el plan.';
+    const ids=f.getAll('exerciseId');if(!ids.length)throw new Error('Selecciona ejercicios');
+    const reps=f.get('reps'),sets=f.get('sets');
+    for(const [value,max]of [[reps,100],[sets,10]])if(value!==''&&(!Number.isInteger(Number(value))||Number(value)<1||Number(value)>max))throw new Error('Prescripción no válida');
+    const originals=editing?.days[0]?.exercises??[];
+    const orderedIds=[...originals.filter(e=>ids.includes(e.id)).map(e=>e.id),...ids.filter(id=>!originals.some(e=>e.id===id))];
+    const selectedExercises=orderedIds.map(id=>{
+     const existing=originals.find(e=>e.id===id),entry=catalogue.find(e=>e.id===id);
+     if(!existing&&!entry)throw new Error('Ejercicio no disponible');
+     const exercise=existing?structuredClone(existing):plannedExercise(entry,profile.goal);
+     const repsChanged=!existing||(reps!==''&&reps!==editing.reps);
+     const setsChanged=!existing||(sets!==''&&sets!==editing.sets);
+     if(repsChanged){exercise.targetReps=Number(reps||8);exercise.sets=exercise.sets.map(set=>({...set,...(set.planned?{planned:{...set.planned,reps:exercise.targetReps}}:{})}));}
+     if(setsChanged){const count=Number(sets||3);exercise.sets=Array.from({length:count},(_,index)=>exercise.sets[index]??{planned:{reps:exercise.targetReps,kg:null},reps:null,kg:null,done:false});}
+     return exercise;
+    });
+    const days=editing?editing.days.map((day,i)=>i===0?{...day,exercises:selectedExercises}:day):state.week.map((day,i)=>({date:day.date,title:i===0?'Rutina propia':'Recuperación',status:'pending',exercises:i===0?selectedExercises:[],note:'',elapsed:0,startedAt:null}));
+    await planning.saveRoutine(planning.ownerId,{id:editing?.id??crypto.randomUUID(),revision:editing?.revision??0,name:f.get('name'),days});editing=null;await reload();notice='Rutina guardada sin modificar el plan.';
    }
   });
  };
