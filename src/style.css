@@ -49,3 +49,19 @@
 .planning-panel :focus-visible {outline:3px solid #6941b8;outline-offset:3px;}
 @media(max-width:700px){.planning-compare {grid-template-columns:1fr;}.planning-panel details,.planning-detail,.planning-preview {padding:14px;}.planning-calendar {gap:3px;}}
 @media(prefers-color-scheme:dark){.planning-panel {color:#f5f1fa;}.planning-panel details,.planning-detail,.planning-preview,.planning-calendar button {background:#211a2c;border-color:#655772;}.planning-calendar button[aria-pressed=true] {background:#ceb2ff;color:#211a2c;}.planning-panel input,.planning-panel select {background:#211a2c;color:#f5f1fa;border-color:#8e80a0;}}
+/* Daily register controls share the provisional purple design language. */
+.workout-controls{display:grid;gap:14px;margin:20px 0 24px;padding:18px;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--paper)}
+[data-workout-context]{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.workout-day-nav,.workout-view-switch,.rest-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.workout-controls button,.rest-actions button,.modal-close,.set-check,.exercise-detail{min-width:44px;min-height:44px}
+.workout-controls [aria-pressed=true]{background:#6941b8;border-color:#6941b8;color:#fff}
+.workout-controls button:focus-visible,.modal :focus-visible{outline:3px solid #6941b8;outline-offset:3px}
+.rest-clock{display:block;font-size:64px;line-height:1.2;color:#6941b8;margin:24px 0;font-variant-numeric:tabular-nums}
+.rest-alerts{display:flex;gap:12px;align-items:center;font-size:14px;line-height:1.5;margin:18px 0;min-height:44px}
+.rest-alerts input{width:24px;height:24px;accent-color:#6941b8}
+.modal .form-help,.modal>p{font-size:13px;color:var(--ink)}
+.history-editor{display:grid;gap:12px}.history-editor fieldset{min-width:0;border:1px solid var(--line);border-radius:10px;padding:14px}.history-editor label{font-size:13px}.history-editor input,.history-editor textarea{width:100%;min-height:44px;margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+[data-session-video]{width:100%;max-height:280px;background:#211a2c;border-radius:10px}
+@media(max-width:650px){.workout-controls{padding:12px}.workout-day-nav{display:grid;grid-template-columns:1fr 1fr}.workout-day-nav [data-action=workout-back]{grid-column:1/-1;grid-row:2}.workout-controls button{white-space:normal}.rest-actions{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:6px}.rest-actions .button{padding:10px 6px;font-size:11px}.rest-clock{font-size:56px}}
+@media(prefers-color-scheme:dark){.rest-clock{color:#ceb2ff}.workout-controls [aria-pressed=true]{background:#ceb2ff;color:#211a2c;border-color:#ceb2ff}}
+.set-prescription{font-size:12px;line-height:1.5;padding:10px 0 4px;color:var(--ink);border-top:1px solid var(--line);margin-top:10px;overflow-wrap:anywhere}

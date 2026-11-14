@@ -363,3 +363,15 @@ test('training detail joins the library by explicit ID without trusting a raw le
   a.click('[data-action="library-exercise"]');assert.ok(a.q('#video-library'));assert.equal(a.state().week[0].exercises[0].id,id);
  }finally{a.w.close();}
 });
+
+test('daily list is default and protagonist controls preserve values, date context and selected calendar day',()=>{
+ const a=app(savedState());try{
+  a.click('[data-action="select-day"][data-index="2"]');assert.equal(a.q('.week-days button[aria-pressed="true"]').dataset.index,'2');
+  a.click('[data-view="session"]');const count=a.q('.exercise-list').children.length;assert.ok(count>1);
+  a.change('[data-field="kg"]','0');a.click('[data-action="workout-view"][data-mode="focus"]');
+  assert.equal(a.q('.exercise-list').children.length,1);assert.match(a.q('[data-workout-context]').textContent,/28.*octubre.*2026/);
+  a.click('[data-action="exercise-next"]');a.click('[data-action="exercise-prev"]');assert.equal(a.q('[data-field="kg"]').value,'0');
+  a.click('[data-action="workout-view"][data-mode="list"]');assert.equal(a.q('.exercise-list').children.length,count);
+  a.click('[data-action="workout-back"]');assert.ok(a.q('.week-days'));assert.equal(a.q('.week-days button[aria-pressed="true"]').dataset.index,'2');
+ }finally{a.w.close();}
+});

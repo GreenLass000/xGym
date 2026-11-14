@@ -1,6 +1,7 @@
+import {createWorkoutService} from '../workouts/session.js';
 import {createPlanningService} from '../planning/proposals.js';
 import {createLibraryService} from '../exercises/collections.js';
-import {validateAppProjection} from './app-projection.js';
+import {validateAppProjection,assertDisplayedWorkoutRevision} from './app-projection.js';
 export {hydrateSnapshot} from './app-projection.js';
 import {openDatabase,localOwner} from './database.js';
 import {createRepository} from './repository.js';
@@ -22,7 +23,7 @@ function projection(state,owner) {
  return {...envelope(owner,'current'),profile,selectedDay,extensions,weekIds:week.map(d=>d._sessionId),historyIds:history.map(d=>d._sessionId)};
 }
 
-export async function createAppPersistence({db,open=openDatabase,legacyStorage={getItem:key=>globalThis.localStorage?.getItem(key)??null}}={}) {
+export async function createAppPersistence({db,open=openDatabase,now=()=>Date.now(),legacyStorage={getItem:key=>globalThis.localStorage?.getItem(key)??null}}={}) {
  const originals=[];let readError=null;
  for(const key of LEGACY_KEYS){try{originals.push({key,raw:legacyStorage?.getItem(key)??null});}catch(error){readError=error;originals.push({key,raw:null,unreadable:true});}}
  let ownerId=`local:unavailable:${crypto.randomUUID()}`,repository,backup,migration,baseline,connection=db;
@@ -71,7 +72,7 @@ export async function createAppPersistence({db,open=openDatabase,legacyStorage={
      for(const {collection,record}of transaction.changes)preview.set(`${collection}/${record.id}`,{ownerId,collection,id:record.id,value:record});
      validateAppProjection({...baseline,entities:[...preview.values()]});
     }
-    results=await repository.batch(ownerId,transaction.changes,{operationId:crypto.randomUUID(),expectedVersion:baseline.storeVersion});
+    results=await repository.batch(ownerId,transaction.changes,{operationId:transaction.operationId??crypto.randomUUID(),expectedVersion:baseline.storeVersion});
     const entities=new Map(baseline.entities.map(row=>[`${row.collection}/${row.id}`,row]));
     results.forEach((value,index)=>{const collection=transaction.changes[index].collection;entities.set(`${collection}/${value.id}`,{ownerId,collection,id:value.id,value});});
     baseline={...baseline,storeVersion:baseline.storeVersion+1,entities:[...entities.values()]};
@@ -82,8 +83,9 @@ export async function createAppPersistence({db,open=openDatabase,legacyStorage={
   const result=pending.catch(()=>{}).then(execute);pending=result;return result;
  };
  const planning=createPlanningService({ownerId,transact:planningTransact,library,currentState:()=>structuredClone(displayBaseline)});
+ const workouts=createWorkoutService({ownerId,transact:planningTransact,currentState:()=>structuredClone(displayBaseline),now,resolveExerciseId:id=>library.resolveExerciseId(id)??id});
  const service={
-  ownerId,library,planning,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
+  ownerId,library,planning,workouts,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
   initialState,initialError,attention:migration.status==='attention',conflicts:migration.conflicts,
   async load(){await pending;baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);return structuredClone(displayBaseline);},
   save(state){
@@ -92,6 +94,7 @@ export async function createAppPersistence({db,open=openDatabase,legacyStorage={
    assignIds(state);const captured=normalizeLegacyState(structuredClone(state));const epoch=displayEpoch;
    const execute=async()=>{
     if(!repository||!baseline||initialError)throw initialError??new Error('Storage unavailable');
+    assertDisplayedWorkoutRevision(captured,displayBaseline);
     if(epoch!==displayEpoch||captured.planningRevision!==displayBaseline?.planningRevision)throw new Error('Display revision changed: actualiza la vista aprobada');
     const previous=new Map(baseline.entities.map(r=>[`${r.collection}/${r.id}`,r.value]));
     const candidates=new Map();

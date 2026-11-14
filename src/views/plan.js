@@ -32,12 +32,13 @@ function comparison(preview,sessions){
  return {before:sessions.filter(s=>affected.has(s.id)).sort((a,b)=>a.date.localeCompare(b.date)),after,messages};
 }
 /** P01–P07. All writes are service calls; no persistence transport in views. */
-export function mountPlan(root,{planning,library,fetch:fetcher=globalThis.fetch,state,onState,onSession}){
+export function mountPlan(root,{planning,library,fetch:fetcher=globalThis.fetch,state,onState,onSession,context={}}){
  const window=root.ownerDocument.defaultView;const abort=new AbortController();let destroyed=false,busy=false,error='',notice='',data={plan:{revision:0},sessions:[],routines:[],proposals:[]},previews=[],selectedPreview=0;
- let period=state.week[0].date,mode='week',selected=period,profile={...state.profile,equipment:state.profile.equipment??[],restrictions:state.profile.restrictions??[]},catalogue=[];
+ let period=context.period??state.week[0].date,mode=context.mode??'week',selected=context.selected??state.week[state.selectedDay]?.date??period,profile={...state.profile,equipment:state.profile.equipment??[],restrictions:state.profile.restrictions??[]},catalogue=[];
  const button=(action,text,attrs='')=>`<button type="button" class="button button-outline" data-plan-action="${action}" ${attrs} ${busy?'disabled':''}>${text}</button>`;
  const formProfile=()=>`<div class="form-columns"><label class="form-label">Días disponibles (1–7)<input name="days" type="number" min="1" max="7" step="1" required value="${profile.days}"></label><label class="form-label">Duración por sesión · minutos<input name="minutes" type="number" min="0" step="any" required value="${profile.minutes}"></label><label class="form-label">Lugar<select name="place">${['home','gym','outdoor'].map((v,i)=>`<option value="${v}" ${v===profile.place?'selected':''}>${['Casa','Gimnasio','Exterior'][i]}</option>`).join('')}</select></label><label class="form-label">Material disponible (separado por comas)<input name="equipment" value="${esc(profile.equipment.join(', '))}" placeholder="rack, mancuernas"></label><label class="form-label">Restricciones declaradas (ID, patrón o músculo)<input name="restrictions" value="${esc(profile.restrictions.join(', '))}" placeholder="squat, hombro"></label><label class="form-label">Desde (también fechas pasadas)<input name="startDate" type="date" required value="${esc(period)}"></label><label class="form-label">Bloque · semanas<input name="weeks" type="number" min="1" max="12" value="1" required></label></div>`;
  function render(){
+  Object.assign(context,{period,mode,selected});
   if(destroyed)return;
   const start=mode==='month'?period.slice(0,7)+'-01':period;
   const count=mode==='month'?new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),0)).getUTCDate():7;

@@ -10,6 +10,7 @@ export function hydrateSnapshot(snapshot) {
   if(!session||session.deletedAt)throw new Error('Referenced session missing or removed');
   const result=structuredClone(session.legacyDay??{title:'Sesión',exercises:[],note:''});
   result._sessionId=id;result.date=session.date;result.elapsed=session.elapsed??0;result.startedAt=session.startedAt??null;result.timerStarted=session.timerStarted??false;
+  result.sensations=session.sensations??null;result.effort=session.effort??null;result.restTimer=structuredClone(session.restTimer??null);result.workoutView=session.workoutView??'list';result.exerciseIndex=session.exerciseIndex??0;result.restAlerts=session.restAlerts??false;result.sessionRevision=session.revision;result.origin=session.origin;
   result.status=session.status==='completed'?'completed':'pending';result.planStatus=session.status;
   result.exercises.forEach(e=>{e.sets=[];});
   for(const setId of session.setIds){
@@ -18,7 +19,7 @@ export function hydrateSnapshot(snapshot) {
    const exercise=result.exercises[set.exerciseIndex??result.exercises.findIndex(e=>e.id===set.exerciseId)];
    if(!exercise)throw new Error('Exercise presentation missing');
    const done=set.completed??(set.actual.reps!==null||set.actual.kg!==null);
-   exercise.sets.push({...set.legacySet,_setId:set.id,done,reps:done?set.actual.reps:(set.draft?.reps??set.planned.reps??null),kg:done?set.actual.kg:(set.draft?.kg??set.planned.kg??null)});
+   exercise.sets.push({...set.legacySet,_setId:set.id,planned:structuredClone(set.planned),done,reps:done?set.actual.reps:(set.draft?.reps??set.planned.reps??null),kg:done?set.actual.kg:(set.draft?.kg??set.planned.kg??null)});
    if(set.planned.reps!==null)exercise.targetReps=set.planned.reps;
   }
   return result;
@@ -31,4 +32,11 @@ export function hydrateSnapshot(snapshot) {
 export function validateAppProjection(snapshot) {
  try {const state=hydrateSnapshot(snapshot);return state===null?null:normalizeLegacyState(state);}
  catch(error){throw new Error('Invalid application projection: '+error.message,{cause:error});}
+}
+
+/** A caller may submit a snapshot AFTER another local service committed. Its
+ * captured queue epoch is then fresh, while the actual displayed work is old. */
+export function assertDisplayedWorkoutRevision(candidate,displayed){
+ const revisions=new Map([...displayed?.week??[],...displayed?.history??[]].map(d=>[d._sessionId,d.sessionRevision]));
+ for(const day of [...candidate.week,...candidate.history])if(revisions.has(day._sessionId)&&revisions.get(day._sessionId)!==day.sessionRevision)throw new Error('Workout display revision changed: actualiza la vista guardada');
 }

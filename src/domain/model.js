@@ -61,11 +61,22 @@ const validators = {
     requireValue(['scheduled', 'in-progress', 'completed', 'skipped', 'rest'].includes(value.status), 'status');
     revision(value, 'planRevision');
     references(value, 'setIds');
+    for(const field of ['note','sensations','pain'])if(value[field]!==undefined&&value[field]!==null)requireValue(typeof value[field]==='string',field);
+    if(value.effort!==undefined&&value.effort!==null)requireValue(Number.isInteger(value.effort)&&value.effort>=1&&value.effort<=10,'effort');
+    if(value.restAlerts!==undefined)requireValue(typeof value.restAlerts==='boolean','rest alerts');
+    if(value.restTimer!==undefined&&value.restTimer!==null){
+      const t=value.restTimer;requireValue(object(t)&&t.version===1,'rest timer');
+      requireValue(t.sessionId===value.id&&value.setIds.includes(t.setId),'rest timer identity');
+      for(const key of ['durationSeconds','startedAt','deadline','remainingSeconds','observedAt'])requireValue(typeof t[key]==='number'&&Number.isFinite(t[key])&&t[key]>=0,'rest timer '+key);
+      for(const key of ['paused','needsReview'])requireValue(typeof t[key]==='boolean','rest timer '+key);
+    }
   },
   workoutSets(value) {
     for (const field of ['sessionId', 'exerciseId']) requireValue(string(value[field]), field);
     revision(value, 'order');
     measurements(value, 'planned'); measurements(value, 'actual');
+    if(value.draft!==undefined)measurements(value,'draft');
+    if(value.completed!==undefined)requireValue(typeof value.completed==='boolean','completed');
   },
   exerciseVideos(value) {
     for (const field of ['id', 'exerciseId', 'source', 'rightsStatus']) requireValue(string(value[field]), field);

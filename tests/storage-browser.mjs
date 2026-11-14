@@ -12,7 +12,7 @@ try {
  });
  const executablePath=process.env.CHROME_PATH||['/opt/google/chrome/chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
  browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{}),args:['--no-sandbox']});
- const context=await browser.newContext();const page=await context.newPage();
+ const context=await browser.newContext();let page=await context.newPage();
  await page.goto(`http://127.0.0.1:${port}/tests/storage.html`);
  const result=await page.evaluate(async()=>{const {storageScenarios}=await import('/tests/storage-scenarios.js');return storageScenarios();});
  // Reload a real document against the production bootstrap and canonical DB.
@@ -45,6 +45,8 @@ try {
  if(await page.locator('[name="name"]').inputValue()!=='Synthetic')throw new Error('Restore did not survive reload');
  const originals=await page.evaluate(()=>[localStorage.getItem('xgym-prototype-v1'),localStorage.getItem('xgym-prototype-v1-recovery')]);
  if(!originals[0].includes('Synthetic')||originals[1]!==' {synthetic invalid')throw new Error('UI replaced legacy keys');
+ await page.close();page=await context.newPage();await page.goto(`http://127.0.0.1:${port}/`);await page.locator('[data-save-status="confirmed"]').first().waitFor();await page.locator('.sidebar [data-view="session"]').click();if(await page.locator('[data-field="kg"]').first().inputValue()!=='43')throw new Error('Real page close/reopen lost canonical value');
+ result.passed.push('production actual page close/new page reopen / original record retained');
  result.passed.push('production async bootstrap / immediate series / page reload / backup download / explicit restore UI / reload / legacy keys intact');
  console.log(JSON.stringify({browser:await browser.version(),...result},null,2));
  await context.close();

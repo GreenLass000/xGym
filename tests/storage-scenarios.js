@@ -1,3 +1,4 @@
+import {workoutStorageScenarios} from './workout-storage-scenarios.js';
 import {planningStorageScenarios} from './planning-storage-scenarios.js';
 import {libraryStorageScenarios} from './library-storage-scenarios.js';
 import {mountApp} from '../src/app.js';
@@ -14,6 +15,7 @@ const rejects=async(fn,pattern)=>{try{await fn();}catch(e){check(pattern.test(`$
 const record=(owner,id='s')=>({schemaVersion:1,ownerId:owner,id,revision:0,updatedAt:'2026-11-13T00:00:00.000Z',origin:'local',date:'2026-11-13',place:'gym',status:'scheduled',planRevision:0,setIds:[]});
 
 export async function storageScenarios() {
+ const workoutPassed=await workoutStorageScenarios();
  const planningPassed=await planningStorageScenarios();
  const libraryPassed=await libraryStorageScenarios();
  const name=`storage-test-${crypto.randomUUID()}`;let db=await openDatabase({name});
@@ -149,7 +151,7 @@ export async function storageScenarios() {
   passed.push('I2 invalid profile / internal migration rejected before preview and commit; unchanged stores / valid restore / bootstrap / previous-copy recovery');
   metadataService.close();indexedDB.deleteDatabase(uiName);
   passed.push('migration quota rollback / retry / exact originals / canonical hydration / stale writer rejection');
-  passed.push(libraryPassed,planningPassed);
+  passed.push(workoutPassed,libraryPassed,planningPassed);
   return {passed,owner};
  } finally {db.close();indexedDB.deleteDatabase(name);}
 }

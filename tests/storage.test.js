@@ -53,3 +53,12 @@ test('malformed restore never reaches preview capture or repository restoration'
  for(const malformed of malformedRestores(owner))await assert.rejects(()=>service.restoreBackup(owner,JSON.stringify(malformed)),/profile|locales|migration|projection/i);
  assert.equal(captures,0);assert.equal(restores,0);
 });
+
+test('a UI snapshot retained across a workout commit cannot overwrite the newer displayed session',async()=>{
+ const projection=await import('../src/data/app-projection.js');
+ assert.equal(typeof projection.assertDisplayedWorkoutRevision,'function','workout freshness guard must protect the common UI writer');
+ const before={week:[{_sessionId:'opaque-session',sessionRevision:1}],history:[]};
+ const after={week:[{_sessionId:'opaque-session',sessionRevision:2}],history:[]};
+ assert.throws(()=>projection.assertDisplayedWorkoutRevision(before,after),/revision|vista/i);
+ assert.doesNotThrow(()=>projection.assertDisplayedWorkoutRevision({...after,selectedDay:3},after));
+});
