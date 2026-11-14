@@ -6,7 +6,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 
 ## Punto actual
 
-**Entrega B en marcha: tarea 3 completada y revisada; tareas 3–7 completadas y revisadas; siguiente tarea 8. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
+**Entrega B en marcha: tarea 3 completada y revisada; tareas 3–7 completadas y revisadas; tarea 8 en ejecución. Diseño aceptado provisionalmente el 13/11/2026.** Mensaje: «De momento servira, pero habra una auditoria completa de la interfaz, continua con el plan». La auditoría completa de interfaz es condición pendiente de tarea 17, no una aprobación ya concedida.
 
 | Parte | Estado |
 |---|---|
@@ -23,7 +23,7 @@ Rama: `codex/maestro-v1-sdd`; base inicial `1f2e6cf`.
 | Tarea 5 | Completada y revisada en08f3a8c:78/78, build,10grupos IndexedDB, E2E y contraste corregido. |
 | Tarea 6 | Completada y revisada endc73523: algoritmo local, propuestas aprobadas, rutinas y calendario. |
 | Tarea 7 | Completada y revisada enbae8d24: registro, dos vistas, descanso y corrección histórica recuperable. |
-| Tarea 8 | Siguiente: Inicio, navegación, temas y shell offline real. |
+| Tarea 8 | En ejecución: navegación/estado13focales; temas y caché versionada en desarrollo. |
 | Tareas 9–17 | Pendientes. Respetar condiciones de integraciones y auditoría final. |
 
 ## Correcciones visuales confirmadas
@@ -141,3 +141,7 @@ Fix1/5 del implementador original en curso; no se declara7 cerrada ni comienza8.
 Candidato5775cf3 y fixbae8d24, re-review task-7-rereview-1.md: I1/I2ADDRESSED, cumplimiento y calidad aprobados. Se conservan null/0 y el descanso detecta retrocesos con pausa/aviso durable sin escrituras periódicas. Lista/protagonista mantienen IDs, T07 corrige/recupera sesión histórica, cierre idempotente sin modificar futuros.
 
 Evidencia inicial109/109+build32+IndexedDBreal+E2E390/1440; fix posterior47focales+build32+nativeinclnull/vistas/reopen/actualyreloj/únicoevento/seriesintactas. No se afirmaE2Eglobalpostfix. Androidfísico/mediosreales/auditoría17pendientes explícitos; Minorformateohistórico conservado para revisiónfinal. Continúa8 con APIsactualizadas de task-7-report.md.
+
+## Tarea 8 en curso
+
+BASE051fbd0, reporte task-8-report.md. Navegación/layout por propietario y Home por fecha civil integrados en la cola compartida; primerGREEN13/13focal. REDoffline real contra versión anterior confirmado por falta de preparación anunciada. Temas, caché versionada generada desde build y QA4tamaños siguen en desarrollo; todavía no se afirma recargaoffline aprobada ni cierre8.
