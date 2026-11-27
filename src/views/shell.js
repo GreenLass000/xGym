@@ -5,19 +5,20 @@ import {settingsView,moreView} from './settings.js';
 export function createShell({root,persistence,now,timeZone,getState,onState,render,navigate,openSession,showHistory,showExercise,notice,offline,fetcher}){
  const window=root.ownerDocument.defaultView,document=root.ownerDocument;
  let preferences=getState().navigation??{layout:defaultLayout(),theme:'light'},sessions=[],loading=!!persistence?.navigation,destroyed=false,search={query:'',results:[],searched:false};
+ let layoutDraft=null,searchGeneration=0;
  let shownDate=homeModel({now,timeZone}).date;
  const applyTheme=()=>{document.documentElement.dataset.theme=preferences.theme;};
  applyTheme();
  const refresh=async()=>{if(!persistence?.navigation)return;try{sessions=await persistence.navigation.readSessions();preferences=await persistence.navigation.load();if(destroyed)return;loading=false;applyTheme();render();}catch(error){loading=false;notice(error.message);}};
- const save=async(change)=>{try{if(persistence?.navigation){preferences=await change(persistence.navigation);if(destroyed)return;onState(persistence.workouts.currentState());}else{preferences=await change({saveLayout:async(owner,layout)=>({...preferences,layout:validateLayout(layout)}),setTheme:async(owner,theme)=>({...preferences,theme}),restoreLayout:async()=>({...preferences,layout:defaultLayout()})});getState().navigation=preferences;await persistence?.save(getState());}applyTheme();render();notice('Diseño guardado en este dispositivo.');}catch(error){notice(`No se pudo guardar: ${error.message}`);}};
- const readLayout=form=>({tabs:[...form.querySelectorAll('[name=tab]:checked')].map(i=>i.value),widgets:preferences.layout.widgets.map(w=>({...w,hidden:!form.querySelector(`[name="visible-${w.id}"]`).checked,size:form.querySelector(`[name="size-${w.id}"]`).value}))});
+ const save=async(change)=>{try{if(persistence?.navigation){preferences=await change(persistence.navigation);if(destroyed)return;onState(persistence.workouts.currentState());}else{preferences=await change({saveLayout:async(owner,layout)=>({...preferences,layout:validateLayout(layout)}),setTheme:async(owner,theme)=>({...preferences,theme}),restoreLayout:async()=>({...preferences,layout:defaultLayout()})});getState().navigation=preferences;await persistence?.save(getState());}layoutDraft=null;applyTheme();render();notice('Diseño guardado en este dispositivo.');}catch(error){notice(`No se pudo guardar: ${error.message}`);}};
+ const readLayout=form=>({tabs:[...form.querySelectorAll('[name=tab]:checked')].map(i=>i.value),widgets:(layoutDraft??preferences.layout).widgets.map(w=>({...w,hidden:!form.querySelector(`[name="visible-${w.id}"]`).checked,size:form.querySelector(`[name="size-${w.id}"]`).value}))});
  const click=async event=>{
   const theme=event.target.closest('button[data-theme]');if(theme){await save(nav=>nav.setTheme(persistence?.ownerId,theme.dataset.theme));return;}
-  const move=event.target.closest('[data-widget-move]');if(move){const draft=readLayout(move.closest('form')),index=draft.widgets.findIndex(w=>w.id===move.dataset.widgetMove),to=index+Number(move.dataset.direction);[draft.widgets[index],draft.widgets[to]]=[draft.widgets[to],draft.widgets[index]];preferences={...preferences,layout:draft};render();root.querySelector(`[data-widget-move="${move.dataset.widgetMove}"][data-direction="${move.dataset.direction}"]`)?.focus();return;}
-  const result=event.target.closest('[data-search-result]');if(result){const r=search.results[Number(result.dataset.searchResult)];if(r.kind==='exercise')showExercise(r.id);else if(r.kind==='history')showHistory(r.id);else if(r.kind==='session')openSession(r.id,r.date);else navigate('week',{plan:true,routineId:r.id});return;}
+  const move=event.target.closest('[data-widget-move]');if(move){const draft=readLayout(move.closest('form')),index=draft.widgets.findIndex(w=>w.id===move.dataset.widgetMove),to=index+Number(move.dataset.direction);[draft.widgets[index],draft.widgets[to]]=[draft.widgets[to],draft.widgets[index]];layoutDraft=draft;render();root.querySelector(`[data-widget-move="${move.dataset.widgetMove}"][data-direction="${move.dataset.direction}"]`)?.focus();return;}
+  const result=event.target.closest('[data-search-result]');if(result){const r=search.results[Number(result.dataset.searchResult)];if(r.kind==='exercise')showExercise(r.id);else if(r.kind==='history')showHistory(r.id,result);else if(r.kind==='session')openSession(r.id,r.date);else navigate('week',{plan:true,routineId:r.id});return;}
   const button=event.target.closest('[data-shell-action]');if(!button)return;
   if(button.dataset.shellAction==='restore-layout')await save(nav=>nav.restoreLayout(persistence?.ownerId));
-  if(button.dataset.shellAction==='open-session'){if(button.dataset.status==='completed')showHistory(button.dataset.id);else openSession(button.dataset.id,button.dataset.date);}
+  if(button.dataset.shellAction==='open-session'){if(button.dataset.status==='completed')showHistory(button.dataset.id,button);else openSession(button.dataset.id,button.dataset.date);}
   if(button.dataset.shellAction==='unexpected'){
    const today=homeModel({sessions,now,timeZone}).today;if(!today)return;
    if(button.dataset.kind==='pain'){notice('Las molestias se registran en el resumen de sesión. No modifican el plan automáticamente.');openSession(today.id,today.date);}
@@ -32,7 +33,13 @@ export function createShell({root,persistence,now,timeZone,getState,onState,rend
  };
  const submit=async event=>{
   if(event.target.matches('[data-layout-form]')){event.preventDefault();event.stopPropagation();const layout=readLayout(event.target);await save(nav=>nav.saveLayout(persistence?.ownerId,layout));}
-  if(event.target.matches('[data-search-form]')){event.preventDefault();event.stopPropagation();const query=new window.FormData(event.target).get('query');try{if(fetcher&&persistence?.library){const response=await fetcher('/exercise-library.json');if(!response.ok)throw new Error('No se pudo cargar la biblioteca');await persistence.library.load(await response.json());}search={query,results:await persistence?.navigation?.searchAll(persistence.ownerId,query)??[],searched:true};if(!destroyed)render();}catch(error){notice(error.message);}}
+  if(event.target.matches('[data-search-form]')){event.preventDefault();event.stopPropagation();const query=new window.FormData(event.target).get('query'),generation=++searchGeneration;let catalogueUnavailable=false;search={query,results:[],searched:false,searching:true};render();
+   try{if(fetcher&&persistence?.library){try{const response=await fetcher('/exercise-library.json');if(!response.ok)throw new Error('Catálogo no disponible');await persistence.library.load(await response.json());}catch{catalogueUnavailable=true;}}
+    let results=await persistence?.navigation?.searchAll(persistence.ownerId,query,{includeCatalogue:!catalogueUnavailable})??[];
+    if(catalogueUnavailable)results=results.filter(result=>result.kind!=='exercise');
+    if(!destroyed&&generation===searchGeneration){search={query,results,searched:true,catalogueUnavailable};render();}
+   }catch(error){if(!destroyed&&generation===searchGeneration){search={query,results:[],searched:true,catalogueUnavailable};render();notice(error.message);}}
+  }
  };
  root.addEventListener('click',click);root.addEventListener('submit',submit,true);
  const unsubscribe=offline?.subscribe(()=>{if(destroyed)return;paintOffline();});
@@ -40,7 +47,7 @@ export function createShell({root,persistence,now,timeZone,getState,onState,rend
  return {
   get tabs(){return preferences.layout.tabs;},
   toolbar:()=>`<div class="shell-toolbar"><button data-action="navigate" data-view="more">Más y buscar</button><span role="status" data-offline-status data-offline-ready="false">Acceso sin conexión no preparado</span><button data-action="navigate" data-view="settings" aria-label="Ajustes">Ajustes</button><button hidden data-shell-action="activate-update">Activar actualización</button></div>`,
-  view:(view)=>view==='home'?homeView({sessions,now,timeZone,layout:preferences.layout,name:getState().profile.name,loading}):view==='settings'?settingsView(preferences):view==='more'?moreView(search):`<section class="empty-state"><h1>${destinations.find(d=>d[0]===view)?.[1]??'Destino'}</h1><p>Esta sección está prevista para una fase posterior. Aún no registra ni analiza datos.</p><button class="button button-outline" data-action="navigate" data-view="home">Volver a Inicio</button></section>`,
+  view:(view)=>view==='home'?homeView({sessions,now,timeZone,layout:preferences.layout,name:getState().profile.name,loading}):view==='settings'?settingsView({...preferences,layout:layoutDraft??preferences.layout}):view==='more'?moreView(search):`<section class="empty-state"><h1>${destinations.find(d=>d[0]===view)?.[1]??'Destino'}</h1><p>Esta sección está prevista para una fase posterior. Aún no registra ni analiza datos.</p><button class="button button-outline" data-action="navigate" data-view="home">Volver a Inicio</button></section>`,
   refresh,paintOffline,
   tick(view){if(view!=='home')return;const date=homeModel({now,timeZone}).date;if(date!==shownDate){shownDate=date;render();}},
   destroy(){destroyed=true;unsubscribe?.();root.removeEventListener('click',click);root.removeEventListener('submit',submit,true);},

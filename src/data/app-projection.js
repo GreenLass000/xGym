@@ -31,7 +31,7 @@ export function hydrateSnapshot(snapshot) {
 
 /** Validate exactly the representation consumed by mountApp before a restore. */
 export function validateAppProjection(snapshot) {
- try {const state=hydrateSnapshot(snapshot);if(state?.navigation){validateLayout(state.navigation.layout);if(!['light','dark'].includes(state.navigation.theme))throw new Error('Invalid navigation theme');}return state===null?null:normalizeLegacyState(state);}
+ try {const state=hydrateSnapshot(snapshot);if(state&&Object.hasOwn(state,'navigation')){if(!state.navigation||typeof state.navigation!=='object'||Array.isArray(state.navigation))throw new Error('Invalid navigation');validateLayout(state.navigation.layout);if(!['light','dark'].includes(state.navigation.theme))throw new Error('Invalid navigation theme');}return state===null?null:normalizeLegacyState(state);}
  catch(error){throw new Error('Invalid application projection: '+error.message,{cause:error});}
 }
 

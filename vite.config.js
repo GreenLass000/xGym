@@ -33,10 +33,11 @@ export default defineConfig({
       const publicFiles=['manifest.webmanifest','favicon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
       const hash=createHash('sha256').update(assets.map(name=>name+String(bundle[name].code??bundle[name].source)).join(''));
       for(const file of publicFiles)hash.update(await readFile(resolve('public',file)));
+      const source=await readFile(resolve('public/sw.js'),'utf8');
+      hash.update(source);
       const version=hash.digest('hex').slice(0,16);
       const metadata={version,urls};
       this.emitFile({type:'asset',fileName:'precache-manifest.json',source:JSON.stringify(metadata,null,2)});
-      const source=await readFile(resolve('public/sw.js'),'utf8');
       this.emitFile({type:'asset',fileName:'sw.js',source:source.replace('/* XGYM_PRECACHE */ null',JSON.stringify(metadata))});
     },
   }],

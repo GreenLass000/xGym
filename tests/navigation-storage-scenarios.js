@@ -29,6 +29,11 @@ export async function navigationStorageScenarios(){
   const results=await p.navigation.searchAll(p.ownerId,'*'),historical=results.findIndex(r=>r.kind==='history');check(historical>=0,'search includes historical session IDs');click(`[data-search-result="${historical}"]`);await wait(()=>q('[data-history-form]'));check(q('[data-history-form]').dataset.sessionId===results[historical].id,'search opens correct historical ID');equal((await p.workouts.load(sid)).sets,saved.sets,'historical open never rewrites active session');
   click('[data-action="close"]');await p.navigation.restoreLayout(p.ownerId);equal((await p.workouts.load(sid)).sets,saved.sets,'restore layout keeps records');
   const repo=createRepository(db),snapshot=await repo.capture(p.ownerId);check(snapshot.entities.some(r=>r.collection==='appStates'&&r.value.extensions.navigation),'layout lives in owner canonical appStates');
+  const backup=JSON.parse(await (await p.exportBackup()).text()),appState=backup.entities.find(row=>row.collection==='appStates'&&row.id==='current').value;
+  for(const invalid of [false,null,0,'']){appState.extensions.navigation=invalid;let error;try{await p.previewRestore(JSON.stringify(backup));}catch(e){error=e;}check(error,'malformed navigation must fail restore preview');}
+  delete appState.extensions.navigation;await p.previewRestore(JSON.stringify(backup));
+  appState.extensions.navigation={theme:'light',layout:defaultLayout()};appState.extensions.navigation.layout.widgets[0].id='toString';
+  let error;try{await p.previewRestore(JSON.stringify(backup));}catch(e){error=e;}check(error,'inherited widget id must fail restore preview');
   return ['T8 owner layout, theme, shared queue, stale guard, durable reopen, search historical identity and R09 paused workout'];
  }finally{mounted?.destroy();p.close();root.remove();}
 }

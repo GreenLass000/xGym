@@ -9,7 +9,7 @@ export function validateLayout(value){
  if(!value||!Array.isArray(value.tabs)||value.tabs.length<4||value.tabs.length>5)throw new Error('Elige 4 o 5 favoritos');
  if(new Set(value.tabs).size!==value.tabs.length)throw new Error('Los favoritos deben ser únicos (unique)');
  if(value.tabs.some(id=>!destinations.some(d=>d[0]===id)))throw new Error('Destino desconocido');
- if(!Array.isArray(value.widgets)||value.widgets.length!==3||new Set(value.widgets.map(w=>w.id)).size!==3||value.widgets.some(w=>!widgetNames[w.id]||!['normal','wide'].includes(w.size)||typeof w.hidden!=='boolean'))throw new Error('Diseño de widgets no válido');
+ if(!Array.isArray(value.widgets)||value.widgets.length!==3||new Set(value.widgets.map(w=>w.id)).size!==3||value.widgets.some(w=>!Object.hasOwn(widgetNames,w.id)||!['normal','wide'].includes(w.size)||typeof w.hidden!=='boolean'))throw new Error('Diseño de widgets no válido');
  return structuredClone({tabs:value.tabs,widgets:value.widgets});
 }
 const fold=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -42,6 +42,6 @@ export function createNavigationService({ownerId,transact,library}){
    return {changes:[{collection:'appStates',record:{...record,weekIds,selectedDay},expectedRevision:record.revision}],refreshDisplay:true,result:()=>true};
   });},
   readSessions:()=>transact(snapshot=>({changes:[],result:()=>structuredClone(rows(snapshot,'workoutSessions'))})),
-  async searchAll(owner,query){check(owner);const catalogue=await library?.load();return transact(snapshot=>({changes:[],result:()=>searchRecords(owner,query,{sessions:rows(snapshot,'workoutSessions'),routines:rows(snapshot,'routines'),exercises:catalogue?.exercises??[]})}));},
+  async searchAll(owner,query,{includeCatalogue=true}={}){check(owner);const catalogue=includeCatalogue?await library?.load():null;return transact(snapshot=>({changes:[],result:()=>searchRecords(owner,query,{sessions:rows(snapshot,'workoutSessions'),routines:rows(snapshot,'routines'),exercises:catalogue?.exercises??[]})}));},
  };
 }

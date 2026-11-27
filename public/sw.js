@@ -5,8 +5,7 @@ self.addEventListener('install',event=>{
  if(!PRECACHE)return;
  event.waitUntil((async()=>{
   const cache=await caches.open(cacheName);
-  try{await cache.addAll(PRECACHE.urls.map(url=>new Request(url,{cache:'reload'})));}
-  catch(error){await caches.delete(cacheName);throw error;}
+  await cache.addAll(PRECACHE.urls.map(url=>new Request(url,{cache:'reload'})));
  })());
 });
 self.addEventListener('activate',event=>{
