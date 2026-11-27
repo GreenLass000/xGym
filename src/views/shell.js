@@ -6,11 +6,11 @@ import {settingsView,moreView} from './settings.js';
 export function createShell({root,persistence,now,timeZone,getState,getView=()=> 'home',onState,render,navigate,openSession,showHistory,showExercise,notice,offline,fetcher}){
  const window=root.ownerDocument.defaultView,document=root.ownerDocument;
  let preferences=getState().navigation??{layout:defaultLayout(),theme:'light'},sessions=[],loading=!!persistence?.navigation,destroyed=false,search={query:'',results:[],searched:false};
- let layoutDraft=null,searchGeneration=0,importPreview=null,importReport=null,importBatches=[];
+ let layoutDraft=null,searchGeneration=0,refreshGeneration=0,importPreview=null,importReport=null,importBatches=[];
  let shownDate=homeModel({now,timeZone}).date;
  const applyTheme=()=>{document.documentElement.dataset.theme=preferences.theme;};
  applyTheme();
- const refresh=async()=>{if(!persistence?.navigation)return;try{sessions=await persistence.navigation.readSessions();preferences=await persistence.navigation.load();importBatches=await persistence.imports?.listBatches(persistence.ownerId)??[];if(destroyed)return;loading=false;applyTheme();if(getView()==='home')render();}catch(error){loading=false;notice(error.message);}};
+ const refresh=async({reset=false}={})=>{const generation=++refreshGeneration;if(reset){layoutDraft=null;searchGeneration++;search={query:'',results:[],searched:false};importPreview=null;importReport=null;importBatches=[];sessions=[];preferences=getState().navigation??{layout:defaultLayout(),theme:'light'};}if(!persistence?.navigation){applyTheme();return true;}try{const nextSessions=await persistence.navigation.readSessions(),nextPreferences=await persistence.navigation.load(),nextBatches=await persistence.imports?.listBatches(persistence.ownerId)??[];if(destroyed||generation!==refreshGeneration)return false;sessions=nextSessions;preferences=nextPreferences;importBatches=nextBatches;loading=false;applyTheme();if(getView()==='home')render();return true;}catch(error){if(destroyed||generation!==refreshGeneration)return false;loading=false;notice(error.message);return false;}};
  const save=async(change)=>{try{if(persistence?.navigation){preferences=await change(persistence.navigation);if(destroyed)return;onState(persistence.workouts.currentState());}else{preferences=await change({saveLayout:async(owner,layout)=>({...preferences,layout:validateLayout(layout)}),setTheme:async(owner,theme)=>({...preferences,theme}),restoreLayout:async()=>({...preferences,layout:defaultLayout()})});getState().navigation=preferences;await persistence?.save(getState());}layoutDraft=null;applyTheme();render();notice('Diseño guardado en este dispositivo.');}catch(error){notice(`No se pudo guardar: ${error.message}`);}};
  const readLayout=form=>({tabs:[...form.querySelectorAll('[name=tab]:checked')].map(i=>i.value),widgets:(layoutDraft??preferences.layout).widgets.map(w=>({...w,hidden:!form.querySelector(`[name="visible-${w.id}"]`).checked,size:form.querySelector(`[name="size-${w.id}"]`).value}))});
  const click=async event=>{
@@ -55,6 +55,6 @@ export function createShell({root,persistence,now,timeZone,getState,getView=()=>
   view:(view)=>view==='imports'?importView(importPreview,importReport,importBatches):view==='home'?homeView({sessions,now,timeZone,layout:preferences.layout,name:getState().profile.name,loading}):view==='settings'?settingsView({...preferences,layout:layoutDraft??preferences.layout}):view==='more'?moreView(search):`<section class="empty-state"><h1>${destinations.find(d=>d[0]===view)?.[1]??'Destino'}</h1><p>Esta sección está prevista para una fase posterior. Aún no registra ni analiza datos.</p><button class="button button-outline" data-action="navigate" data-view="home">Volver a Inicio</button></section>`,
   refresh,paintOffline,
   tick(view){if(view!=='home')return;const date=homeModel({now,timeZone}).date;if(date!==shownDate){shownDate=date;render();}},
-  destroy(){destroyed=true;unsubscribe?.();root.removeEventListener('click',click);root.removeEventListener('submit',submit,true);},
+  destroy(){destroyed=true;refreshGeneration++;unsubscribe?.();root.removeEventListener('click',click);root.removeEventListener('submit',submit,true);},
  };
 }
