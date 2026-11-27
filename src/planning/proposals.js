@@ -1,3 +1,4 @@
+import {videoIdentity} from '../exercises/videos.js';
 import {proposeSpecialMode,contextualVideo} from '../body/wildcards.js';
 import {proposeWeek,proposeBlock,proposeReschedule,proposal,addDays,emptyDay,compatible,plannedExercise,validateProfile} from './planner.js';
 import {suggestProgression} from './progression.js';
@@ -29,6 +30,14 @@ export function createPlanningService({ownerId,transact,currentState,library,new
     sets:session.setIds.map(id=>sets.find(s=>s.id===id)).filter(s=>s&&(s.exerciseIndex===undefined?s.exerciseId===exercise.id:s.exerciseIndex===index)).map(s=>({planned:structuredClone(s.planned),actual:structuredClone(s.actual),done:s.completed??false,reps:s.completed?s.actual.reps:null,kg:s.completed?s.actual.kg:null})),
    })),
   };
+ };
+ const bindContextualVideos=(draft,available,place,profile)=>{
+  for(const change of draft.changes)for(const day of change.days??[])for(const exercise of day.exercises){
+   const source=available.find(e=>e.id===exercise.id);const video=source&&contextualVideo(source,place,null,exercise.video?.id,profile);
+   if(!video)throw new Error('Vídeo contextual no disponible');
+   exercise.video={...exercise.video,assetIdentity:videoIdentity(video),context:{place,equipment:[...(profile.equipment??[])],restrictions:[...(profile.restrictions??[])]}};
+  }
+  return draft;
  };
  const savePreview=(snapshot,draft,extras={})=>{
   const fixed=rows(snapshot,'workoutSessions').filter(s=>!s.readOnlySource&&s.origin!=='harbiz'&&['completed','in-progress'].includes(s.status));
@@ -64,7 +73,7 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    if(weeks>12)throw new Error('Máximo 12 semanas');
    const drafts=[];
    for(const days of [...new Set([profile.days,Math.max(1,profile.days-1)])]){
-    const p={...profile,days};const outside=sessionsFor(snapshot).filter(s=>s.date<mode.start||s.date>mode.end);const context=[...new Map([...outside,...historyFor(snapshot)].map(s=>[s.id,s])).values()];const candidate=proposeBlock(p,library.recommendable().flatMap(e=>{const video=contextualVideo(e,mode.place,null,null,p);return video?[{...e,videos:[video]}]:[];}),context,mode.start,weeks);
+    const p={...profile,days};const outside=sessionsFor(snapshot).filter(s=>s.date<mode.start||s.date>mode.end);const context=[...new Map([...outside,...historyFor(snapshot)].map(s=>[s.id,s])).values()];const available=library.recommendable().flatMap(e=>{const video=contextualVideo(e,mode.place,null,null,p);return video?[{...e,videos:[video]}]:[];});const candidate=bindContextualVideos(proposeBlock(p,available,context,mode.start,weeks),available,mode.place,p);
     if(candidate.changes.length){candidate.changes[0].days=candidate.changes[0].days.filter(d=>d.date<=mode.end);candidate.changes[0].place=mode.place;drafts.push(savePreview(snapshot,candidate,{profile:p,specialMode:structuredClone(mode),originalSessionIds:[...(plan.specialMode?.originalSessionIds??plan.sessionIds)]}));}
    }
    if(!resting.changes.length&&!drafts.length)resting.changes=[{type:'replace-days',days:Array.from({length:Math.round((Date.parse(mode.end+'T12:00:00Z')-Date.parse(mode.start+'T12:00:00Z'))/86400000)+1},(_,i)=>emptyDay(addDays(mode.start,i))),place:mode.place}];
@@ -76,10 +85,15 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    const plan=planFor(snapshot);if(!plan.specialMode)throw new Error('No hay modo activo');
    const current=get(snapshot,'appStates','current')?.profile??{};
    const profile={...current,days:Math.min(current.days,2),equipment:current.equipment??[],restrictions:current.restrictions??[]};
-   const draft=proposeWeek(profile,library.recommendable().flatMap(e=>{const video=contextualVideo(e,profile.place,null,null,profile);return video?[{...e,videos:[video]}]:[];}),contextForRange(snapshot,start,1),start);
+   const owned=new Set(plan.specialMode.sessionIds??[]),sessions=sessionsFor(snapshot),end=addDays(start,6);
+   const context=[...new Map([...sessions.filter(s=>s.date<start||s.date>end||!owned.has(s.id)),...historyFor(snapshot)].map(s=>[s.id,s])).values()];
+   const available=library.recommendable().flatMap(e=>{const video=contextualVideo(e,profile.place,null,null,profile);return video?[{...e,videos:[video]}]:[];});const draft=bindContextualVideos(proposeWeek(profile,available,context,start),available,profile.place,profile);
    if(!draft.changes.length)draft.changes=[{type:'replace-days',days:Array.from({length:7},(_,i)=>emptyDay(addDays(start,i))),place:profile.place}];
+   draft.changes[0].days=draft.changes[0].days.filter(day=>!sessions.some(s=>s.date===day.date&&!owned.has(s.id)));
+   if(!draft.changes[0].days.length)draft.changes=[];
    const horizon=plan.specialMode.horizonEnd??plan.specialMode.end;const firstAfterWeek=addDays(start,7);
-   draft.changes.push(...sessionsFor(snapshot).filter(s=>s.status==='scheduled'&&s.date>=firstAfterWeek&&s.date<=horizon).map(s=>({type:'status',sessionId:s.id,status:'rest'})));
+   draft.changes.push(...sessions.filter(s=>owned.has(s.id)&&s.status==='scheduled'&&s.date>=firstAfterWeek&&s.date<=horizon).map(s=>({type:'status',sessionId:s.id,status:'rest'})));
+   if(!draft.changes.length)draft.changes=[{type:'mode-end'}];
    draft.reasons.push('Vuelta revisable sin recuperar sesiones perdidas; el plan original permanece en el historial. Las sesiones pendientes del modo hasta '+horizon+' se revisan como descanso.');
    return savePreview(snapshot,draft,{profile,returnFromSpecialMode:true});
   });},
@@ -100,7 +114,7 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    if(!draft.changes.length)throw new Error('Propuesta vacía: revisa la biblioteca o los límites');
    const entities=new Map(snapshot.entities.map(r=>[`${r.collection}/${r.id}`,r.value]));
    const pending=new Map();const stage=(collection,record)=>{pending.set(`${collection}/${record.id}`,put(collection,record));entities.set(`${collection}/${record.id}`,record);};
-   const sessionIds=new Set(plan.sessionIds);let visibleDates=null;
+   const sessionIds=new Set(plan.sessionIds),modeOwned=new Set(plan.specialMode?.sessionIds??[]);let visibleDates=null;
    const recommendable=library.recommendable();
    for(const change of draft.changes){
     if(change.type==='replace-days'){
@@ -108,12 +122,12 @@ export function createPlanningService({ownerId,transact,currentState,library,new
      for(const [index,day]of change.days.entries()){
       const existing=[...sessionIds].map(sid=>entities.get(`workoutSessions/${sid}`)).filter(s=>s?.date===day.date);
       if(existing.some(s=>['completed','in-progress'].includes(s.status)))continue;
-      for(const ex of day.exercises)if(!recommendable.some(e=>e.id===ex.id&&(!draft.profile||compatible(e,draft.profile))&&(!(draft.specialMode||draft.returnFromSpecialMode)||contextualVideo(e,draft.specialMode?.place??draft.profile?.place,null,ex.video?.id,draft.profile??{}))))throw new Error('Vídeo o ejercicio ya no disponible: recalcular propuesta');
+      for(const ex of day.exercises)if(!recommendable.some(e=>e.id===ex.id&&(!draft.profile||compatible(e,draft.profile))&&(!(draft.specialMode||draft.returnFromSpecialMode)||(()=>{const v=contextualVideo(e,draft.specialMode?.place??draft.profile?.place,null,ex.video?.id,draft.profile??{});return v&&videoIdentity(v)===ex.video?.assetIdentity;})())))throw new Error('Vídeo o ejercicio ya no disponible: recalcular propuesta');
       const sid=`${draft.id}:session:${index}`;const clean=duplicateRoutine({id:'preview',days:[day]},sid).days[0];
       const material=projectDay({...clean,_sessionId:sid},ownerId,sid,change.place,'local');
       material.session.planRevision=plan.revision+1;stage('workoutSessions',material.session);
       for(const set of material.sets)stage('workoutSets',set);
-      for(const old of existing)sessionIds.delete(old.id);sessionIds.add(sid);
+      for(const old of existing){sessionIds.delete(old.id);modeOwned.delete(old.id);}sessionIds.add(sid);if(draft.specialMode)modeOwned.add(sid);
      }
     }else if(change.type==='move'||change.type==='status'){
      const session=entities.get(`workoutSessions/${change.sessionId}`);
@@ -125,7 +139,9 @@ export function createPlanningService({ownerId,transact,currentState,library,new
       // An empty calendar day at the destination is replaced, not overlapped.
       for(const sid of sessionIds){const other=entities.get(`workoutSessions/${sid}`);if(sid!==session.id&&other.date===change.date&&other.status==='rest')sessionIds.delete(sid);}
      }
-     stage('workoutSessions',{...session,...(change.type==='move'?{date:change.date}:{status:change.status}),planRevision:plan.revision+1});
+     stage('workoutSessions',{...session,...(change.type==='move'?{date:change.date}:{status:change.status}),planRevision:plan.revision+1});if(draft.specialMode)modeOwned.add(session.id);else if(!draft.returnFromSpecialMode)modeOwned.delete(session.id);
+    }else if(change.type==='mode-end'&&draft.returnFromSpecialMode){
+     // Explicitly end the mode even when no owned sessions need changes.
     }else if(change.type==='progression'){
      if(!recommendable.some(e=>e.id===change.exerciseId))throw new Error('Ejercicio sin vídeo vigente');
      let count=0;
@@ -138,7 +154,8 @@ export function createPlanningService({ownerId,transact,currentState,library,new
      if(!count)throw new Error('No hay series pendientes compatibles para progresión');
     }else throw new Error('Tipo de cambio no permitido');
    }
-   const approvedPlan={...plan,sessionIds:[...sessionIds],...(draft.specialMode?{specialMode:{...draft.specialMode,horizonEnd:[draft.specialMode.end,plan.specialMode?.horizonEnd??plan.specialMode?.end??draft.specialMode.end].sort().at(-1),originalSessionIds:draft.originalSessionIds}}:{})};stage('plans',approvedPlan);
+   const priorMode=plan.specialMode?{...plan.specialMode,sessionIds:[...modeOwned]}:undefined;
+   const approvedPlan={...plan,sessionIds:[...sessionIds],...(priorMode?{specialMode:priorMode}:{}),...(draft.specialMode?{specialMode:{...draft.specialMode,horizonEnd:[draft.specialMode.end,plan.specialMode?.horizonEnd??plan.specialMode?.end??draft.specialMode.end].sort().at(-1),intervals:[...(plan.specialMode?.intervals??[]),{start:draft.specialMode.start,end:draft.specialMode.end}],sessionIds:[...modeOwned],originalSessionIds:draft.originalSessionIds}}:{})};stage('plans',approvedPlan);
    if(draft.returnFromSpecialMode)delete approvedPlan.specialMode;
    const view=get(snapshot,'appStates','current');
    if(!view)throw new Error('Primero guarda el estado de la aplicación');

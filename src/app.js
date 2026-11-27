@@ -2,7 +2,9 @@ import {mountBody} from './views/body.js';
 import {mountProgress} from './views/progress.js';
 import {createShell} from './views/shell.js';
 import {destinations} from './navigation.js';
-import {authorizedMediaUrl,validateReviewedVideo} from './exercises/videos.js';
+import {authorizedMediaUrl,validateReviewedVideo,videoIdentity} from './exercises/videos.js';
+import {contextualVideo} from './body/wildcards.js';
+import {compatible} from './planning/planner.js';
 import {workoutControls,restModal,historicalEditor} from './views/workout.js';
 import {remainingRest,reviewRest} from './workouts/timers.js';
 import {mountPlan} from './views/plan.js';
@@ -271,7 +273,10 @@ export function mountApp(root, services = {}) {
       const e = day().exercises[modal.index]; const info = catalogue.find?.(c => c.id === e.id) || e;
       const canonicalId=persistence?.library?.resolveExerciseId(e.id);
       const current=persistence?.library?.recommendable().find(ex=>ex.id===canonicalId);
-      const playable=current?.videos.find(video=>{try{return video.reviewStatus==='validated'&&authorizedMediaUrl(video.url)&&!!validateReviewedVideo(video);}catch{return false;}});
+      const context=e.video?.context;
+      const limits=context?{equipment:context.equipment??[],restrictions:[...new Set([...(context.restrictions??[]),...(state.profile.restrictions??[])])]}:null;
+      const exact=context&&current&&compatible(current,limits)?contextualVideo(current,context.place,null,e.video.id,limits):null;
+      const playable=context?(exact&&videoIdentity(exact)===e.video.assetIdentity?exact:null):current?.videos.find(video=>{try{return video.reviewStatus==='validated'&&authorizedMediaUrl(video.url)&&!!validateReviewedVideo(video);}catch{return false;}});
       const sessionVideo=playable?`<video data-session-video controls playsinline preload="none" src="${esc(playable.url)}" aria-label="${esc(e.name)}"></video><p data-session-video-error role="status" hidden></p><p>Vídeo validado manualmente · ${esc(playable.source)}</p>`:'';
       const tags = info.tags || e.tags || []; const muscles = info.muscles || e.muscles || [];
       // Legacy snapshot URLs carry no review evidence. Open the canonical

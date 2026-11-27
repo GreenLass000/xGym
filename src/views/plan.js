@@ -15,7 +15,7 @@ export function comparison(preview,sessions){
  for(const change of preview.changes){
   if(change.type==='replace-days'){
    const dates=change.days.map(d=>d.date).sort(),start=dates[0],end=dates.at(-1);
-   sessions.filter(s=>s.date>=start&&s.date<=end).forEach(s=>affected.add(s.id));
+   const changedDates=new Set(dates);sessions.filter(s=>changedDates.has(s.date)).forEach(s=>affected.add(s.id));
    after.push(...change.days.map(d=>({...d,place:d.preserved?d.place:change.place})));
    messages.push(`Rango afectado: ${start} — ${end}`);
   }else if(change.type==='move'||change.type==='status'){

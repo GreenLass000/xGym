@@ -26,3 +26,30 @@ export async function bodyStorageScenario(){
   return 'body: real UI / IndexedDB / alarm / outcome / mode preview and approval / backup';
  }finally{app?.destroy();service.close();root.remove();db.close();indexedDB.deleteDatabase(name);}
 }
+
+export async function contextualPlaybackScenario(){
+ const name='body-video-'+crypto.randomUUID();let db=await openDatabase({name});let service=await createAppPersistence({db,legacyStorage:{getItem:k=>k==='xgym-prototype-v1'?JSON.stringify(legacyFixture()):null}});const owner=service.ownerId;const root=document.createElement('div');document.body.append(root);let app;
+ const candidates=['gym','hotel'].map(place=>({id:place,sourceKey:`local:/exercises/${place}.mp4`,url:`/exercises/${place}.mp4`,contentHash:`synthetic-${place}`,metadata:{exerciseId:'shared',name:'Demo',pattern:'demo',primaryMuscles:['demo'],equipment:[],places:[place]}}));
+ try{
+  await service.save(service.initialState);const {videos}=await service.library.load(candidates);for(const video of videos)await service.library.reviewVideo(video.id,'validated',evidence(video,owner));
+  const proposals=await service.planning.proposeSpecialModes({name:'viaje',start:'2026-11-16',end:'2026-11-22',place:'hotel',equipment:[],minutes:30,days:2});const p=proposals.find(x=>x.changes.some(c=>c.days?.some(d=>d.exercises.length)));check(p,'hotel proposal missing');await service.planning.approveProposal(owner,p.id,p.baseRevision);
+  service.close();db=await openDatabase({name});service=await createAppPersistence({db,legacyStorage:{getItem:()=>null}});await service.library.load(candidates);
+  app=mountApp(root,{persistence:service,now:()=>Date.parse('2026-11-16T12:00:00Z'),fetch:async()=>({ok:true,json:async()=>candidates})});await wait(()=>root.querySelector('[data-save-status]')?.dataset.saveStatus==='confirmed','saved startup');
+  root.querySelector('.sidebar [data-view="session"]').click();await wait(()=>root.querySelector('[data-action="detail"]'),'exercise detail button');root.querySelector('[data-action="detail"]').click();
+  check(root.querySelector('[data-session-video]')?.getAttribute('src')==='/exercises/hotel.mp4','session did not open reviewed hotel asset');
+  root.querySelector('[data-action="close"]').click();const hotel=(await service.library.load(candidates)).videos.find(v=>v.sourceKey==='local:/exercises/hotel.mp4');await service.library.reviewVideo(hotel.id,'unavailable',{...evidence(hotel,owner),expectedRevision:hotel.reviewRevision});
+  root.querySelector('[data-action="detail"]').click();check(!root.querySelector('[data-session-video]'),'session substituted another reviewed video after hotel became unavailable');check(root.textContent.includes('Vídeo pendiente'),'missing honest unavailable message');
+  return 'contextual playback exact hotel asset / unavailable without substitution';
+ }finally{app?.destroy();service.close();root.remove();db.close();indexedDB.deleteDatabase(name);}
+}
+
+export async function disjointModeScenario(){
+ const name='body-disjoint-'+crypto.randomUUID(),db=await openDatabase({name});const service=await createAppPersistence({db,legacyStorage:{getItem:k=>k==='xgym-prototype-v1'?JSON.stringify(legacyFixture()):null}});
+ try{await service.save(service.initialState);const {videos}=await service.library.load(entries);for(const video of videos)await service.library.reviewVideo(video.id,'validated',evidence(video,service.ownerId));
+  const mode={name:'viaje',place:'gym',equipment:['rack'],minutes:30,days:3};const [first]=await service.planning.proposeSpecialModes({...mode,start:'2026-11-01',end:'2026-11-07'});await service.planning.approveProposal(service.ownerId,first.id,0);
+  const current=service.planning.currentState().profile;const normal=await service.planning.proposeWeek({...current,place:'gym',equipment:['rack'],restrictions:[],days:3,minutes:30},'2026-11-23');await service.planning.approveProposal(service.ownerId,normal.id,1);
+  const before=(await service.planning.load()).sessions.filter(s=>s.date>='2026-11-23'&&s.date<='2026-11-29'&&s.status==='scheduled');check(before.length>0,'no ordinary gap session');
+  const [second]=await service.planning.proposeSpecialModes({...mode,start:'2026-12-01',end:'2026-12-12'});await service.planning.approveProposal(service.ownerId,second.id,2);const back=await service.planning.proposeModeReturn('2026-11-10');await service.planning.approveProposal(service.ownerId,back.id,3);
+  const after=await service.planning.load();for(const s of before)check(after.sessions.some(x=>x.id===s.id&&x.status==='scheduled'),'ordinary gap session changed');return 'disjoint modes preserve unrelated approved gap sessions in real IndexedDB';
+ }finally{service.close();db.close();indexedDB.deleteDatabase(name);}
+}

@@ -151,3 +151,26 @@ test('mode approval rechecks context and identity of the exact video shown in th
  assert.ok(preview.changes[0].days.some(d=>d.exercises.length));for(const ex of available)for(const source of ex.sources)source.metadata.places=['home'];
  await assert.rejects(()=>service.approveProposal('local:test',preview.id,0),/Vídeo|disponible/);
 });
+
+test('return between disjoint modes preserves unrelated approved sessions in the gap',async()=>{
+ const {service}=fixture();const mode={name:'viaje',place:'gym',equipment:['rack'],minutes:30,days:3};
+ const [first]=await service.proposeSpecialModes({...mode,start:'2026-11-01',end:'2026-11-07'});await service.approveProposal('local:test',first.id,0);
+ const normal=await service.proposeWeek({...profile,days:3},'2026-11-23');await service.approveProposal('local:test',normal.id,1);
+ const before=await service.load();const unrelated=before.sessions.filter(s=>s.date>='2026-11-23'&&s.date<='2026-11-29'&&s.status==='scheduled');assert.ok(unrelated.length);
+ const [second]=await service.proposeSpecialModes({...mode,start:'2026-12-01',end:'2026-12-12'});await service.approveProposal('local:test',second.id,2);
+ const back=await service.proposeModeReturn('2026-11-10');await service.approveProposal('local:test',back.id,3);
+ const after=await service.load();for(const session of unrelated){const actual=after.sessions.find(s=>s.id===session.id);assert.ok(actual);assert.equal(actual.status,'scheduled');}
+});
+
+test('return preview preserves ordinary approved work in its first week',async()=>{
+ const {service}=fixture();const mode={name:'viaje',place:'gym',equipment:['rack'],minutes:30,days:3};const [first]=await service.proposeSpecialModes({...mode,start:'2026-11-01',end:'2026-11-07'});await service.approveProposal('local:test',first.id,0);
+ const normal=await service.proposeWeek({...profile,days:3},'2026-11-23');await service.approveProposal('local:test',normal.id,1);const before=await service.load();const ordinary=before.sessions.filter(s=>s.date>='2026-11-23'&&s.date<='2026-11-29');
+ const [second]=await service.proposeSpecialModes({...mode,start:'2026-12-01',end:'2026-12-12'});await service.approveProposal('local:test',second.id,2);const back=await service.proposeModeReturn('2026-11-23');await service.approveProposal('local:test',back.id,3);
+ const after=await service.load();for(const s of ordinary)assert.deepEqual(after.sessions.find(x=>x.id===s.id),s);
+});
+
+test('contextual approval rejects a replaced asset even if the same video ID was freshly reviewed',async()=>{
+ const {reviewVideo}=await import('../src/exercises/videos.js');const {evidence}=await import('./fixtures/planning.js');const available=exercises();const {service}=fixture(legacyFixture(),()=>available);const [preview]=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'gym',equipment:['rack'],minutes:30,days:2});
+ for(const ex of available){const video={...ex.videos[0],contentHash:'changed'};ex.sources[0].contentHash='changed';ex.videos=[reviewVideo(video.id,'validated',evidence(video))];}
+ await assert.rejects(()=>service.approveProposal('local:test',preview.id,0),/Vídeo|disponible/);
+});
