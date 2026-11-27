@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+test('metrics count only performed current referenced sets and preserve unknown load', async () => {
+ const module = await import('../src/stats/metrics.js').catch(() => null);
+ assert.ok(module, 'metrics service must exist');
+ const sessions=[{id:'s',revision:2,date:'2026-01-02',origin:'harbiz',status:'completed',setIds:['a','b','c','d','e']}];
+ const sets=['a','b','c'].map(id=>({id,sessionId:'s',exerciseId:'press',completed:true,actual:{reps:10,kg:20}}));
+ sets.push({id:'d',sessionId:'s',exerciseId:'press',completed:false,actual:{reps:10,kg:20}},{id:'e',sessionId:'s',exerciseId:'body',completed:true,actual:{reps:10,kg:null}},{id:'old',sessionId:'s',exerciseId:'press',completed:true,actual:{reps:10,kg:20}});
+ const result=module.computeMetrics(sessions,sets,{start:'2026-01-01',end:'2026-01-31'});
+ assert.equal(result.volumeKg,600); assert.equal(result.performedSets,4); assert.equal(result.unknownLoadSets,1);
+});
+
+test('unknown, zero, corrected revisions and incomparable repetitions stay distinct', async()=>{
+ const {computeMetrics}=await import('../src/stats/metrics.js');
+ const sessions=[{id:'s',revision:1,date:'2026-01-01',origin:'local',status:'completed',setIds:['old']},{id:'s',revision:2,date:'2026-01-02',origin:'local',status:'completed',setIds:['new','zero']},{id:'t',revision:1,date:'2026-01-03',origin:'local',status:'completed',setIds:['other']}];
+ const sets=[{id:'old',sessionId:'s',exerciseId:'a',completed:true,actual:{reps:10,kg:100}},{id:'new',sessionId:'s',exerciseId:'a',completed:true,actual:{reps:10,kg:null}},{id:'zero',sessionId:'s',exerciseId:'a',completed:true,actual:{reps:10,kg:0}},{id:'other',sessionId:'t',exerciseId:'a',completed:true,actual:{reps:8,kg:30}}];
+ const m=computeMetrics(sessions,sets,{start:'2026-01-01',end:'2026-01-31'});
+ assert.equal(m.volumeKg,240);assert.equal(m.unknownLoadSets,1);assert.deepEqual(m.records.map(r=>[r.reps,r.kg]),[[10,0],[8,30]]);
+ assert.equal(computeMetrics([],[],{start:'2026-01-01',end:'2026-01-31'}).volumeKg,null);
+});
+
+test('CSV exports source text safely and preserves zero and null',async()=>{
+ const {serializeReport}=await import('../src/stats/reports.js');
+ const csv=await serializeReport({rows:[{name:'=SUM(1,1)',zero:0,unknown:null,origin:'harbiz'}]},'csv').text();
+ assert.match(csv,/'=SUM\(1,1\)/);assert.match(csv,/,0,,harbiz/);
+});
+
+test('achievements respect independent settings and do not penalize a rest or a return',async()=>{
+ const {computeAchievements}=await import('../src/stats/gamification.js');
+ const sessions=[{date:'2026-01-01',status:'completed'},{date:'2026-01-02',status:'rest'},{date:'2026-02-01',status:'completed'}];
+ assert.deepEqual(computeAchievements(sessions,{streaks:false,messages:false,points:false,rewards:false,badges:false,challenges:false}),[]);
+ const a=computeAchievements(sessions,{messages:true,points:true});
+ assert.ok(a.some(x=>x.kind==='points'&&x.value===2));assert.ok(a.some(x=>x.kind==='messages'&&/regreso/i.test(x.label)));
+});
+
+test('progress view presents textual data and keeps provenance and missing values visible',async()=>{
+ const {progressMarkup}=await import('../src/views/progress.js');
+ const html=progressMarkup({metrics:{range:{start:'2026-01-01',end:'2026-01-31'},volumeKg:null,performedSets:null,unknownLoadSets:1,daily:[],records:[],muscles:[],sessions:[],assumption:'Distribución no estimada'},settings:{},group:'week'});
+ assert.match(html,/Sin datos/);assert.match(html,/origen/i);assert.match(html,/correlación no equivale a causalidad/i);assert.match(html,/Distribución no estimada/);
+});
+
+test('Progress entry point loads canonical data and preserves history navigation',async()=>{
+ const {JSDOM}=await import('jsdom');const {mountApp}=await import('../src/app.js');
+ const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'});const root=dom.window.document.querySelector('#app');
+ const profile={name:'Test',days:3,minutes:45,place:'gym',goal:'strength'}; const {createWeek}=await import('./fixtures/legacy-engine.js'); const state={profile,week:createWeek(profile,'2026-01-05'),history:[],selectedDay:0}; dom.window.scrollTo=()=>{};
+ const persistence={initialState:state,ownerId:'o',save:async()=>{},stats:{load:async()=>({sessions:[],sets:[],catalogue:[],settings:{}}),save:async(_o,s)=>s}};
+ const app=mountApp(root,{persistence,now:()=>Date.parse('2026-01-10T12:00:00Z')});
+ root.querySelector('[data-view="progress"]').click();await new Promise(resolve=>setTimeout(resolve,20));
+ assert.ok(root.querySelector('[data-stats-form]'));assert.match(root.textContent,/Tu recorrido/);app.destroy();dom.window.close();
+});
+
+test('reports exclude private pain and export sourced quantitative daily data',async()=>{
+ const {buildReport}=await import('../src/stats/reports.js'); const metrics={range:{start:'2026-01-01',end:'2026-01-31'},assumption:'primary only',sessions:[{date:'2026-01-01',origin:'harbiz',pain:'private'}],daily:[{date:'2026-01-01',origins:['harbiz'],sets:2,volumeKg:600}]};
+ const json=await buildReport('o',metrics.range,'json',metrics).text();assert.doesNotMatch(json,/private/);assert.match(json,/600/);
+ const csv=await buildReport('o',metrics.range,'csv',metrics).text();assert.match(csv,/600/);assert.match(csv,/harbiz/);assert.doesNotMatch(csv,/private/);
+});
+
+test('activity groups weekly and monthly without merging sources or unknown volume',async()=>{
+ const {groupActivity}=await import('../src/stats/metrics.js');const daily=[{date:'2026-01-05',origins:['local'],sets:1,volumeKg:0},{date:'2026-01-06',origins:['harbiz'],sets:1,volumeKg:null},{date:'2026-01-07',origins:['local'],sets:1,volumeKg:200}];
+ assert.deepEqual(groupActivity(daily,'week'),[{interval:'2026-01-05',origin:'local',sets:2,volumeKg:200},{interval:'2026-01-05',origin:'harbiz',sets:1,volumeKg:null}]);
+ assert.equal(groupActivity(daily,'month')[0].interval,'2026-01');
+});
+
+test('muscle map shows front and back and leaves unmapped labels in text',async()=>{
+ const {muscleMap}=await import('../src/views/progress.js'); const html=muscleMap([{muscle:'pecho',sets:3,frequency:2,origins:['local']},{muscle:'zona desconocida',sets:1,frequency:1,origins:['harbiz']}]);
+ assert.match(html,/Frente/);assert.match(html,/Espalda/);assert.match(html,/pecho.*3 series/i);assert.match(html,/zona desconocida/);
+});
+
+test('stats preferences are owner-scoped, durable through a new service and preserve other extensions',async()=>{
+ const {createStatsService}=await import('../src/stats/metrics.js');let record={id:'current',ownerId:'o',revision:1,extensions:{navigation:{theme:'dark'}}};
+ const transact=async builder=>{const tx=builder({entities:[{collection:'appStates',value:record}]});if(tx.changes.length)record={...tx.changes[0].record,revision:record.revision+1};return tx.result([]);};
+ const service=createStatsService({ownerId:'o',transact});assert.throws(()=>service.save('other',{}),/Owner/);await service.save('o',{group:'month',widgets:['activity']});
+ const reopened=createStatsService({ownerId:'o',transact});assert.deepEqual((await reopened.load()).settings,{group:'month',widgets:['activity']});assert.equal(record.extensions.navigation.theme,'dark');
+});
+
+test('progress controls save grouping, widgets and motivation independently',async()=>{
+ const {JSDOM}=await import('jsdom');const {mountProgress}=await import('../src/views/progress.js');const dom=new JSDOM('<div id="root"></div>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('#root');let saved;
+ const view=mountProgress(root,{ownerId:'o',stats:{load:async()=>({sessions:[],sets:[],catalogue:[],settings:{}}),save:async(_owner,s)=>{saved=s;return s;}}});await new Promise(resolve=>setTimeout(resolve,0));
+ root.querySelector('[name=group]').value='month';root.querySelector('[name=points]').checked=true;root.querySelector('[name=messages]').checked=false;root.querySelector('[name=widget][value=pain]').checked=false;root.querySelector('form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await new Promise(resolve=>setTimeout(resolve,0));
+ assert.equal(saved.group,'month');assert.equal(saved.motivation.points,true);assert.equal(saved.motivation.messages,false);assert.ok(!saved.widgets.includes('pain'));view.destroy();dom.window.close();
+});
+
+test('malformed restored dashboard preferences fall back safely and bad writes are rejected',async()=>{
+ const {createStatsService}=await import('../src/stats/metrics.js');let record={id:'current',ownerId:'o',revision:1,extensions:{stats:{widgets:'broken',group:'<bad>'}}};const transact=async builder=>{const tx=builder({entities:[{collection:'appStates',value:record}]});return tx.result([]);};const service=createStatsService({ownerId:'o',transact});
+ const loaded=await service.load();assert.deepEqual(loaded.settings,{});await assert.rejects(async()=>service.save('o',{start:'2026-02-30',end:'2026-01-01',group:'week',origin:'all',widgets:[],motivation:{}}));
+});
+
+test('bodyweight sets are identified only by explicit equipment evidence and do not fabricate load',async()=>{
+ const {computeMetrics}=await import('../src/stats/metrics.js');const sessions=[{id:'s',date:'2026-01-01',status:'completed',origin:'local',setIds:['a','b']}],sets=[{id:'a',sessionId:'s',exerciseId:'body',completed:true,actual:{reps:10,kg:null}},{id:'b',sessionId:'s',exerciseId:'unknown',completed:true,actual:{reps:10,kg:null}}];
+ const m=computeMetrics(sessions,{sets,catalogue:[{id:'body',equipment:['bodyweight']}]},{start:'2026-01-01',end:'2026-01-31'});assert.equal(m.bodyweightSets,1);assert.equal(m.volumeKg,null);
+});
+
+test('exports omit private owner identity by default',async()=>{const {buildReport}=await import('../src/stats/reports.js');const blob=buildReport('private-owner',{start:'2026-01-01',end:'2026-01-31'},'json',{daily:[],sessions:[],assumption:'none'});assert.doesNotMatch(await blob.text(),/private-owner/);});
+
+test('canonical activity remains available when public catalogue fails',async()=>{const {createStatsService}=await import('../src/stats/metrics.js');const service=createStatsService({ownerId:'o',library:{load:async()=>{throw new Error('unavailable');}},transact:async builder=>builder({entities:[{collection:'workoutSessions',value:{id:'s',ownerId:'o'}}]}).result([])});const data=await service.load();assert.equal(data.sessions.length,1);assert.deepEqual(data.catalogue,[]);assert.equal(data.catalogueUnavailable,true);});
+
+test('comparisons use same exact exercise and repetitions within selected interval',async()=>{
+ const {computeMetrics}=await import('../src/stats/metrics.js');const sessions=[{id:'a',date:'2026-01-01',origin:'local',status:'completed',setIds:['1','2','3']},{id:'b',date:'2026-01-08',origin:'local',status:'completed',setIds:['4','5']}],sets=[{id:'1',sessionId:'a',exerciseId:'press',completed:true,actual:{reps:10,kg:20}},{id:'2',sessionId:'a',exerciseId:'press',completed:true,actual:{reps:8,kg:25}},{id:'3',sessionId:'a',exerciseId:'variant',completed:true,actual:{reps:10,kg:50}},{id:'4',sessionId:'b',exerciseId:'press',completed:true,actual:{reps:10,kg:22}},{id:'5',sessionId:'b',exerciseId:'press',completed:true,actual:{reps:8,kg:25}}];const m=computeMetrics(sessions,sets,{start:'2026-01-01',end:'2026-01-31'});assert.deepEqual(m.comparisons.map(c=>[c.exerciseId,c.reps,c.fromKg,c.toKg]),[['press',10,20,22],['press',8,25,25]]);
+ assert.equal(computeMetrics(sessions,sets,{start:'2026-01-08',end:'2026-01-31'}).comparisons.length,0);
+});

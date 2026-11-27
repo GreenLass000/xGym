@@ -1,3 +1,4 @@
+import {mountProgress} from './views/progress.js';
 import {createShell} from './views/shell.js';
 import {destinations} from './navigation.js';
 import {authorizedMediaUrl,validateReviewedVideo} from './exercises/videos.js';
@@ -44,6 +45,7 @@ export function mountApp(root, services = {}) {
   let destroyed = false;
   let library = null;
   let planningView = null;
+  let statsView = null;
   let showPlan = false;
   const planningContext={};
   let libraryExerciseId = null;
@@ -211,6 +213,7 @@ export function mountApp(root, services = {}) {
     const focused=captureFocus();
     library?.destroy(); library = null;
     planningView?.destroy(); planningView = null;
+    statsView?.destroy(); statsView = null;
     root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Favoritos" data-favorite-tabs>${nav()}</nav><div class="sidebar-explore-label">EXPLORAR</div><nav aria-label="Otros destinos">${nav(true)}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small data-save-status="${saveStatus}">${saveLabel()}</small></div></div></div></aside><main class="main" id="main-content" tabindex="-1"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> <span data-save-status="${saveStatus}">${saveLabel()}</span></span></div>${recoveryNotice()}${shell.toolbar()}${view === 'week' ? (showPlan && persistence?.planning ? '<section id="planning-view"></section>' : weekView()) : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `${heading('CADA MOVIMIENTO CUENTA', 'Tu biblioteca.<br><span>Todos tus ejercicios.</span>', 'Vídeos, descripciones y etiquetas en un mismo lugar.')}<section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : view === 'profile' ? profileView() : shell.view(view)}<footer class="footnote">XGYM · PLANIFICACIÓN LOCAL <span>Datos locales · Sin cuenta ni sincronización${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
     if (toastElement) root.append(toastElement);
     if (view === 'week' && showPlan && persistence?.planning) planningView=mountPlan(root.querySelector('#planning-view'),{
@@ -218,6 +221,7 @@ export function mountApp(root, services = {}) {
       onState:(updated,options={})=>{if(destroyed)return;state=normalizeState(updated);if(options.close)showPlan=false;saveStatus='confirmed';render();},
       onSession:updated=>{if(destroyed)return;sessionOrigin='plan';state=normalizeState(updated);view='session';showPlan=false;saveStatus='confirmed';render();},
     });
+    if (view === 'progress' && persistence?.stats) statsView=mountProgress(root.querySelector('#stats-view'),{stats:persistence.stats,ownerId:persistence.ownerId,fetcher:services.fetch ?? window.fetch?.bind(window),onSaved:()=>{if(workouts)state=normalizeState(workouts.currentState());}});
     if (view === 'library') library = mountLibrary(root.querySelector('#video-library'), {fetch: services.fetch, library:services.library ?? persistence?.library, exerciseId:libraryExerciseId});
     if (modal) { const dialog = root.querySelector('dialog'); dialog.showModal(); dialog.querySelector('button, input, select')?.focus(); }
     restoreFocus(focused);repaintClock();shell.paintOffline();
@@ -242,7 +246,7 @@ export function mountApp(root, services = {}) {
     const history = state.history;
     const series = history.reduce((n, d) => n + doneCount(d), 0);
     const minutes = Math.round(history.reduce((n, d) => n + (d.elapsed || 0), 0) / 60);
-    return `${heading('MIRA TODO LO QUE SUMA', 'Tu constancia<br><span>deja huella.</span>', 'Tu historial real, una sesión a la vez.')}<section class="stat-grid"><article><span class="mini-label">SESIONES COMPLETADAS</span><strong>${history.length}<i>↗</i></strong><p>Cada una cuenta.</p></article><article><span class="mini-label">SERIES REGISTRADAS</span><strong>${series}</strong><p>Trabajo que se queda contigo.</p></article><article><span class="mini-label">MINUTOS ENTRENANDO</span><strong>${minutes}</strong><p>Tiempo que te dedicas.${history.some(d=>d.origin==='harbiz')?' Hay sesiones importadas sin duración informada.':''}</p></article></section><div class="section-title history-heading"><h2>Tu recorrido</h2><span class="demo-tag">GUARDADO LOCAL</span></div>${history.length ? `<section class="history-list">${[...history].reverse().map((d, i) => `<button class="history-row" data-action="history" data-index="${history.length - 1 - i}"><span class="history-check">${icon('check')}</span><div><strong>${esc(d.title)}</strong><small>${fmtDate(d.date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${esc(d.origin??'local')}</small></div><span>${doneCount(d)} series <small>${d.origin==='harbiz'?'duración sin informar':clock(d.elapsed || 0)+' min'}</small></span>${icon('arrow')}</button>`).join('')}</section>` : `<section class="empty-state"><div class="empty-icon">${icon('progress')}</div><h2>Tu primera marca está por llegar.</h2><p>Termina una sesión para empezar a ver tu recorrido aquí.</p><button class="button button-dark" data-action="navigate" data-view="week">Ir a mi semana ${icon('arrow')}</button></section>`}<div class="soft-note">Las sugerencias locales usan carga, repeticiones y frecuencia muscular objetivas. Requieren aprobación; no usan sueño, esfuerzo ni molestias y no cuentan con validación clínica.</div>`;
+    return `${heading('MIRA TODO LO QUE SUMA', 'Tu constancia<br><span>deja huella.</span>', 'Tu historial real, una sesión a la vez.')}${persistence?.stats ? '<div id="stats-view"></div>' : `<section class="stat-grid"><article><span class="mini-label">SESIONES COMPLETADAS</span><strong>${history.length}<i>↗</i></strong><p>Cada una cuenta.</p></article><article><span class="mini-label">SERIES REGISTRADAS</span><strong>${series}</strong><p>Trabajo que se queda contigo.</p></article><article><span class="mini-label">MINUTOS ENTRENANDO</span><strong>${minutes}</strong><p>Tiempo que te dedicas.${history.some(d=>d.origin==='harbiz')?' Hay sesiones importadas sin duración informada.':''}</p></article></section>`}<div class="section-title history-heading"><h2>Tu recorrido</h2><span class="demo-tag">GUARDADO LOCAL</span></div>${history.length ? `<section class="history-list">${[...history].reverse().map((d, i) => `<button class="history-row" data-action="history" data-index="${history.length - 1 - i}"><span class="history-check">${icon('check')}</span><div><strong>${esc(d.title)}</strong><small>${fmtDate(d.date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${esc(d.origin??'local')}</small></div><span>${doneCount(d)} series <small>${d.origin==='harbiz'?'duración sin informar':clock(d.elapsed || 0)+' min'}</small></span>${icon('arrow')}</button>`).join('')}</section>` : `<section class="empty-state"><div class="empty-icon">${icon('progress')}</div><h2>Tu primera marca está por llegar.</h2><p>Termina una sesión para empezar a ver tu recorrido aquí.</p><button class="button button-dark" data-action="navigate" data-view="week">Ir a mi semana ${icon('arrow')}</button></section>`}<div class="soft-note">Las sugerencias locales usan carga, repeticiones y frecuencia muscular objetivas. Requieren aprobación; no usan sueño, esfuerzo ni molestias y no cuentan con validación clínica.</div>`;
   }
   function profileView() {
     const p = state.profile;
@@ -413,6 +417,7 @@ export function mountApp(root, services = {}) {
     if (destroyed) return;
     destroyed = true;
     shell?.destroy();
+    statsView?.destroy(); statsView = null;
     library?.destroy(); library = null;
     planningView?.destroy(); planningView = null;
     for (const remove of listeners) remove();

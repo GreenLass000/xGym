@@ -64,3 +64,12 @@
 @media(max-width:650px){.workout-controls{padding:12px}.workout-day-nav{display:grid;grid-template-columns:1fr 1fr}.workout-day-nav [data-action=workout-back]{grid-column:1/-1;grid-row:2}.workout-controls button{white-space:normal}.rest-actions{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:6px}.rest-actions .button{padding:10px 6px;font-size:11px}.rest-clock{font-size:56px}}
 
 .set-prescription{font-size:12px;line-height:1.5;padding:10px 0 4px;color:var(--ink);border-top:1px solid var(--line);margin-top:10px;overflow-wrap:anywhere}
+
+/* Progress controls and accessible data tables */
+#stats-view section { margin-block: 1.5rem; }
+#stats-view form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+#stats-view fieldset { flex-basis: 100%; border: 1px solid var(--border, #d5cfe1); border-radius: .75rem; padding: 1rem; }
+#stats-view fieldset label { display: inline-flex; align-items: center; min-height: 44px; margin-right: 1rem; }
+#stats-view button, #stats-view input, #stats-view select { min-height: 44px; }
+#stats-view table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; }
+#stats-view th, #stats-view td { padding: .6rem; text-align: left; border-bottom: 1px solid var(--border, #d5cfe1); }
