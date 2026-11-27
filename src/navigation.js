@@ -23,7 +23,7 @@ export function searchRecords(ownerId,query,{sessions=[],routines=[],exercises=[
 export function createNavigationService({ownerId,transact,library}){
  const check=owner=>{if(owner!==ownerId)throw new Error('Owner mismatch');};
  const rows=(snapshot,collection)=>snapshot.entities.filter(r=>r.collection===collection&&!r.value.deletedAt&&(!r.value.ownerId||r.value.ownerId===ownerId)).map(r=>r.value);
- const visibleSessions=snapshot=>{const sessions=rows(snapshot,'workoutSessions'),plan=rows(snapshot,'plans').find(p=>p.id==='current');if(!plan)return sessions;const ids=new Set(plan.sessionIds);return sessions.filter(s=>!s.displayPlaceholder&&(ids.has(s.id)||['completed','in-progress'].includes(s.status)||s.readOnlySource||s.origin==='harbiz'));};
+ const visibleSessions=snapshot=>{const sessions=rows(snapshot,'workoutSessions').filter(s=>!s.displayPlaceholder),plan=rows(snapshot,'plans').find(p=>p.id==='current');if(!plan)return sessions;const ids=new Set(plan.sessionIds);return sessions.filter(s=>!s.displayPlaceholder&&(ids.has(s.id)||['completed','in-progress'].includes(s.status)||s.readOnlySource||s.origin==='harbiz'));};
  const read=record=>{const saved=record?.extensions?.navigation;const theme=saved?.theme??'light';if(!['light','dark'].includes(theme))throw new Error('Tema no válido');return {layout:validateLayout(saved?.layout??defaultLayout()),theme};};
  const update=async(owner,patch)=>{check(owner);return transact(snapshot=>{
   const record=rows(snapshot,'appStates').find(r=>r.id==='current');if(!record)throw new Error('Vista local no disponible');

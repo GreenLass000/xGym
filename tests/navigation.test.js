@@ -58,3 +58,9 @@ test('navigation excludes superseded pending sessions while retaining completed 
  const nav=createNavigationService({ownerId,transact:async build=>{const tx=build({entities});return tx.result([]);}});
  assert.deepEqual((await nav.readSessions()).map(s=>s.id),['new','done']);assert.deepEqual((await nav.searchAll(ownerId,'Fuerza')).map(s=>s.id),['new','done']);await assert.rejects(nav.selectSession(ownerId,'old'),/no disponible/i);
 });
+
+test('without a current plan, navigation excludes display placeholders but preserves approved rest and history',async()=>{
+ const {createNavigationService}=await import('../src/navigation.js');const ownerId='a';const rows=[{id:'fill',ownerId,date:'2026-11-17',status:'rest',displayPlaceholder:true,legacyDay:{title:'Sin planificación'}},{id:'rest',ownerId,date:'2026-11-18',status:'rest',legacyDay:{title:'Descanso'}},{id:'done',ownerId,date:'2026-11-15',status:'completed',legacyDay:{title:'Historial'}}];
+ const entities=[{collection:'appStates',value:{id:'current',ownerId,extensions:{},weekIds:['fill'],revision:1}},...rows.map(value=>({collection:'workoutSessions',value}))];const nav=createNavigationService({ownerId,transact:async build=>build({entities}).result([])});
+ assert.deepEqual((await nav.readSessions()).map(s=>s.id),['rest','done']);assert.deepEqual(await nav.searchAll(ownerId,'Sin planificación'),[]);await assert.rejects(nav.selectSession(ownerId,'fill'),/no disponible/i);assert.equal((await nav.searchAll(ownerId,'Descanso'))[0].id,'rest');
+});

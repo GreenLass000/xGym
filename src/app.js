@@ -274,9 +274,9 @@ export function mountApp(root, services = {}) {
   }
   function loadDetailVideo(request,sessionId,originView){
     const active=()=>!destroyed&&modal===request&&view===originView&&day()?._sessionId===sessionId;
-    const fetcher=services.fetch??window.fetch?.bind(window);
-    Promise.resolve().then(()=>{if(!fetcher||!persistence?.library)throw new Error('Biblioteca no disponible');return fetcher('/exercise-library.json');}).then(response=>{if(!response.ok)throw new Error('Biblioteca no disponible');return response.json();}).then(entries=>{if(!active())return null;return persistence.library.load(entries,{commitIf:active});}).then(result=>{
-      if(!active()||!result)return;request.loadedLibrary=result;request.videoStatus='ready';const slot=root.querySelector('[data-detail-video-slot]');if(slot)slot.innerHTML=detailVideoMarkup(day().exercises[request.index],request);
+    const fetcher=services.fetch??window.fetch?.bind(window);const stamp=persistence?.library?.publicationStamp?.();
+    Promise.resolve().then(()=>{if(!fetcher||!persistence?.library)throw new Error('Biblioteca no disponible');return fetcher('/exercise-library.json');}).then(response=>{if(!response.ok)throw new Error('Biblioteca no disponible');return response.json();}).then(entries=>{if(!active())return null;return persistence.library.inspect(entries);}).then(result=>{
+      if(!active()||!result)return;if(stamp!==persistence?.library?.publicationStamp?.())throw new Error('La biblioteca cambió');request.loadedLibrary=result;request.videoStatus='ready';const slot=root.querySelector('[data-detail-video-slot]');if(slot)slot.innerHTML=detailVideoMarkup(day().exercises[request.index],request);
     }).catch(()=>{if(!active())return;request.videoStatus='unavailable';const slot=root.querySelector('[data-detail-video-slot]');if(slot)slot.innerHTML=detailVideoMarkup(day().exercises[request.index],request);});
   }
   function modalMarkup() {

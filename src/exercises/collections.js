@@ -6,7 +6,7 @@ const mappingId=sourceKey=>`mapping:${encodeURIComponent(sourceKey)}`;
 /** All private state goes through the owner-scoped revision-aware repository.
  * write is supplied by app-persistence to serialize against its UI baseline. */
 export function createLibraryService({repository,ownerId,write,isWritable,now=()=>new Date().toISOString()}={}) {
- let loadVersion=0;
+ let loadVersion=0,publicationVersion=0;
  let entries=[],current={exercises:[],videos:[],collections:[],mappings:[]};
  const persist=async(collection,record)=>{
   if(!repository)throw new Error('No se pueden guardar cambios: almacenamiento local no disponible');
@@ -18,8 +18,9 @@ export function createLibraryService({repository,ownerId,write,isWritable,now=()
  const service={
   ownerId,
   get writable(){return Boolean(repository)&&(isWritable?.()??true);},
-  async load(input=entries,{commitIf=()=>true}={}){
-   const version=++loadVersion;const inputEntries=structuredClone(input);
+  publicationStamp(){return `${loadVersion}:${publicationVersion}`;},
+  async inspect(input=entries){
+   const inputEntries=structuredClone(input);
    const [mappings,reviews,collections]=repository?await Promise.all(['exerciseMappings','exerciseReviews','exerciseCollections'].map(collection=>repository.list(ownerId,collection))):[[],[],[]];
    const exercises=normalizeLibrary(inputEntries,mappings);
    for(const exercise of exercises)exercise.videos=exercise.videos.map(candidate=>{
@@ -28,8 +29,12 @@ export function createLibraryService({repository,ownerId,write,isWritable,now=()
     try{if(review&&record.ownerId===ownerId){validateReviewedVideo(review);valid=videoIdentity(review)===videoIdentity(candidate);}}catch{/* Invalid stored evidence cannot confer validation. */}
     return {...(valid?review:candidate),reviewRevision:record?.revision??0};
    });
-   const result={exercises,videos:exercises.flatMap(exercise=>exercise.videos),collections,mappings};
-   if(version===loadVersion&&commitIf()){entries=inputEntries;current=result;}
+   return structuredClone({exercises,videos:exercises.flatMap(exercise=>exercise.videos),collections,mappings});
+  },
+  async load(input=entries,{commitIf=()=>true}={}){
+   const version=++loadVersion;const inputEntries=structuredClone(input);
+   const result=await service.inspect(inputEntries);
+   if(version===loadVersion&&commitIf()){entries=inputEntries;current=result;publicationVersion++;}
    return structuredClone(result);
   },
   async reviewVideo(videoId,decision,evidence){

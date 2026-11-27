@@ -130,3 +130,10 @@ test('discarded catalogue refresh does not replace the shared library snapshot',
  await service.load([entry('/exercises/b.mp4',{exerciseId:'b',name:'B'})],{commitIf:()=>false});
  const retained=await service.load();assert.equal(retained.exercises[0].id,'a');
 });
+
+test('a cancelled detail lookup cannot suppress a concurrent catalogue withdrawal or keep a movement recommendable',async()=>{
+ const {proposeWeek}=await import('../src/planning/planner.js');const base=memoryRepository();let gate=false;const waiters=[];
+ const repo={...base,list:async(...args)=>{if(gate)await new Promise(resolve=>waiters.push(resolve));return base.list(...args);}};const service=createLibraryService({repository:repo,ownerId:owner});const input=entry();const initial=await service.load([input]);const video=initial.videos[0];await service.reviewVideo(video.id,'validated',{...evidence(video),expectedRevision:0});assert.equal(service.recommendable().length,1);
+ gate=true;const withdrawal=service.load([]);const cancelled=service.inspect([input]);assert.equal(waiters.length,6);waiters.splice(0,3).forEach(resolve=>resolve());await withdrawal;waiters.splice(0).forEach(resolve=>resolve());await cancelled;
+ assert.deepEqual(service.recommendable(),[]);const draft=proposeWeek({days:1,minutes:30,place:'home',equipment:[],restrictions:[]},service.recommendable(),[],'2026-11-16');assert.deepEqual(draft.changes,[]);
+});
