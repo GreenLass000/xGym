@@ -1,4 +1,5 @@
-import {proposeWeek,proposeBlock,proposeReschedule,proposal,addDays,compatible,plannedExercise,validateProfile} from './planner.js';
+import {proposeSpecialMode} from '../body/wildcards.js';
+import {proposeWeek,proposeBlock,proposeReschedule,proposal,addDays,emptyDay,compatible,plannedExercise,validateProfile} from './planner.js';
 import {suggestProgression} from './progression.js';
 import {duplicateRoutine} from './routines.js';
 import {envelope,projectDay,stableJSON} from '../data/migration.js';
@@ -17,6 +18,7 @@ export function createPlanningService({ownerId,transact,currentState,library,new
  // Bind approval to objective work, not subjective notes, effort or sleep.
  // The common UI writer can change this context without revising plans/current.
  const workoutContext=snapshot=>stableJSON({
+  restrictions:get(snapshot,'appStates','current')?.profile?.restrictions??[],
   sessions:rows(snapshot,'workoutSessions').map(s=>({id:s.id,date:s.date,status:s.status,place:s.place,planRevision:s.planRevision,setIds:s.setIds,muscles:sessionMuscles(s)})).sort((a,b)=>a.id.localeCompare(b.id)),
   sets:rows(snapshot,'workoutSets').map(s=>({id:s.id,sessionId:s.sessionId,exerciseId:s.exerciseId,planned:s.planned,actual:s.actual,completed:s.completed??false})).sort((a,b)=>a.id.localeCompare(b.id)),
  });
@@ -52,6 +54,32 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    const drafts=proposeReschedule(plan,request,[]).map(d=>({...d,...envelope(ownerId,newId()),baseRevision:plan.revision,workoutContext:workoutContext(snapshot)}));
    return {changes:drafts.map(d=>put('planProposals',d)),result:r=>r};
   });},
+  proposeSpecialModes(mode){return transact(snapshot=>{
+   const plan={...planFor(snapshot),sessions:sessionsFor(snapshot)};
+   const resting=proposeSpecialMode(plan,mode); // validates dates and context
+   const originalProfile=get(snapshot,'appStates','current')?.profile??{};
+   const profile={...originalProfile,days:mode.days??originalProfile.days,minutes:mode.minutes,place:['home','gym','outdoor'].includes(mode.place)?mode.place:'home',equipment:mode.equipment,restrictions:[...new Set([...(originalProfile.restrictions??[]),...(mode.restrictions??[])])]};
+   validateProfile(profile);
+   const weeks=Math.ceil((Date.parse(mode.end+'T12:00:00Z')-Date.parse(mode.start+'T12:00:00Z')+86400000)/604800000);
+   if(weeks>12)throw new Error('Máximo 12 semanas');
+   const drafts=[];
+   for(const days of [...new Set([profile.days,Math.max(1,profile.days-1)])]){
+    const p={...profile,days};const outside=[...sessionsFor(snapshot),...historyFor(snapshot)].filter(s=>s.date<mode.start||s.date>mode.end);const context=[...new Map(outside.map(s=>[s.id,s])).values()];const candidate=proposeBlock(p,library.recommendable().filter(e=>e.places?.includes(mode.place)),context,mode.start,weeks);
+    if(candidate.changes.length){candidate.changes[0].days=candidate.changes[0].days.filter(d=>d.date<=mode.end);candidate.changes[0].place=mode.place;drafts.push(savePreview(snapshot,candidate,{profile:p,specialMode:structuredClone(mode),originalSessionIds:[...(plan.specialMode?.originalSessionIds??plan.sessionIds)]}));}
+   }
+   if(!resting.changes.length&&!drafts.length)resting.changes=[{type:'replace-days',days:Array.from({length:Math.round((Date.parse(mode.end+'T12:00:00Z')-Date.parse(mode.start+'T12:00:00Z'))/86400000)+1},(_,i)=>emptyDay(addDays(mode.start,i))),place:mode.place}];
+   if(resting.changes.length)drafts.push(savePreview(snapshot,resting,{specialMode:structuredClone(mode),originalSessionIds:[...(plan.specialMode?.originalSessionIds??plan.sessionIds)]}));
+   return {changes:drafts.flatMap(d=>d.changes),result:r=>r};
+  });},
+  proposeModeReturn(start){return transact(snapshot=>{
+   const plan=planFor(snapshot);if(!plan.specialMode)throw new Error('No hay modo activo');
+   const current=get(snapshot,'appStates','current')?.profile??{};
+   const profile={...current,days:Math.min(current.days,2),equipment:current.equipment??[],restrictions:current.restrictions??[]};
+   const draft=proposeWeek(profile,library.recommendable().filter(e=>e.places?.includes(profile.place)),contextForRange(snapshot,start,1),start);
+   if(!draft.changes.length)draft.changes=[{type:'replace-days',days:Array.from({length:7},(_,i)=>emptyDay(addDays(start,i))),place:profile.place}];
+   draft.reasons.push('Vuelta revisable sin recuperar sesiones perdidas; el plan original permanece en el historial.');
+   return savePreview(snapshot,draft,{profile,returnFromSpecialMode:true});
+  });},
   suggestProgression(constraints){return transact(snapshot=>savePreview(snapshot,suggestProgression(objectiveHistory(snapshot),constraints)));},
   rejectProposal(owner,id){checkOwner(owner);return transact(snapshot=>{
    const draft=get(snapshot,'planProposals',id);if(!draft)throw new Error('Propuesta desconocida');
@@ -77,7 +105,7 @@ export function createPlanningService({ownerId,transact,currentState,library,new
      for(const [index,day]of change.days.entries()){
       const existing=[...sessionIds].map(sid=>entities.get(`workoutSessions/${sid}`)).filter(s=>s?.date===day.date);
       if(existing.some(s=>['completed','in-progress'].includes(s.status)))continue;
-      for(const ex of day.exercises)if(!recommendable.some(e=>e.id===ex.id&&(!draft.profile||compatible(e,draft.profile))))throw new Error('Vídeo o ejercicio ya no disponible: recalcular propuesta');
+      for(const ex of day.exercises)if(!recommendable.some(e=>e.id===ex.id&&(!draft.profile||compatible(e,draft.profile))&&(!(draft.specialMode||draft.returnFromSpecialMode)||e.places?.includes(draft.specialMode?.place??draft.profile?.place))))throw new Error('Vídeo o ejercicio ya no disponible: recalcular propuesta');
       const sid=`${draft.id}:session:${index}`;const clean=duplicateRoutine({id:'preview',days:[day]},sid).days[0];
       const material=projectDay({...clean,_sessionId:sid},ownerId,sid,change.place,'local');
       material.session.planRevision=plan.revision+1;stage('workoutSessions',material.session);
@@ -107,7 +135,8 @@ export function createPlanningService({ownerId,transact,currentState,library,new
      if(!count)throw new Error('No hay series pendientes compatibles para progresión');
     }else throw new Error('Tipo de cambio no permitido');
    }
-   const approvedPlan={...plan,sessionIds:[...sessionIds]};stage('plans',approvedPlan);
+   const approvedPlan={...plan,sessionIds:[...sessionIds],...(draft.specialMode?{specialMode:{...draft.specialMode,originalSessionIds:draft.originalSessionIds}}:{})};stage('plans',approvedPlan);
+   if(draft.returnFromSpecialMode)delete approvedPlan.specialMode;
    const view=get(snapshot,'appStates','current');
    if(!view)throw new Error('Primero guarda el estado de la aplicación');
    const currentWeek=view.weekIds.map(id=>entities.get(`workoutSessions/${id}`));

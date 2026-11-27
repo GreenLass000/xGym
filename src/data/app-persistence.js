@@ -1,3 +1,4 @@
+import {createBodyService} from '../body/issues.js';
 import {createStatsService} from '../stats/metrics.js';
 import {createHarbizImportService} from '../imports/harbiz.js';
 import {createNavigationService} from '../navigation.js';
@@ -86,12 +87,13 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
   const result=pending.catch(()=>{}).then(execute);pending=result;return result;
  };
  const planning=createPlanningService({ownerId,transact:planningTransact,library,currentState:()=>structuredClone(displayBaseline)});
+ const body=createBodyService({ownerId,transact:planningTransact});
  const workouts=createWorkoutService({ownerId,transact:planningTransact,currentState:()=>structuredClone(displayBaseline),now,resolveExerciseId:id=>library.resolveExerciseId(id)??id});
  const navigation=createNavigationService({ownerId,transact:planningTransact,library});
  const stats=createStatsService({ownerId,transact:planningTransact,library});
  const imports=createHarbizImportService({ownerId,transact:planningTransact,library});
  const service={
-  ownerId,library,planning,workouts,navigation,imports,stats,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
+  ownerId,library,planning,workouts,navigation,imports,stats,body,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
   initialState,initialError,attention:migration.status==='attention',conflicts:migration.conflicts,
   async load(){await pending;baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);return structuredClone(displayBaseline);},
   save(state){

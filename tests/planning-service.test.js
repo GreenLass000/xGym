@@ -7,12 +7,12 @@ import {legacyFixture} from './fixtures/legacy.js';
 import {profile,exercises} from './fixtures/planning.js';
 // Pure service transaction-builder exercise. Real IndexedDB atomicity is covered
 // separately by planning-storage-scenarios.js, not claimed by this adapter.
-function fixture(state=legacyFixture()){
+function fixture(state=legacyFixture(),available=()=>exercises().map(ex=>({...ex,places:['home','gym','outdoor']}))){
  const migration=migrateV1(JSON.stringify(state),null,'local:test');
  const records={...migration.records,appStates:[{...envelope('local:test','current'),profile:migration.state.profile,weekIds:migration.state.week.map(d=>d._sessionId),historyIds:migration.state.history.map(d=>d._sessionId),selectedDay:0,extensions:{}}]};
  let snapshot={entities:Object.entries(records).flatMap(([collection,values])=>values.map(value=>({collection,id:value.id,value})))},id=0;
  const transact=async builder=>{const tx=builder(structuredClone(snapshot));const result=tx.changes.map(c=>({...c.record,revision:c.record.revision+1}));for(const [i,c]of tx.changes.entries()){snapshot.entities=snapshot.entities.filter(r=>r.collection!==c.collection||r.id!==c.record.id);snapshot.entities.push({collection:c.collection,id:c.record.id,value:result[i]});}return tx.result(result);};
- const service=createPlanningService({ownerId:'local:test',transact,library:{recommendable:exercises,resolveExerciseId:id=>id},newId:()=>`new-${++id}`,currentState:()=>null});
+ const service=createPlanningService({ownerId:'local:test',transact,library:{recommendable:available,resolveExerciseId:id=>id},newId:()=>`new-${++id}`,currentState:()=>null});
  return {service,read:()=>snapshot};
 }
 test('proposal preview preserves fixed completed/in-progress sessions in its actual after display',async()=>{
@@ -56,4 +56,55 @@ test('I1 declared muscle context changes require a new preview even without plan
  const {service,read}=fixture();const preview=await service.proposeWeek(profile,'2026-11-09');
  read().entities.find(r=>r.collection==='workoutSessions').value.legacyDay.exercises[0].muscles=['different-declared-muscle'];
  await assert.rejects(()=>service.approveProposal('local:test',preview.id,0),/obsoleta|recalcular/);
+});
+
+test('special mode previews preserve the original plan and stale explicit exclusions invalidate approval',async()=>{
+ const {service,read}=fixture();const before=structuredClone(read().entities.filter(r=>r.collection==='workoutSessions'));
+ assert.equal(typeof service.proposeSpecialModes,'function');
+ const mode={name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'gym',equipment:['rack'],minutes:30,days:2};
+ const previews=await service.proposeSpecialModes(mode);assert.ok(previews.length>=2&&previews.length<=3);
+ assert.deepEqual(read().entities.filter(r=>r.collection==='workoutSessions'),before);
+ read().entities.find(r=>r.collection==='appStates').value.profile.restrictions=['squat'];
+ await assert.rejects(()=>service.approveProposal('local:test',previews[0].id,0),/obsoleta|recalcular/);
+});
+
+test('ending an approved mode proposes a separate return without restoring missed sessions automatically',async()=>{
+ const {service,read}=fixture();
+ const alternatives=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'gym',equipment:['rack'],minutes:30,days:2});
+ await service.approveProposal('local:test',alternatives[0].id,0);
+ const before=structuredClone(read().entities.filter(r=>r.collection==='workoutSessions'));
+ assert.equal(typeof service.proposeModeReturn,'function');
+ const back=await service.proposeModeReturn('2026-11-16');
+ assert.equal(back.status,'pending');assert.equal(back.baseRevision,1);assert.ok(back.changes.length);
+ assert.deepEqual(read().entities.filter(r=>r.collection==='workoutSessions'),before);
+ await service.approveProposal('local:test',back.id,1);
+ assert.equal((await service.load()).plan.specialMode,undefined);
+});
+
+test('special mode respects an existing session immediately after a short date range',async()=>{
+ const state={profile:{...profile,name:'Test'},selectedDay:0,history:[],week:Array.from({length:7},(_,i)=>emptyDay(addDays('2026-11-16',i)))};
+ state.week[0].exercises=[plannedExercise(exercises()[0])];
+ const {service}=fixture(state);
+ const previews=await service.proposeSpecialModes({name:'viaje',start:'2026-11-15',end:'2026-11-15',place:'gym',equipment:['rack'],minutes:30,days:1});
+ for(const preview of previews)for(const change of preview.changes)for(const day of change.days??[])assert.equal(day.exercises.length,0);
+});
+
+
+test('special mode does not propose exercises for a different or unknown location',async()=>{
+ const {service}=fixture(legacyFixture(),()=>exercises().map(ex=>({...ex,places:['gym']})));
+ const previews=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'home',equipment:['rack'],minutes:30,days:2});
+ assert.ok(previews.every(p=>p.changes.every(c=>!c.days||c.days.every(d=>d.exercises.length===0))));
+});
+
+test('special mode accepts a user-defined environment and only uses explicitly matching exercises',async()=>{
+ const {service}=fixture(legacyFixture(),()=>exercises().map(ex=>({...ex,places:['hotel']})));
+ const previews=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'hotel',equipment:['rack'],minutes:30,days:2});
+ assert.ok(previews.some(p=>p.changes.some(c=>c.place==='hotel'&&c.days?.some(d=>d.exercises.length))));
+});
+
+test('switching an active special mode retains the pre-mode original references',async()=>{
+ const {service}=fixture();const mode={name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'gym',equipment:['rack'],minutes:30,days:2};
+ const original=(await service.load()).plan.sessionIds;const [first]=await service.proposeSpecialModes(mode);await service.approveProposal('local:test',first.id,0);
+ const [second]=await service.proposeSpecialModes({...mode,name:'estrés',start:'2026-11-16',end:'2026-11-22'});await service.approveProposal('local:test',second.id,1);
+ assert.deepEqual((await service.load()).plan.specialMode.originalSessionIds,original);
 });

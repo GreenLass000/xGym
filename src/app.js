@@ -1,3 +1,4 @@
+import {mountBody} from './views/body.js';
 import {mountProgress} from './views/progress.js';
 import {createShell} from './views/shell.js';
 import {destinations} from './navigation.js';
@@ -45,6 +46,7 @@ export function mountApp(root, services = {}) {
   let destroyed = false;
   let library = null;
   let planningView = null;
+  let bodyView = null;
   let statsView = null;
   let showPlan = false;
   const planningContext={};
@@ -213,14 +215,16 @@ export function mountApp(root, services = {}) {
     const focused=captureFocus();
     library?.destroy(); library = null;
     planningView?.destroy(); planningView = null;
+    bodyView?.destroy(); bodyView = null;
     statsView?.destroy(); statsView = null;
-    root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Favoritos" data-favorite-tabs>${nav()}</nav><div class="sidebar-explore-label">EXPLORAR</div><nav aria-label="Otros destinos">${nav(true)}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small data-save-status="${saveStatus}">${saveLabel()}</small></div></div></div></aside><main class="main" id="main-content" tabindex="-1"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> <span data-save-status="${saveStatus}">${saveLabel()}</span></span></div>${recoveryNotice()}${shell.toolbar()}${view === 'week' ? (showPlan && persistence?.planning ? '<section id="planning-view"></section>' : weekView()) : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `${heading('CADA MOVIMIENTO CUENTA', 'Tu biblioteca.<br><span>Todos tus ejercicios.</span>', 'Vídeos, descripciones y etiquetas en un mismo lugar.')}<section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : view === 'profile' ? profileView() : shell.view(view)}<footer class="footnote">XGYM · PLANIFICACIÓN LOCAL <span>Datos locales · Sin cuenta ni sincronización${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
+    root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Favoritos" data-favorite-tabs>${nav()}</nav><div class="sidebar-explore-label">EXPLORAR</div><nav aria-label="Otros destinos">${nav(true)}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small data-save-status="${saveStatus}">${saveLabel()}</small></div></div></div></aside><main class="main" id="main-content" tabindex="-1"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> <span data-save-status="${saveStatus}">${saveLabel()}</span></span></div>${recoveryNotice()}${shell.toolbar()}${view === 'week' ? (showPlan && persistence?.planning ? '<section id="planning-view"></section>' : weekView()) : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `${heading('CADA MOVIMIENTO CUENTA', 'Tu biblioteca.<br><span>Todos tus ejercicios.</span>', 'Vídeos, descripciones y etiquetas en un mismo lugar.')}<section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : view === 'profile' ? profileView() : ['body','modes'].includes(view) ? '<section id="body-view"></section>' : shell.view(view)}<footer class="footnote">XGYM · PLANIFICACIÓN LOCAL <span>Datos locales · Sin cuenta ni sincronización${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
     if (toastElement) root.append(toastElement);
     if (view === 'week' && showPlan && persistence?.planning) planningView=mountPlan(root.querySelector('#planning-view'),{
       context:planningContext,planning:persistence.planning,library:persistence.library,fetch:services.fetch,state,
       onState:(updated,options={})=>{if(destroyed)return;state=normalizeState(updated);if(options.close)showPlan=false;saveStatus='confirmed';render();},
       onSession:updated=>{if(destroyed)return;sessionOrigin='plan';state=normalizeState(updated);view='session';showPlan=false;saveStatus='confirmed';render();},
     });
+    if (['body','modes'].includes(view)) bodyView=mountBody(root.querySelector('#body-view'),{body:persistence?.body,ownerId:persistence?.ownerId,profile:state.profile,library:persistence?.library,planning:persistence?.planning,mode:view==='modes',fetch:services.fetch??window.fetch?.bind(window),onState:updated=>{if(!destroyed&&updated){state=normalizeState(updated);saveStatus='confirmed';}}});
     if (view === 'progress' && persistence?.stats) statsView=mountProgress(root.querySelector('#stats-view'),{stats:persistence.stats,ownerId:persistence.ownerId,fetcher:services.fetch ?? window.fetch?.bind(window),onSaved:()=>{if(workouts)state=normalizeState(workouts.currentState());}});
     if (view === 'library') library = mountLibrary(root.querySelector('#video-library'), {fetch: services.fetch, library:services.library ?? persistence?.library, exerciseId:libraryExerciseId});
     if (modal) { const dialog = root.querySelector('dialog'); dialog.showModal(); dialog.querySelector('button, input, select')?.focus(); }
@@ -401,7 +405,7 @@ export function mountApp(root, services = {}) {
     }
   }
   shell=createShell({root,persistence,now,timeZone:services.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,
-    getState:()=>state,onState:updated=>{state=normalizeState(updated);saveStatus='confirmed';},render,notice:toast,offline:services.offline,fetcher:services.fetch??window.fetch?.bind(window),
+    getState:()=>state,getView:()=>view,onState:updated=>{state=normalizeState(updated);saveStatus='confirmed';},render,notice:toast,offline:services.offline,fetcher:services.fetch??window.fetch?.bind(window),
     navigate:(destination,options={})=>{view=destination;if(options.plan)showPlan=true;if(options.date){planningContext.selected=options.date;planningContext.period=options.date;}if(options.request)planningContext.rescheduleId=options.request;if(options.routineId)planningContext.routineId=options.routineId;render();},
     openSession:async(id,date)=>{try{if(workouts&&persistence.planning){await persistence.planning.selectWeek(date);await persistence.navigation.selectSession(persistence.ownerId,id);state=normalizeState(workouts.currentState());const index=state.week.findIndex(d=>d._sessionId===id);if(index<0)throw new Error('Sesión no disponible');state.selectedDay=index;await persist();}sessionOrigin='home';view='session';render();}catch(error){toast(error.message);}},
     showHistory:async (id,button)=>{if(!workouts)return;const focus=button?.hasAttribute('data-search-result')?`[data-search-result="${button.dataset.searchResult}"]`:button?.hasAttribute('data-shell-action')?()=>[...root.querySelectorAll('[data-shell-action="open-session"]')].find(candidate=>candidate.dataset.id===id):null;const scroll=window.scrollY;try{const record=await workouts.load(id);modal={type:'history-edit',record};modalReturnFocus=focus;modalScroll=scroll;render();}catch(error){toast(error.message);}},
@@ -420,6 +424,7 @@ export function mountApp(root, services = {}) {
     statsView?.destroy(); statsView = null;
     library?.destroy(); library = null;
     planningView?.destroy(); planningView = null;
+    bodyView?.destroy(); bodyView = null;
     for (const remove of listeners) remove();
     timers.clearInterval(interval);restObservations.clear();audioContext?.close().catch(()=>{});
     for (const id of timeouts) timers.clearTimeout(id);

@@ -3,14 +3,14 @@ import {defaultLayout,validateLayout,destinations} from '../navigation.js';
 import {homeView,homeModel} from './home.js';
 import {settingsView,moreView} from './settings.js';
 /** Owns only shell preferences and search UI; workout context stays in mountApp. */
-export function createShell({root,persistence,now,timeZone,getState,onState,render,navigate,openSession,showHistory,showExercise,notice,offline,fetcher}){
+export function createShell({root,persistence,now,timeZone,getState,getView=()=> 'home',onState,render,navigate,openSession,showHistory,showExercise,notice,offline,fetcher}){
  const window=root.ownerDocument.defaultView,document=root.ownerDocument;
  let preferences=getState().navigation??{layout:defaultLayout(),theme:'light'},sessions=[],loading=!!persistence?.navigation,destroyed=false,search={query:'',results:[],searched:false};
  let layoutDraft=null,searchGeneration=0,importPreview=null,importReport=null,importBatches=[];
  let shownDate=homeModel({now,timeZone}).date;
  const applyTheme=()=>{document.documentElement.dataset.theme=preferences.theme;};
  applyTheme();
- const refresh=async()=>{if(!persistence?.navigation)return;try{sessions=await persistence.navigation.readSessions();preferences=await persistence.navigation.load();importBatches=await persistence.imports?.listBatches(persistence.ownerId)??[];if(destroyed)return;loading=false;applyTheme();render();}catch(error){loading=false;notice(error.message);}};
+ const refresh=async()=>{if(!persistence?.navigation)return;try{sessions=await persistence.navigation.readSessions();preferences=await persistence.navigation.load();importBatches=await persistence.imports?.listBatches(persistence.ownerId)??[];if(destroyed)return;loading=false;applyTheme();if(getView()==='home')render();}catch(error){loading=false;notice(error.message);}};
  const save=async(change)=>{try{if(persistence?.navigation){preferences=await change(persistence.navigation);if(destroyed)return;onState(persistence.workouts.currentState());}else{preferences=await change({saveLayout:async(owner,layout)=>({...preferences,layout:validateLayout(layout)}),setTheme:async(owner,theme)=>({...preferences,theme}),restoreLayout:async()=>({...preferences,layout:defaultLayout()})});getState().navigation=preferences;await persistence?.save(getState());}layoutDraft=null;applyTheme();render();notice('Diseño guardado en este dispositivo.');}catch(error){notice(`No se pudo guardar: ${error.message}`);}};
  const readLayout=form=>({tabs:[...form.querySelectorAll('[name=tab]:checked')].map(i=>i.value),widgets:(layoutDraft??preferences.layout).widgets.map(w=>({...w,hidden:!form.querySelector(`[name="visible-${w.id}"]`).checked,size:form.querySelector(`[name="size-${w.id}"]`).value}))});
  const click=async event=>{
@@ -22,9 +22,10 @@ export function createShell({root,persistence,now,timeZone,getState,onState,rend
   if(button.dataset.shellAction==='restore-layout')await save(nav=>nav.restoreLayout(persistence?.ownerId));
   if(button.dataset.shellAction==='open-session'){if(button.dataset.status==='completed')showHistory(button.dataset.id,button);else openSession(button.dataset.id,button.dataset.date);}
   if(button.dataset.shellAction==='unexpected'){
+   if(button.dataset.kind==='pain'){navigate('body');return;}
+   if(button.dataset.kind==='special'){navigate('modes');return;}
    const today=homeModel({sessions,now,timeZone}).today;if(!today)return;
-   if(button.dataset.kind==='pain'){notice('Las molestias se registran en el resumen de sesión. No modifican el plan automáticamente.');openSession(today.id,today.date);}
-   else navigate('week',{plan:true,date:today.date,request:button.dataset.kind==='cannot'?today.id:null});
+   navigate('week',{plan:true,date:today.date,request:today.id});
   }
   if(button.dataset.shellAction==='activate-update'){
    const allSessions=await persistence?.navigation?.readSessions()??[];

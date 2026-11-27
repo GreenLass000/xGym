@@ -29,6 +29,15 @@ function measurements(value, field) {
 }
 
 const validators = {
+  bodyIssues(value) {
+    requireValue(['front','back'].includes(value.side), 'side');
+    for(const field of ['zone','subzone','type']) requireValue(string(value[field]),field);
+    requireValue(Number.isInteger(value.intensity)&&value.intensity>=1&&value.intensity<=10,'intensity');
+    requireValue(typeof value.alarm==='boolean'&&typeof value.context==='string','issue context');
+  },
+  wildcardOutcomes(value) {
+    requireValue(string(value.executionId)&&['helped','unchanged','worse'].includes(value.outcome),'wildcard outcome');
+  },
   importApprovals(value) { requireValue(value.origin==='harbiz','approval origin'); requireValue(value.status==='accepted' && string(value.batchId) && object(value.evidence), 'pilot approval'); requireValue(value.rangeStart==='2025-10-01' && value.rangeEnd==='2026-10-31','approved range'); },
   sourceRecords(value) { requireValue(value.origin==='harbiz','source origin'); for (const field of ['sourceSystem','identity','contentHash','batchId']) requireValue(string(value[field]),field); requireValue(object(value.snapshot) && object(value.normalized),'source snapshot'); },
   importBatches(value) { requireValue(value.origin==='harbiz','batch origin'); requireValue(object(value.metadata) && Array.isArray(value.coverage) && object(value.original),'import batch'); requireValue(object(value.report)&&['created','updated','duplicates'].every(key=>integer(value.report[key])),'import report'); },
