@@ -183,3 +183,13 @@ Pendientes menores: el mapa esquemático mantiene como texto las zonas sin corre
 Implementación `1b86e10` y correcciones hasta `465d55f`. Sol aprobó la revisión final. El mapa corporal y su alternativa accesible guardan molestias y resultados localmente. Los modos especiales muestran el cambio y requieren aprobación explícita. Volver conserva fechas ajenas al modo y sesiones realizadas. La ficha consulta el catálogo y mantiene el vídeo revisado para el contexto. Pasaron 258 pruebas, build y flujos Chromium/IndexedDB de aprobación, vuelta y reproducción.
 
 La alarma se basa en el marcado del usuario. La revisión clínica y la validación de medios reales siguen pendientes. Si dos actualizaciones idénticas del catálogo coinciden, la ficha puede pedir reabrir para consultar un vídeo disponible. Siguiente tarea: Mi espacio independiente.
+
+## Tarea 12 cerrada y revisada · 28/11/2026
+
+Implementación `52b38ee` y correcciones hasta `98bf99c`. Sol aprobó la revisión final. Mi espacio separa visión, objetivos, mini victorias y diario. Incluye versiones, calendario personal, revisiones semanales, estadísticas por área y adjuntos locales. El guardado y la restauración conservan los borradores en los casos verificados. El límite inicial por adjunto es de 10 MiB y opera sobre nuevas incorporaciones. La eliminación permanece recuperable sin caducidad automática por ahora.
+
+Pasaron 287 pruebas, la compilación, los recorridos completos en Chromium/IndexedDB y producción sin conexión. La cobertura incluye persistencia, copias y restauración, bloqueo de escrituras ante una proyección ausente y formularios editados durante guardados asíncronos. El PDF sintético superó la comprobación de formato. El relleno de las referencias cruzadas del PDF queda fuera del chequeo de espacios del código.
+
+## Punto de continuación · Cuentas pendientes
+
+El usuario eligió «Dejar cuentas pendientes». Se conserva la prueba de viabilidad con Supabase CLI 3.4.0, dos usuarios sintéticos, confirmación y recuperación de correo en Mailpit, revocación del token de renovación y aislamiento por propietario en una tabla temporal. La prueba utilizó servicios locales y estos se detuvieron al terminar. El acceso real con Google y la validación del entorno autorizado siguen pendientes. La tarea 13 y sus dependientes conservan el orden del maestro. La auditoría global sigue prevista para la tarea 17.
