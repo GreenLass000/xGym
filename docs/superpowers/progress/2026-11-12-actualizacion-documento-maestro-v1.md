@@ -163,3 +163,11 @@ El usuario reanudó el plan maestro. El revisor independiente reprodujo cinco ha
 Verificación del candidato final: 131 pruebas, build de 38 módulos, IndexedDB real, E2E de producción a 390 y 1440 px y recarga offline. Pruebas focales reproducen la actualización abortada y el retorno de foco. La presentación de sesiones omitidas en Inicio se difiere a la auditoría final. La instalación en Android físico y la auditoría integral de accesibilidad siguen pendientes.
 
 Siguiente tarea: importación Harbiz trazable. Se inspeccionó solo la estructura de ficheros históricos locales. Las fechas civiles, la cobertura y el piloto de una semana quedan por validar.
+
+## Tarea 9 cerrada y revisada · 27/11/2026
+
+Implementación `2019d91` y correcciones `b76ef5a`, `42ffc3e` y `b1ba31b`. Sol aprobó la revisión técnica final. Pasaron 174 pruebas, build de 44 módulos, Chromium de importación y almacenamiento, E2E 390/1440 y recarga offline después de integrar. La importación conserva el origen, las revisiones y la cobertura y mantiene el historial de Harbiz fuera del plan activo.
+
+Piloto de 13 registros y siete días contrastado con la agenda. El titular aprobó la ampliación al intervalo 01/10/2025–31/10/2026. Se importaron 369 originales, 212 entrenamientos completados y 4.764 series en una base aislada. La cobertura explicita 396 fechas, incluidas 105 sin evidencia. La reapertura y la previsualización de copia pasaron. El informe agregado queda en `docs/integrations/harbiz-pilot-report.md`; los datos privados siguen fuera del repositorio.
+
+Siguiente tarea: estadísticas, informes y motivación configurable. Usar solo sesiones y series vigentes. Los pesos sin unidad pueden consultarse en su fuente, pero no cuentan como kg ni como volumen cero.
