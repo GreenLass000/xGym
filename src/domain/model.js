@@ -29,6 +29,21 @@ function measurements(value, field) {
 }
 
 const validators = {
+  personalRecords(value) {
+    requireValue(value.origin==='local' && ['vision','goal','victory','journal','review','event'].includes(value.kind),'personal kind');
+    const required={vision:['area','horizon','statement'],goal:['area','result','measure'],victory:['note','category'],journal:['text'],review:['templateId'],event:['title']}[value.kind];
+    for(const field of required) requireValue(string(value[field]),field);
+    for(const field of ['date','due','start','end']) if(value[field]!==undefined) validateLocalDate(value[field]);
+    if(value.kind==='goal') requireValue(typeof value.done==='boolean','goal progress');
+    if(value.kind==='review') requireValue(value.start<=value.end,'review range');
+  },
+  personalAttachments(value) {
+    requireValue(value.origin==='local' && string(value.recordId) && string(value.name),'attachment identity');
+    requireValue(['image/png','image/jpeg','application/pdf'].includes(value.type) && Number.isSafeInteger(value.size) && value.size>0 && typeof value.data==='string','attachment data');
+    let bytes;try { bytes=Uint8Array.from(atob(value.data),c=>c.charCodeAt(0)); } catch { throw new TypeError('Invalid attachment encoding'); }
+    const signatures={'image/png':[137,80,78,71,13,10,26,10],'image/jpeg':[255,216,255],'application/pdf':[37,80,68,70,45]};
+    requireValue(bytes.length===value.size && signatures[value.type].every((b,i)=>bytes[i]===b),'attachment bytes');
+  },
   bodyIssues(value) {
     requireValue(['front','back'].includes(value.side), 'side');
     for(const field of ['zone','subzone','type']) requireValue(string(value[field]),field);

@@ -73,3 +73,6 @@
 #stats-view button, #stats-view input, #stats-view select { min-height: 44px; }
 #stats-view table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; }
 #stats-view th, #stats-view td { padding: .6rem; text-align: left; border-bottom: 1px solid var(--border, #d5cfe1); }
+
+/* Private personal workspace */
+#personal-view section{max-width:1000px;overflow-wrap:anywhere}#personal-view nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}#personal-view button{min-height:44px;min-width:44px;padding:10px 14px;border:1px solid #6b3e91;border-radius:8px;background:#fff;color:#43245d;cursor:pointer}#personal-view button[aria-current=page],#personal-view .button-dark{background:#583078;color:#fff}#personal-view form{display:grid;gap:12px;margin:16px 0}#personal-view input:not([type=checkbox]),#personal-view textarea,#personal-view select{display:block;width:100%;max-width:100%;min-height:44px;padding:10px;border:1px solid #786489;border-radius:6px;background:#fff;color:#231a2a;font:inherit}#personal-view textarea{min-height:120px}#personal-view article{border-top:1px solid #cbbbd5;padding:16px 0}#personal-view article p{white-space:pre-wrap}#personal-view [role=status]{color:#43245d;font-weight:600}

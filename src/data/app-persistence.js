@@ -1,3 +1,4 @@
+import {createPersonalService} from '../personal/service.js';
 import {createBodyService} from '../body/issues.js';
 import {createStatsService} from '../stats/metrics.js';
 import {createHarbizImportService} from '../imports/harbiz.js';
@@ -78,7 +79,7 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
     }
     results=await repository.batch(ownerId,transaction.changes,{operationId:transaction.operationId??crypto.randomUUID(),expectedVersion:baseline.storeVersion});
     const entities=new Map(baseline.entities.map(row=>[`${row.collection}/${row.id}`,row]));
-    results.forEach((value,index)=>{const collection=transaction.changes[index].collection;entities.set(`${collection}/${value.id}`,{ownerId,collection,id:value.id,value});});
+    results.forEach((value,index)=>{const change=transaction.changes[index],collection=change.collection;const record=change.remove?{...value.previousVersion,revision:value.baseRevision+1,updatedAt:value.updatedAt,deletedAt:value.updatedAt}:value;entities.set(`${collection}/${record.id}`,{ownerId,collection,id:record.id,value:record});});
     baseline={...baseline,storeVersion:baseline.storeVersion+1,entities:[...entities.values()]};
    }
    if(transaction.refreshDisplay){displayBaseline=validateAppProjection(baseline);displayEpoch++;}
@@ -87,13 +88,14 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
   const result=pending.catch(()=>{}).then(execute);pending=result;return result;
  };
  const planning=createPlanningService({ownerId,transact:planningTransact,library,currentState:()=>structuredClone(displayBaseline)});
+ const personal=createPersonalService({ownerId,transact:planningTransact});
  const body=createBodyService({ownerId,transact:planningTransact});
  const workouts=createWorkoutService({ownerId,transact:planningTransact,currentState:()=>structuredClone(displayBaseline),now,resolveExerciseId:id=>library.resolveExerciseId(id)??id});
  const navigation=createNavigationService({ownerId,transact:planningTransact,library});
  const stats=createStatsService({ownerId,transact:planningTransact,library});
  const imports=createHarbizImportService({ownerId,transact:planningTransact,library});
  const service={
-  ownerId,library,planning,workouts,navigation,imports,stats,body,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
+  ownerId,library,planning,workouts,navigation,imports,stats,body,personal,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
   initialState,initialError,attention:migration.status==='attention',conflicts:migration.conflicts,
   async load(){await pending;baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);return structuredClone(displayBaseline);},
   save(state){
