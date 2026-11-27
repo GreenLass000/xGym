@@ -8,11 +8,81 @@
   "rangeStart": "2025-10-01",
   "rangeEnd": "2025-10-07",
   "records": [
-    {"sourceRecordId":"synthetic-complete","sourceLocator":"row/1","sessionDate":"2025-10-01","coverage":"activity","completed":true,"title":"Sesión sintética","exercises":[{"name":"Ejercicio sintético","videoUrl":"https://example.invalid/video","sets":[{"prescribed":{"reps":8,"kg":null},"performed":{"reps":8,"kg":0}}]}]},
-    {"sourceRecordId":"synthetic-missing","sourceLocator":"row/2","sessionDate":"2025-10-02","coverage":"activity","completed":true,"exercises":[{"name":"Sin identificar","sets":[{"prescribed":{"reps":null,"kg":null},"performed":{"reps":null,"kg":null}}]}]},
-    {"sourceRecordId":"synthetic-rest","sourceLocator":"row/3","sessionDate":"2025-10-03","coverage":"rest"},
-    {"sourceRecordId":"synthetic-none","sourceLocator":"row/4","sessionDate":"2025-10-04","coverage":"no-activity"},
-    {"sourceRecordId":"synthetic-inaccessible","sourceLocator":"row/5","sessionDate":"2025-10-05","coverage":"inaccessible"},
-    {"sourceRecordId":"synthetic-undated","sourceLocator":"row/6","sessionDate":null,"coverage":"activity","exercises":[]}
-  ]
+    {
+      "sourceRecordId": "synthetic-complete",
+      "sourceLocator": "row/1",
+      "sessionDate": "2025-10-01",
+      "coverage": "activity",
+      "completed": true,
+      "title": "Sesión sintética",
+      "exercises": [
+        {
+          "name": "Ejercicio sintético",
+          "videoUrl": "https://example.invalid/video",
+          "sets": [
+            {
+              "prescribed": {
+                "reps": 8,
+                "kg": null
+              },
+              "performed": {
+                "reps": 8,
+                "kg": 0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceRecordId": "synthetic-missing",
+      "sourceLocator": "row/2",
+      "sessionDate": "2025-10-02",
+      "coverage": "activity",
+      "completed": true,
+      "exercises": [
+        {
+          "name": "Sin identificar",
+          "sets": [
+            {
+              "prescribed": {
+                "reps": null,
+                "kg": null
+              },
+              "performed": {
+                "reps": null,
+                "kg": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceRecordId": "synthetic-rest",
+      "sourceLocator": "row/3",
+      "sessionDate": "2025-10-03",
+      "coverage": "rest"
+    },
+    {
+      "sourceRecordId": "synthetic-none",
+      "sourceLocator": "row/4",
+      "sessionDate": "2025-10-04",
+      "coverage": "no-activity"
+    },
+    {
+      "sourceRecordId": "synthetic-inaccessible",
+      "sourceLocator": "row/5",
+      "sessionDate": "2025-10-05",
+      "coverage": "inaccessible"
+    },
+    {
+      "sourceRecordId": "synthetic-undated",
+      "sourceLocator": "row/6",
+      "sessionDate": null,
+      "coverage": "activity",
+      "exercises": []
+    }
+  ],
+  "captureKind": "synthetic"
 }

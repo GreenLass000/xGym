@@ -12,8 +12,8 @@ export function createPlanningService({ownerId,transact,currentState,library,new
  const rows=(snapshot,collection)=>snapshot.entities.filter(r=>r.collection===collection&&!r.value.deletedAt).map(r=>r.value);
  const get=(snapshot,collection,id)=>rows(snapshot,collection).find(r=>r.id===id);
  const put=(collection,record)=>({collection,record:validateRecord(collection,record),expectedRevision:record.revision});
- const planFor=snapshot=>get(snapshot,'plans','current')??{...envelope(ownerId,'current'),sessionIds:rows(snapshot,'workoutSessions').map(s=>s.id)};
- const sessionsFor=snapshot=>{const ids=new Set(planFor(snapshot).sessionIds);return rows(snapshot,'workoutSessions').filter(s=>ids.has(s.id));};
+ const planFor=snapshot=>get(snapshot,'plans','current')??{...envelope(ownerId,'current'),sessionIds:rows(snapshot,'workoutSessions').filter(s=>!s.readOnlySource&&s.origin!=='harbiz').map(s=>s.id)};
+ const sessionsFor=snapshot=>{const ids=new Set(planFor(snapshot).sessionIds);return rows(snapshot,'workoutSessions').filter(s=>ids.has(s.id)&&!s.readOnlySource&&s.origin!=='harbiz');};
  // Bind approval to objective work, not subjective notes, effort or sleep.
  // The common UI writer can change this context without revising plans/current.
  const workoutContext=snapshot=>stableJSON({
@@ -29,13 +29,13 @@ export function createPlanningService({ownerId,transact,currentState,library,new
   };
  };
  const savePreview=(snapshot,draft,extras={})=>{
-  const fixed=rows(snapshot,'workoutSessions').filter(s=>['completed','in-progress'].includes(s.status));
+  const fixed=rows(snapshot,'workoutSessions').filter(s=>!s.readOnlySource&&s.origin!=='harbiz'&&['completed','in-progress'].includes(s.status));
   draft=structuredClone(draft);
   for(const change of draft.changes)if(change.days)change.days=change.days.map(day=>{const kept=fixed.find(s=>s.date===day.date);return kept?{...presentation(snapshot,kept),preserved:true}:day;});
   const record=validateRecord('planProposals',{...draft,...envelope(ownerId,newId()),baseRevision:planFor(snapshot).revision,workoutContext:workoutContext(snapshot),...extras});
   return {changes:[put('planProposals',record)],result:results=>results[0]};
  };
- const contextForRange=(snapshot,start,weeks)=>{const end=addDays(start,weeks*7-1);const relevant=[...sessionsFor(snapshot).filter(s=>s.date<start||s.date>end),...historyFor(snapshot)];return [...new Map(relevant.map(s=>[s.id,s])).values()];};
+ const contextForRange=(snapshot,start,weeks)=>{const end=addDays(start,weeks*7-1);const relevant=[...sessionsFor(snapshot).filter(s=>s.date<start||s.date>end),...historyFor(snapshot).filter(s=>s.origin!=='harbiz'||s.date<start||s.date>end)];return [...new Map(relevant.map(s=>[s.id,s])).values()];};
  const historyFor=snapshot=>rows(snapshot,'workoutSessions').filter(s=>['completed','in-progress'].includes(s.status));
  function objectiveHistory(snapshot){
   const sets=rows(snapshot,'workoutSets');return historyFor(snapshot).flatMap(s=>{

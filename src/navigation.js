@@ -35,7 +35,7 @@ export function createNavigationService({ownerId,transact,library}){
   restoreLayout:owner=>update(owner,{layout:defaultLayout()}),
   setTheme:async(owner,theme)=>{if(!['light','dark'].includes(theme))throw new Error('Tema no válido');return update(owner,{theme});},
   async selectSession(owner,id){check(owner);return transact(snapshot=>{
-   const session=rows(snapshot,'workoutSessions').find(s=>s.id===id);if(!session)throw new Error('Sesión no disponible');
+   const session=rows(snapshot,'workoutSessions').find(s=>s.id===id);if(!session)throw new Error('Sesión no disponible');if(session.origin==='harbiz'||session.readOnlySource)throw new Error('El historial importado es de solo lectura');
    const record=rows(snapshot,'appStates').find(r=>r.id==='current'),weekIds=[...record.weekIds];
    let selectedDay=weekIds.indexOf(id);
    if(selectedDay<0){selectedDay=0;weekIds[0]=id;}

@@ -1,4 +1,4 @@
-import {validateBackup} from './backup.js';
+import {validateBackup,validateImportIntegrity} from './backup.js';
 import {transaction,requestResult} from './database.js';
 import {validateRecord,validateJSON} from '../domain/model.js';
 import {envelope,stableJSON} from './migration.js';
@@ -21,6 +21,7 @@ export function createRepository(db,{now=()=>new Date().toISOString()}={}) {
  async function batch(owner,changes,{operationId,metadata={},expectedVersion}={}) {
   validId(operationId);metadata=validateJSON(metadata);
   const prepared=changes.map(change=>{
+   if(['sourceRecords','importBatches','importApprovals'].includes(change.collection)&&(change.remove||change.expectedRevision!==0))throw new Error('La procedencia de importación es inmutable');
    if(['changeEvents','syncOperations','exerciseVideos'].includes(change.collection))throw new Error('Collection is not a private writable entity');
    if(!Number.isSafeInteger(change.expectedRevision)||change.expectedRevision<0)throw new Error('Invalid expected revision');
    if(change.remove){validId(change.id);return structuredClone(change);}
@@ -76,7 +77,7 @@ export function createRepository(db,{now=()=>new Date().toISOString()}={}) {
    return migration;
   },
   async restore(owner,snapshot,expectedVersion){
-   snapshot=validateBackup(owner,snapshot);
+   snapshot=validateBackup(owner,snapshot);await validateImportIntegrity(snapshot);
    return transaction(db,'readwrite',async tx=>{
     await assertOwner(tx,owner);const before=await captureIn(tx,owner);
     if(before.storeVersion!==expectedVersion)throw new Error('Store changed since preview');

@@ -29,8 +29,9 @@ function measurements(value, field) {
 }
 
 const validators = {
-  sourceRecords(value) { for (const field of ['sourceSystem','identity','contentHash','batchId']) requireValue(string(value[field]),field); requireValue(object(value.snapshot) && object(value.normalized),'source snapshot'); },
-  importBatches(value) { requireValue(object(value.metadata) && Array.isArray(value.coverage) && object(value.original),'import batch'); },
+  importApprovals(value) { requireValue(value.origin==='harbiz','approval origin'); requireValue(value.status==='accepted' && string(value.batchId) && object(value.evidence), 'pilot approval'); requireValue(value.rangeStart==='2025-10-01' && value.rangeEnd==='2026-10-31','approved range'); },
+  sourceRecords(value) { requireValue(value.origin==='harbiz','source origin'); for (const field of ['sourceSystem','identity','contentHash','batchId']) requireValue(string(value[field]),field); requireValue(object(value.snapshot) && object(value.normalized),'source snapshot'); },
+  importBatches(value) { requireValue(value.origin==='harbiz','batch origin'); requireValue(object(value.metadata) && Array.isArray(value.coverage) && object(value.original),'import batch'); },
   plans(value) { references(value, 'sessionIds'); requireValue(new Set(value.sessionIds).size === value.sessionIds.length, 'unique sessionIds'); },
   routines(value) {
     requireValue(string(value.name), 'name'); requireValue(Array.isArray(value.days) && value.days.length >= 1 && value.days.length <= 84, 'routine days');

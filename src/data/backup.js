@@ -1,5 +1,7 @@
+import {semanticNormalization} from '../imports/semantic.js';
+import {validApproval,nonSyntheticPilotSources} from '../imports/phase.js';
 import {validateAppProjection} from './app-projection.js';
-import {validateMigration} from './migration.js';
+import {validateMigration,stableJSON} from './migration.js';
 import {validateRecord,validateJSON} from '../domain/model.js';
 export const RETENTION_POLICY='Las eliminaciones, versiones anteriores y copias previas a restaurar se conservan en este dispositivo sin borrado automático. No hay nube. Borrar los datos del navegador elimina también estas copias; descarga una copia externa.';
 export function validateBackup(owner,snapshot) {
@@ -39,6 +41,11 @@ export function validateBackup(owner,snapshot) {
  const entities=new Map(snapshot.entities.map(r=>[`${r.collection}/${r.id}`,r.value]));
  for(const row of snapshot.entities){
   const r=row.value;if(r.deletedAt)continue;
+  if(row.collection==='importApprovals'&&(!validApproval(r,entities.get(`importBatches/${r.batchId}`),owner)||!nonSyntheticPilotSources(entities.get(`importBatches/${r.batchId}`),snapshot.entities)))throw new Error('Invalid pilot approval or batch reference');
+  if(row.collection==='sourceRecords'){const batch=entities.get(`importBatches/${r.batchId}`);if(!batch||!batch.sourceRefs?.some(ref=>ref.sourceId===r.id&&ref.identity===r.identity&&ref.contentHash===r.contentHash&&ref.normalizedHash===r.normalizedHash))throw new Error('Broken source batch reference');if(!/^[a-f0-9]{64}$/.test(r.contentHash??'')||!/^[a-f0-9]{64}$/.test(r.normalizedHash??''))throw new Error('Invalid source digest');}
+  if(row.collection==='importBatches'){if(!/^[a-f0-9]{64}$/.test(r.contentHash??'')||!Array.isArray(r.sourceRefs))throw new Error('Invalid batch provenance');const originals=r.metadata.sourceFormat==='observed-envelope'?r.original.payload?.result:r.original.records;if(!Array.isArray(originals)||originals.length!==r.sourceRefs.length||new Set(r.sourceRefs.map(ref=>ref.identity)).size!==r.sourceRefs.length)throw new Error('Invalid batch source rows');for(const [index,ref] of r.sourceRefs.entries()){const source=entities.get(`sourceRecords/${ref.sourceId}`),raw=originals[index],sourceSnapshot=r.metadata.sourceFormat==='observed-envelope'?raw:raw.sourceSnapshot??raw;if(ref.sourceLocator!==(r.metadata.sourceFormat==='observed-envelope'?`result/${index}`:raw.sourceLocator))throw new Error('Broken batch source locator');if(!source||source.identity!==ref.identity||source.contentHash!==ref.contentHash||source.normalizedHash!==ref.normalizedHash||stableJSON(source.snapshot)!==stableJSON(sourceSnapshot))throw new Error('Broken batch source reference');}}
+  if(row.collection==='workoutSessions'&&r.sourceRecordId&&r.origin!=='harbiz')throw new Error('Invalid imported history origin');
+  if(row.collection==='workoutSessions'&&r.origin==='harbiz'){const source=entities.get(`sourceRecords/${r.sourceRecordId}`);if(!r.readOnlySource||!source||source.sessionId!==r.id)throw new Error('Broken imported history provenance');}
   if(row.collection==='workoutSessions')for(const id of r.setIds){const set=entities.get(`workoutSets/${id}`);if(!set||set.sessionId!==r.id)throw new Error('Broken set reference');}
   if(row.collection==='workoutSets'&&!entities.has(`workoutSessions/${r.sessionId}`))throw new Error('Broken session reference');
   if(row.collection==='appStates')for(const id of [...r.weekIds,...r.historyIds])if(!entities.has(`workoutSessions/${id}`))throw new Error('Broken view reference');
@@ -46,6 +53,20 @@ export function validateBackup(owner,snapshot) {
  validateAppProjection(snapshot);
  return structuredClone(snapshot);
 }
+
+async function digest(value){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stableJSON(value)));return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');}
+export async function validateImportIntegrity(snapshot){
+ for(const row of snapshot.entities){const r=row.value;
+  if(row.collection==='importBatches'&&await digest(r.original)!==r.contentHash)throw new Error('Batch content digest mismatch');
+  if(row.collection==='sourceRecords'){
+   if(stableJSON(r.normalized.sourceSnapshot)!==stableJSON(r.snapshot)||r.normalized.identity!==r.identity||r.normalized.contentHash!==r.contentHash||r.normalized.normalizedHash!==r.normalizedHash)throw new Error('Source normalization reference mismatch');
+   if(await digest(r.snapshot)!==r.contentHash)throw new Error('Source content digest mismatch');
+   if(await digest(semanticNormalization(r.normalized))!==r.normalizedHash)throw new Error('Source normalization digest mismatch');
+  }
+ }
+ return snapshot;
+}
+
 export function createBackupService(repository) {
  const previews=new Map();
  return {
@@ -53,12 +74,12 @@ export function createBackupService(repository) {
    const copies=await repository.snapshots(owner);
    copies.sort((a,b)=>b.value.snapshot.storeVersion-a.value.snapshot.storeVersion);
    if(!copies.length)throw new Error('No previous snapshot');
-   return new Blob([JSON.stringify(validateBackup(owner,copies[0].value.snapshot),null,2)],{type:'application/json'});
+   const snapshot=validateBackup(owner,copies[0].value.snapshot);await validateImportIntegrity(snapshot);return new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});
   },
-  async exportBackup(owner){const snapshot=validateBackup(owner,await repository.capture(owner));return new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});},
+  async exportBackup(owner){const snapshot=validateBackup(owner,await repository.capture(owner));await validateImportIntegrity(snapshot);return new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});},
   async restoreBackup(owner,backup){
    const raw=typeof backup==='string'?backup:await backup.text();
-   const snapshot=validateBackup(owner,JSON.parse(raw));
+   const snapshot=validateBackup(owner,JSON.parse(raw));await validateImportIntegrity(snapshot);
    const current=await repository.capture(owner);const token=crypto.randomUUID();
    previews.set(token,{owner,snapshot,expectedVersion:current.storeVersion});
    return {token,ownerId:owner,records:snapshot.entities.length,currentRecords:current.entities.length,deleted:snapshot.entities.filter(r=>r.value.deletedAt).length,retention:RETENTION_POLICY};
@@ -66,7 +87,7 @@ export function createBackupService(repository) {
   async confirmRestore(owner,token,{approved=false}={}){
    if(!approved)throw new Error('Explicit approval required');
    const preview=previews.get(token);if(!preview||preview.owner!==owner)throw new Error('Preview owner or token mismatch');
-   const snapshot=validateBackup(owner,preview.snapshot);
+   const snapshot=validateBackup(owner,preview.snapshot);await validateImportIntegrity(snapshot);
    const result=await repository.restore(owner,snapshot,preview.expectedVersion);previews.delete(token);return result;
   },
  };

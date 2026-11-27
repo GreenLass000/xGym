@@ -87,7 +87,7 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
  const planning=createPlanningService({ownerId,transact:planningTransact,library,currentState:()=>structuredClone(displayBaseline)});
  const workouts=createWorkoutService({ownerId,transact:planningTransact,currentState:()=>structuredClone(displayBaseline),now,resolveExerciseId:id=>library.resolveExerciseId(id)??id});
  const navigation=createNavigationService({ownerId,transact:planningTransact,library});
- const imports=createHarbizImportService({ownerId,transact:planningTransact});
+ const imports=createHarbizImportService({ownerId,transact:planningTransact,library});
  const service={
   ownerId,library,planning,workouts,navigation,imports,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
   initialState,initialError,attention:migration.status==='attention',conflicts:migration.conflicts,
@@ -108,6 +108,8 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
      for(const exercise of day.exercises)for(const set of exercise.sets)displayedSets.set(set._setId,{set,targetReps:exercise.targetReps});
     }
     for(const list of ['history','week'])for(const day of captured[list]){
+     const source=previous.get(`workoutSessions/${day._sessionId}`);
+     if(source?.readOnlySource||source?.origin==='harbiz')continue;
      const existing=previous.get(`workoutSessions/${day._sessionId}`);
      const {session,sets}=projectDay(day,ownerId,day._sessionId,existing?.place??captured.profile.place,existing?.origin??'local');
      if(existing){

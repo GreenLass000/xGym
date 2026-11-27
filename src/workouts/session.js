@@ -33,7 +33,7 @@ export function createWorkoutService({ownerId,transact,currentState,now=()=>Date
  const resultSession=(id,changes)=>({changes,result:r=>r.find(x=>x.id===id)});
  const service={
   ownerId,currentState,
-  load(id){return transact(snapshot=>{const session=get(snapshot,'workoutSessions',id);return {changes:[],result:()=>({session,sets:session.setIds.map(sid=>get(snapshot,'workoutSets',sid))})};});},
+  load(id){return transact(snapshot=>{const session=get(snapshot,'workoutSessions',id);const source=session.sourceRecordId?rows(snapshot,'sourceRecords').find(r=>r.id===session.sourceRecordId)??null:null;return {changes:[],result:()=>({session,sets:session.setIds.map(sid=>get(snapshot,'workoutSets',sid)),...(source?{source}:{})})};});},
   recordSet(owner,id,setId,actual,operationId){
    return run(owner,id,'record-set',{setId,actual},operationId,(snapshot,session)=>{
     editable(session);const set=get(snapshot,'workoutSets',setId);if(set.sessionId!==id||!session.setIds.includes(setId))throw new Error('Set does not belong to session');
@@ -73,7 +73,7 @@ export function createWorkoutService({ownerId,transact,currentState,now=()=>Date
    if(patch.workoutView!==undefined&&!['list','focus'].includes(patch.workoutView))return Promise.reject(new Error('Invalid workout view'));
    if(patch.exerciseIndex!==undefined&&(!Number.isInteger(patch.exerciseIndex)||patch.exerciseIndex<0))return Promise.reject(new Error('Invalid exercise index'));
    return transact(snapshot=>{
-    const session=get(snapshot,'workoutSessions',id);if(session.revision!==expectedRevision)throw new Error('Revision conflict');
+    const session=get(snapshot,'workoutSessions',id);if(session.readOnlySource||session.origin==='harbiz')throw new Error('El historial de origen es de solo lectura');if(session.revision!==expectedRevision)throw new Error('Revision conflict');
     const {setCorrections,restoreRevision,...fields}=structuredClone(patch);
     const historical=setCorrections!==undefined||restoreRevision!==undefined;
     if(historical&&session.status!=='completed')throw new Error('Historical edits require a completed session');
@@ -132,7 +132,7 @@ export function createWorkoutService({ownerId,transact,currentState,now=()=>Date
    const view=get(snapshot,'appStates','current');
    return resultSession(id,[put('workoutSessions',next),put('appStates',{...view,historyIds:[...new Set([...view.historyIds,id])]})]);
   });},
-  summary(id){return transact(snapshot=>{const session=get(snapshot,'workoutSessions',id),sessions=rows(snapshot,'workoutSessions'),sets=rows(snapshot,'workoutSets');return {changes:[],result:()=>summarizeSession(session,sets,sets.map(s=>({...s,date:sessions.find(d=>d.id===s.sessionId)?.date??''})),resolveExerciseId)};});},
+  summary(id){return transact(snapshot=>{const session=get(snapshot,'workoutSessions',id),sessions=rows(snapshot,'workoutSessions'),allSets=rows(snapshot,'workoutSets'),sets=allSets.filter(set=>sessions.some(s=>s.id===set.sessionId&&s.setIds.includes(set.id)));return {changes:[],result:()=>summarizeSession(session,sets,sets.map(s=>({...s,date:sessions.find(d=>d.id===s.sessionId)?.date??''})),resolveExerciseId)};});},
  };
  return service;
 }

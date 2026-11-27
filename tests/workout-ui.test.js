@@ -115,3 +115,11 @@ test('home historical modal restores focus for opaque IDs and falls back when it
   }finally{app.destroy();w.close();}
  }
 });
+
+test('imported historical details are read-only in progress and search presentation',async()=>{
+ const {historicalEditor}=await import('../src/views/workout.js');const html=historicalEditor({session:{id:'import',origin:'harbiz',readOnlySource:true,date:'2025-10-01',revision:1,legacyDay:{note:'original',exercises:[{name:'Ejemplo'}]}},sets:[{id:'set',exerciseIndex:0,order:0,actual:{reps:null,kg:0},planned:{reps:null,kg:null},completed:true}]});const doc=new JSDOM(html).window.document;assert.equal(doc.querySelector('[data-history-form]'),null);assert.match(doc.body.textContent,/solo lectura/i);assert.match(doc.body.textContent,/sin informar/i);assert.match(doc.body.textContent,/0/);
+});
+
+test('read-only imported history exposes its preserved source fields',async()=>{
+ const {historicalEditor}=await import('../src/views/workout.js');const html=historicalEditor({session:{id:'import',origin:'harbiz',readOnlySource:true,date:'2025-10-01',revision:1,sourceRecordId:'source:one',legacyDay:{note:'',exercises:[]}},sets:[],source:{snapshot:{instructions:'Synthetic source instruction',weight:'12'}}});const text=new JSDOM(html).window.document.body.textContent;assert.match(text,/Synthetic source instruction/);assert.match(text,/12/);
+});

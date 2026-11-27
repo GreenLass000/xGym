@@ -103,3 +103,9 @@ test('I2 a detected discontinuity remains reviewable if the clock rebounds befor
  f.setNow(140000);await s.updateRest(o,sid,'review',{timer:before.session.restTimer,observedAt:130000,detectedAt:120000},'clock-rebound');const checked=await s.load(sid);
  assert.equal(checked.session.restTimer.needsReview,true);assert.equal(checked.session.restTimer.paused,true);assert.equal(checked.session.restTimer.remainingSeconds,90);
 });
+
+test('imported source history rejects all revisions without mutating its records',async()=>{
+ const f=fixture(),id=f.read().entities.find(r=>r.collection==='workoutSessions'&&r.value.status==='completed').id,row=f.read().entities.find(r=>r.collection==='workoutSessions'&&r.id===id);row.value.readOnlySource=true;row.value.origin='harbiz';const before=structuredClone(f.read());const revision=row.value.revision;await assert.rejects(f.service.reviseSession(f.ownerId,id,{note:'changed'},revision),/solo lectura|read.only/i);assert.deepEqual(f.read(),before);
+});
+
+test('summary excludes superseded sets absent from the current session references',async()=>{const f=fixture(),set=f.read().entities.find(r=>r.collection==='workoutSets'&&r.id===f.ids[0]).value;f.read().entities.push({collection:'workoutSets',id:'superseded',value:{...structuredClone(set),id:'superseded',completed:true,actual:{reps:8,kg:40}}});const summary=await f.service.summary(f.sid);assert.equal(summary.completedSets,0);assert.equal(summary.totalSets,(await f.service.load(f.sid)).session.setIds.length);});
