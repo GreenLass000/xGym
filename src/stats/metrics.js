@@ -8,7 +8,9 @@ const stringList=value=>Array.isArray(value)&&value.every(v=>typeof v==='string'
 function readEvidence(snapshot){const e=snapshot?.statsEvidence;if(!e||typeof e!=='object'||Array.isArray(e))return null;if(!stringList(e.equipment)||!stringList(e.primaryMuscles)||!stringList(e.secondaryMuscles))return null;if(e.canonicalId!==undefined&&(typeof e.canonicalId!=='string'||e.canonicalId!==snapshot.id))return null;return e;}
 export function computeMetrics(sessions, exercises, range){
  const sets=Array.isArray(exercises)?exercises:exercises.sets??[], catalogue=Array.isArray(exercises)?[]:exercises.catalogue??[], mappings=Array.isArray(exercises)?[]:exercises.mappings??[];
- const canonicalId=(id,snapshot,session)=>{if(session?.origin==='local'&&(session.planRevision??0)>0&&readEvidence(snapshot)?.canonicalId===id)return id;if(catalogue.some(e=>e.canonical&&e.id===id)||mappings.some(m=>m.exerciseId===id))return id;const targets=[...new Set(mappings.filter(m=>m.legacyIds?.includes(id)).map(m=>m.exerciseId))];return targets.length===1?targets[0]:id;};
+ // Approved local plans preserve their stored IDs; without the original catalogue
+ // a reviewed legacy alias alone cannot prove that an older plan ID is not canonical.
+ const canonicalId=(id,snapshot,session)=>{if(session?.origin==='local'&&(session.planRevision??0)>0)return id;if(catalogue.some(e=>e.canonical&&e.id===id)||mappings.some(m=>m.exerciseId===id))return id;const targets=[...new Set(mappings.filter(m=>m.legacyIds?.includes(id)).map(m=>m.exerciseId))];return targets.length===1?targets[0]:id;};
  const all=latest(sessions).filter(s=>s.date>=range.start&&s.date<=range.end).sort((a,b)=>a.date.localeCompare(b.date)), byId=new Map(latest(sets).map(s=>[s.id,s]));
  const performed=[], seen=new Set();
  for(const session of all)for(const id of session.setIds??[]){const set=byId.get(id);if(!set||seen.has(id)||set.sessionId!==session.id||!(set.completed??(set.actual.reps!==null||set.actual.kg!==null)))continue;seen.add(id);performed.push({session,set});}
