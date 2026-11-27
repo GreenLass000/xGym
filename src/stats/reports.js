@@ -6,9 +6,9 @@ function bucketBounds(interval,group,range){
 }
 export function buildReport(ownerId,range,format,metrics,group='day'){
  if(!ownerId||!metrics)throw new Error('Informe sin datos');
- const publicMetrics={volumeKg:metrics.volumeKg??null,knownVolumeSets:metrics.knownVolumeSets??null,unknownLoadSets:metrics.unknownLoadSets??null,bodyweightSets:metrics.bodyweightSets??null,performedSets:metrics.performedSets??null,completedSessions:metrics.completedSessions??null};
- const metadata={selectionStart:range.start,selectionEnd:range.end,originFilter:range.origin??'all',group,unit:'kg',assumption:metrics.assumption,dataStatus:'observado'};
+ const publicMetrics={volumeKg:metrics.volumeKg??null,knownVolumeSets:metrics.knownVolumeSets??null,unknownLoadSets:metrics.unknownLoadSets??null,bodyweightSets:metrics.bodyweightSets??null,unknownEquipmentSets:metrics.unknownEquipmentSets??null,attributionUnknownSets:metrics.attributionUnknownSets??null,performedSets:metrics.performedSets??null,completedSessions:metrics.completedSessions??null};
+ const metadata={selectionStart:range.start,selectionEnd:range.end,originFilter:range.origin??'all',group,unit:'kg',assumption:metrics.assumption,bodyweightSets:publicMetrics.bodyweightSets,unknownEquipmentSets:publicMetrics.unknownEquipmentSets,attributionUnknownSets:publicMetrics.attributionUnknownSets,dataStatus:'observado'};
  let rows=groupActivity(metrics.daily??[],group).map(d=>({...d,...bucketBounds(d.interval,group,range),...metadata}));
  if(!rows.length)rows=[{...metadata,dataStatus:'sin registros',intervalStart:null,intervalEnd:null,interval:null,origin:null,sets:null,volumeKg:null,statuses:null}];
- return serializeReport({range,unit:'kg',assumption:metrics.assumption,rows,metrics:publicMetrics,columns:['interval','intervalStart','intervalEnd','origin','sets','volumeKg','statuses','group','unit','selectionStart','selectionEnd','originFilter','dataStatus','assumption']},format);
+ return serializeReport({range,unit:'kg',assumption:metrics.assumption,rows,metrics:publicMetrics,columns:['interval','intervalStart','intervalEnd','origin','sets','volumeKg','statuses','group','unit','selectionStart','selectionEnd','originFilter','bodyweightSets','unknownEquipmentSets','attributionUnknownSets','dataStatus','assumption']},format);
 }

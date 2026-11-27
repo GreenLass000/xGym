@@ -25,7 +25,7 @@ export function compatible(ex,profile){
 }
 export function plannedExercise(ex,goal='strength'){
  const targetReps=goal==='fitness'?12:goal==='muscle'?10:8;
- return {id:ex.id,name:ex.name,group:ex.pattern||'Fuerza',equipment:ex.equipment.length?ex.equipment.join(', '):'bodyweight',zones:[],muscles:[...ex.primaryMuscles,...ex.secondaryMuscles],tags:ex.tags??[],description:ex.description??'',video:{id:ex.videos[0]?.id??`video:${ex.id}`,url:null},targetReps,rest:goal==='fitness'?60:90,effort:null,pain:null,blocked:false,sets:Array.from({length:goal==='fitness'?2:3},()=>({reps:null,kg:null,done:false}))};
+ return {statsEvidence:{equipment:[...ex.equipment],primaryMuscles:[...ex.primaryMuscles],secondaryMuscles:[...ex.secondaryMuscles]},id:ex.id,name:ex.name,group:ex.pattern||'Fuerza',equipment:ex.equipment.length?ex.equipment.join(', '):'bodyweight',zones:[],muscles:[...ex.primaryMuscles,...ex.secondaryMuscles],tags:ex.tags??[],description:ex.description??'',video:{id:ex.videos[0]?.id??`video:${ex.id}`,url:null},targetReps,rest:goal==='fitness'?60:90,effort:null,pain:null,blocked:false,sets:Array.from({length:goal==='fitness'?2:3},()=>({reps:null,kg:null,done:false}))};
 }
 export function sessionMuscles(session){return session.muscles??[...new Set((session.exercises??session.legacyDay?.exercises??[]).flatMap(e=>e.muscles?.length?e.muscles:['unknown']))];}
 export function fits(date,muscles,sessions,limits=RULE_LIMITS){
