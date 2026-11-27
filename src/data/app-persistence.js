@@ -1,4 +1,4 @@
-import {createPersonalService} from '../personal/service.js';
+import {createPersonalService,DEFAULT_ATTACHMENT_LIMIT} from '../personal/service.js';
 import {createBodyService} from '../body/issues.js';
 import {createStatsService} from '../stats/metrics.js';
 import {createHarbizImportService} from '../imports/harbiz.js';
@@ -28,13 +28,13 @@ function projection(state,owner) {
  return {...envelope(owner,'current'),profile,selectedDay,extensions,weekIds:week.map(d=>d._sessionId),historyIds:history.map(d=>d._sessionId)};
 }
 
-export async function createAppPersistence({db,open=openDatabase,now=()=>Date.now(),legacyStorage={getItem:key=>globalThis.localStorage?.getItem(key)??null}}={}) {
+export async function createAppPersistence({db,open=openDatabase,now=()=>Date.now(),attachmentLimit=DEFAULT_ATTACHMENT_LIMIT,legacyStorage={getItem:key=>globalThis.localStorage?.getItem(key)??null}}={}) {
  const originals=[];let readError=null;
  for(const key of LEGACY_KEYS){try{originals.push({key,raw:legacyStorage?.getItem(key)??null});}catch(error){readError=error;originals.push({key,raw:null,unreadable:true});}}
  let ownerId=`local:unavailable:${crypto.randomUUID()}`,repository,backup,migration,baseline,connection=db;
  let initialError=readError;
  try {
-  connection??=await open();ownerId=await localOwner(connection);repository=createRepository(connection);backup=createBackupService(repository);
+  connection??=await open();ownerId=await localOwner(connection);repository=createRepository(connection,{attachmentLimit});backup=createBackupService(repository,{attachmentLimit});
   const captured=await repository.metadata(ownerId,'migration-v1');
   if(captured)validateMigration(captured,ownerId);
   migration=captured??migrateV1(originals[0].raw,originals[1].raw,ownerId);
@@ -88,7 +88,7 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
   const result=pending.catch(()=>{}).then(execute);pending=result;return result;
  };
  const planning=createPlanningService({ownerId,transact:planningTransact,library,currentState:()=>structuredClone(displayBaseline)});
- const personal=createPersonalService({ownerId,transact:planningTransact});
+ const personal=createPersonalService({ownerId,transact:planningTransact,attachmentLimit});
  const body=createBodyService({ownerId,transact:planningTransact});
  const workouts=createWorkoutService({ownerId,transact:planningTransact,currentState:()=>structuredClone(displayBaseline),now,resolveExerciseId:id=>library.resolveExerciseId(id)??id});
  const navigation=createNavigationService({ownerId,transact:planningTransact,library});
@@ -168,9 +168,9 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
   },
   async exportBackup(){await pending.catch(()=>{});if(!backup)throw new Error('Storage unavailable');return backup.exportBackup(ownerId);},
   async exportPrevious(){await pending.catch(()=>{});if(!backup)throw new Error('Storage unavailable');return backup.exportPrevious(ownerId);},
-  async previewRestore(file){await pending;return backup.restoreBackup(ownerId,file);},
+  async previewRestore(file){await pending.catch(()=>{});return backup.restoreBackup(ownerId,file);},
   async confirmRestore(token){
-   await pending;await backup.confirmRestore(ownerId,token,{approved:true});
+   await pending.catch(()=>{});await backup.confirmRestore(ownerId,token,{approved:true});
    try{baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);initialError=null;return structuredClone(displayBaseline);}
    catch(error){initialError=error;error.restoreCommitted=true;throw error;}
   },

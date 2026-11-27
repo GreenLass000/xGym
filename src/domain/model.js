@@ -1,3 +1,4 @@
+import {validateAttachment} from '../personal/media.js';
 import {normalizeDay} from '../data/legacy-state.js';
 import {validateReviewedVideo} from '../exercises/videos.js';
 import { validateInstant, validateLocalDate } from './dates.js';
@@ -33,16 +34,17 @@ const validators = {
     requireValue(value.origin==='local' && ['vision','goal','victory','journal','review','event'].includes(value.kind),'personal kind');
     const required={vision:['area','horizon','statement'],goal:['area','result','measure'],victory:['note','category'],journal:['text'],review:['templateId'],event:['title']}[value.kind];
     for(const field of required) requireValue(string(value[field]),field);
-    for(const field of ['date','due','start','end']) if(value[field]!==undefined) validateLocalDate(value[field]);
-    if(value.kind==='goal') requireValue(typeof value.done==='boolean','goal progress');
-    if(value.kind==='review') requireValue(value.start<=value.end,'review range');
+    for(const field of ['date','due','start','end','milestoneDate','microactionDate']) if(value[field]!==undefined && value[field]!=='') validateLocalDate(value[field]);
+    if(value.kind==='goal') { requireValue(string(value.due),'due date'); requireValue(typeof value.done==='boolean','goal progress'); }
+    if(['victory','journal','event'].includes(value.kind)) requireValue(string(value.date),'date');
+    if(value.kind==='vision'){if(value.visionOrder!==undefined)requireValue(integer(value.visionOrder)&&value.visionOrder>0,'vision order');if(value.previousVisionId!==undefined)requireValue(string(value.previousVisionId),'previous vision');}
+    if(value.kind==='review') {requireValue(string(value.start)&&string(value.end)&&value.start<=value.end&&Date.parse(value.end)-Date.parse(value.start)<=6*86400000,'review range');requireValue(['calma','aprendizajes','areas'].includes(value.templateId),'review template');if(value.answers!==undefined)requireValue(Array.isArray(value.answers)&&value.answers.length===3&&value.answers.every(v=>typeof v==='string'),'review answers');}
   },
   personalAttachments(value) {
     requireValue(value.origin==='local' && string(value.recordId) && string(value.name),'attachment identity');
     requireValue(['image/png','image/jpeg','application/pdf'].includes(value.type) && Number.isSafeInteger(value.size) && value.size>0 && typeof value.data==='string','attachment data');
     let bytes;try { bytes=Uint8Array.from(atob(value.data),c=>c.charCodeAt(0)); } catch { throw new TypeError('Invalid attachment encoding'); }
-    const signatures={'image/png':[137,80,78,71,13,10,26,10],'image/jpeg':[255,216,255],'application/pdf':[37,80,68,70,45]};
-    requireValue(bytes.length===value.size && signatures[value.type].every((b,i)=>bytes[i]===b),'attachment bytes');
+    requireValue(bytes.length===value.size,'attachment bytes');validateAttachment({name:value.name,type:value.type,bytes},Number.MAX_SAFE_INTEGER);
   },
   bodyIssues(value) {
     requireValue(['front','back'].includes(value.side), 'side');

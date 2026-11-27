@@ -1,3 +1,4 @@
+import {DEFAULT_ATTACHMENT_LIMIT} from '../personal/media.js';
 import {validateBackup,validateImportIntegrity} from './backup.js';
 import {transaction,requestResult} from './database.js';
 import {validateRecord,validateJSON} from '../domain/model.js';
@@ -12,7 +13,7 @@ const rows=async(tx,store,owner)=>(await requestResult(tx.objectStore(store).get
 async function assertOwner(tx,owner){validId(owner);const identity=await getMeta(tx,'__device__','identity');if(identity?.ownerId!==owner)throw new Error('Owner mismatch');}
 async function bump(tx,owner){const version=(await getMeta(tx,owner,'version')??0)+1;putMeta(tx,owner,'version',version);return version;}
 
-export function createRepository(db,{now=()=>new Date().toISOString()}={}) {
+export function createRepository(db,{now=()=>new Date().toISOString(),attachmentLimit=DEFAULT_ATTACHMENT_LIMIT}={}) {
  async function captureIn(tx,owner){
   return {version:1,ownerId:owner,storeVersion:await getMeta(tx,owner,'version')??0,
    entities:await rows(tx,'entities',owner),events:await rows(tx,'events',owner),queue:await rows(tx,'queue',owner),
@@ -77,7 +78,7 @@ export function createRepository(db,{now=()=>new Date().toISOString()}={}) {
    return migration;
   },
   async restore(owner,snapshot,expectedVersion){
-   snapshot=validateBackup(owner,snapshot);await validateImportIntegrity(snapshot);
+   snapshot=validateBackup(owner,snapshot,{attachmentLimit});await validateImportIntegrity(snapshot);
    return transaction(db,'readwrite',async tx=>{
     await assertOwner(tx,owner);const before=await captureIn(tx,owner);
     if(before.storeVersion!==expectedVersion)throw new Error('Store changed since preview');
