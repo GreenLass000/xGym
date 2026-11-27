@@ -171,3 +171,9 @@ Implementación `2019d91` y correcciones `b76ef5a`, `42ffc3e` y `b1ba31b`. Sol a
 Piloto de 13 registros y siete días contrastado con la agenda. El titular aprobó la ampliación al intervalo 01/10/2025–31/10/2026. Se importaron 369 originales, 212 entrenamientos completados y 4.764 series en una base aislada. La cobertura explicita 396 fechas, incluidas 105 sin evidencia. La reapertura y la previsualización de copia pasaron. El informe agregado queda en `docs/integrations/harbiz-pilot-report.md`; los datos privados siguen fuera del repositorio.
 
 Siguiente tarea: estadísticas, informes y motivación configurable. Usar solo sesiones y series vigentes. Los pesos sin unidad pueden consultarse en su fuente, pero no cuentan como kg ni como volumen cero.
+
+## Tarea 10 cerrada y revisada · 27/11/2026
+
+Implementación `b944f4a` y correcciones hasta `2540d4c`. Sol aprobó la revisión final. Progreso usa las series vigentes, distingue orígenes y ausencias, ofrece filtros y mapas por periodo, exporta CSV/JSON y guarda opciones de motivación independientes. Pasaron 219 pruebas, build y comprobaciones de Chromium para reapertura, catálogo no disponible y exportación. La muestra importada conserva 212 sesiones y 4.522 series realizadas, con volumen en kg desconocido.
+
+Pendientes menores: el mapa esquemático mantiene como texto las zonas sin correspondencia, se difiere el extremo semanal del año 9999 y los planes locales antiguos preservan sus IDs aunque un alias posterior pudiera permitir una comparación. La auditoría visual completa sigue en la tarea 17. Siguiente tarea: mapa corporal y modos especiales.
