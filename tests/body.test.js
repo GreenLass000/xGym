@@ -130,3 +130,8 @@ test('a contextual reviewed source cannot borrow equipment requirements from ano
  const [ex]=normalizeLibrary([{id:'a',sourceKey:'local:/exercises/a.mp4',url:'/exercises/a.mp4',metadata:{exerciseId:'same',name:'Test',equipment:[],places:['gym'],wildcardZones:['cuello']}},{id:'b',sourceKey:'local:/exercises/b.mp4',url:'/exercises/b.mp4',metadata:{exerciseId:'same',name:'Test',equipment:['rack'],places:['home'],wildcardZones:['cuello']}}]);ex.videos[1]=reviewVideo(ex.videos[1].id,'validated',evidence(ex.videos[1]));
  assert.deepEqual(suggestWildcards({alarm:false,zone:'cuello'},{place:'home',equipment:[],restrictions:[],minutes:30},[ex]),[]);
 });
+
+test('only an empty rest session may be marked as a display placeholder',async()=>{
+ const {validateRecord}=await import('../src/domain/model.js');const {envelope}=await import('../src/data/migration.js');
+ const session={...envelope('owner','s'),date:'2026-01-01',place:'home',status:'scheduled',planRevision:1,setIds:['work'],displayPlaceholder:true};assert.throws(()=>validateRecord('workoutSessions',session),/placeholder/i);
+});

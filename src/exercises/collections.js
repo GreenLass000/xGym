@@ -18,7 +18,7 @@ export function createLibraryService({repository,ownerId,write,isWritable,now=()
  const service={
   ownerId,
   get writable(){return Boolean(repository)&&(isWritable?.()??true);},
-  async load(input=entries){
+  async load(input=entries,{commitIf=()=>true}={}){
    const version=++loadVersion;const inputEntries=structuredClone(input);
    const [mappings,reviews,collections]=repository?await Promise.all(['exerciseMappings','exerciseReviews','exerciseCollections'].map(collection=>repository.list(ownerId,collection))):[[],[],[]];
    const exercises=normalizeLibrary(inputEntries,mappings);
@@ -29,7 +29,7 @@ export function createLibraryService({repository,ownerId,write,isWritable,now=()
     return {...(valid?review:candidate),reviewRevision:record?.revision??0};
    });
    const result={exercises,videos:exercises.flatMap(exercise=>exercise.videos),collections,mappings};
-   if(version===loadVersion){entries=inputEntries;current=result;}
+   if(version===loadVersion&&commitIf()){entries=inputEntries;current=result;}
    return structuredClone(result);
   },
   async reviewVideo(videoId,decision,evidence){

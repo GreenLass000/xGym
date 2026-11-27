@@ -174,3 +174,9 @@ test('contextual approval rejects a replaced asset even if the same video ID was
  for(const ex of available){const video={...ex.videos[0],contentHash:'changed'};ex.sources[0].contentHash='changed';ex.videos=[reviewVideo(video.id,'validated',evidence(video))];}
  await assert.rejects(()=>service.approveProposal('local:test',preview.id,0),/Vídeo|disponible/);
 });
+
+test('one-day mode return replaces only generated display fillers and starts at the requested date',async()=>{
+ const state=legacyFixture();state.profile.equipment=['rack'];state.profile.restrictions=[];const {service,read}=fixture(state);const [mode]=await service.proposeSpecialModes({name:'viaje',start:'2026-11-16',end:'2026-11-16',place:'gym',equipment:['rack'],minutes:30,days:2});await service.approveProposal('local:test',mode.id,0);assert.ok((await service.load()).sessions.every(s=>!s.displayPlaceholder),'display fillers must not appear as planned sessions');
+ const back=await service.proposeModeReturn('2026-11-17');assert.ok(back.changes.some(c=>c.days?.find(d=>d.date==='2026-11-20'&&d.exercises.length)),'safe return day should be available');
+ await service.approveProposal('local:test',back.id,1);const loaded=await service.load();assert.ok(loaded.sessions.some(s=>s.date==='2026-11-20'&&s.status==='scheduled'));assert.equal(loaded.plan.sessionIds.includes(mode.id+':rest:2026-11-17'),false);const first=read().entities.find(r=>r.collection==='appStates').value.weekIds[0];assert.equal(read().entities.find(r=>r.collection==='workoutSessions'&&r.id===first).value.date,'2026-11-17');
+});

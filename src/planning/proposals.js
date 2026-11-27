@@ -56,7 +56,7 @@ export function createPlanningService({ownerId,transact,currentState,library,new
  }
  const service={
   ownerId,currentState,
-  load(){return transact(snapshot=>({changes:[],result:()=>({plan:planFor(snapshot),sessions:sessionsFor(snapshot).map(s=>({...s,presentation:presentation(snapshot,s)})),routines:rows(snapshot,'routines'),proposals:rows(snapshot,'planProposals')})}));},
+  load(){return transact(snapshot=>({changes:[],result:()=>({plan:planFor(snapshot),sessions:sessionsFor(snapshot).filter(s=>!s.displayPlaceholder).map(s=>({...s,presentation:presentation(snapshot,s)})),routines:rows(snapshot,'routines'),proposals:rows(snapshot,'planProposals')})}));},
   proposeWeek(profile,startDate,weeks=1){return transact(snapshot=>savePreview(snapshot,(weeks===1?proposeWeek:proposeBlock)(profile,library.recommendable(),contextForRange(snapshot,startDate,weeks),startDate,weeks),{profile:structuredClone(profile)}));},
   proposeReschedule(request){return transact(snapshot=>{
    const plan={...planFor(snapshot),sessions:sessionsFor(snapshot)};
@@ -86,16 +86,16 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    const current=get(snapshot,'appStates','current')?.profile??{};
    const profile={...current,days:Math.min(current.days,2),equipment:current.equipment??[],restrictions:current.restrictions??[]};
    const owned=new Set(plan.specialMode.sessionIds??[]),sessions=sessionsFor(snapshot),end=addDays(start,6);
-   const context=[...new Map([...sessions.filter(s=>s.date<start||s.date>end||!owned.has(s.id)),...historyFor(snapshot)].map(s=>[s.id,s])).values()];
+   const context=[...new Map([...sessions.filter(s=>s.date<start||s.date>end||(!owned.has(s.id)&&!s.displayPlaceholder)),...historyFor(snapshot)].map(s=>[s.id,s])).values()];
    const available=library.recommendable().flatMap(e=>{const video=contextualVideo(e,profile.place,null,null,profile);return video?[{...e,videos:[video]}]:[];});const draft=bindContextualVideos(proposeWeek(profile,available,context,start),available,profile.place,profile);
    if(!draft.changes.length)draft.changes=[{type:'replace-days',days:Array.from({length:7},(_,i)=>emptyDay(addDays(start,i))),place:profile.place}];
-   draft.changes[0].days=draft.changes[0].days.filter(day=>!sessions.some(s=>s.date===day.date&&!owned.has(s.id)));
+   draft.changes[0].days=draft.changes[0].days.filter(day=>!sessions.some(s=>s.date===day.date&&!owned.has(s.id)&&!s.displayPlaceholder));
    if(!draft.changes[0].days.length)draft.changes=[];
    const horizon=plan.specialMode.horizonEnd??plan.specialMode.end;const firstAfterWeek=addDays(start,7);
    draft.changes.push(...sessions.filter(s=>owned.has(s.id)&&s.status==='scheduled'&&s.date>=firstAfterWeek&&s.date<=horizon).map(s=>({type:'status',sessionId:s.id,status:'rest'})));
    if(!draft.changes.length)draft.changes=[{type:'mode-end'}];
    draft.reasons.push('Vuelta revisable sin recuperar sesiones perdidas; el plan original permanece en el historial. Las sesiones pendientes del modo hasta '+horizon+' se revisan como descanso.');
-   return savePreview(snapshot,draft,{profile,returnFromSpecialMode:true});
+   return savePreview(snapshot,draft,{profile,returnFromSpecialMode:true,returnStart:start});
   });},
   suggestProgression(constraints){return transact(snapshot=>savePreview(snapshot,suggestProgression(objectiveHistory(snapshot),constraints)));},
   rejectProposal(owner,id){checkOwner(owner);return transact(snapshot=>{
@@ -160,11 +160,11 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    const view=get(snapshot,'appStates','current');
    if(!view)throw new Error('Primero guarda el estado de la aplicación');
    const currentWeek=view.weekIds.map(id=>entities.get(`workoutSessions/${id}`));
-   const start=visibleDates?.[0]??currentWeek[0].date;
+   const start=draft.returnFromSpecialMode?draft.returnStart:visibleDates?.[0]??currentWeek[0].date;
    const week=[];
    for(let i=0;i<7;i++){
     const date=addDays(start,i);let session=[...sessionIds].map(sid=>entities.get(`workoutSessions/${sid}`)).find(s=>s.date===date);
-    if(!session){const sid=`${draft.id}:rest:${date}`;session=projectDay({date,title:'Recuperación',exercises:[],status:'pending',elapsed:0,startedAt:null,note:''},ownerId,sid,view.profile.place).session;session.planRevision=plan.revision+1;stage('workoutSessions',session);sessionIds.add(sid);}
+    if(!session){const sid=`${draft.id}:rest:${date}`;session=projectDay({date,title:'Sin planificación',exercises:[],status:'pending',elapsed:0,startedAt:null,note:''},ownerId,sid,view.profile.place).session;session.planRevision=plan.revision+1;session.displayPlaceholder=true;stage('workoutSessions',session);sessionIds.add(sid);}
     week.push(session.id);
    }
    approvedPlan.sessionIds=[...sessionIds];stage('plans',approvedPlan);
@@ -196,7 +196,7 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    return savePreview(snapshot,proposal(changes,[`Copia de rutina con IDs nuevos. ${excluded} ejercicios excluidos por vídeo/material/restricciones. Recuperación, tiempo y series realizadas se conservan.`]),{profile:structuredClone(profile),sourceRoutineId:id});
   });},
   readWeek(startDate){return transact(snapshot=>{
-   const sessions=sessionsFor(snapshot);const days=[];
+   const sessions=sessionsFor(snapshot).filter(s=>!s.displayPlaceholder);const days=[];
    for(let i=0;i<7;i++){
     const date=addDays(startDate,i),matches=sessions.filter(s=>s.date===date);
     if(matches.length>1)throw new Error('Hay varias sesiones para '+date+'; revisa el conflicto antes de guardar una rutina');
@@ -209,7 +209,7 @@ export function createPlanningService({ownerId,transact,currentState,library,new
   selectWeek(startDate){return transact(snapshot=>{
    const view=get(snapshot,'appStates','current');if(!view)throw new Error('No hay estado');const sessions=sessionsFor(snapshot);const changes=[];const ids=[];
    for(let i=0;i<7;i++){const date=addDays(startDate,i);let session=sessions.find(s=>s.date===date);
-    if(!session){session=projectDay({date,title:'Sin planificación',exercises:[],status:'pending',elapsed:0,startedAt:null,note:''},ownerId,newId(),view.profile.place).session;changes.push(put('workoutSessions',session));}ids.push(session.id);
+    if(!session){session=projectDay({date,title:'Sin planificación',exercises:[],status:'pending',elapsed:0,startedAt:null,note:''},ownerId,newId(),view.profile.place).session;session.displayPlaceholder=true;changes.push(put('workoutSessions',session));}ids.push(session.id);
    }
    changes.push(put('appStates',{...view,weekIds:ids,selectedDay:0}));return {changes,refreshDisplay:true,result:()=>true};
   });},

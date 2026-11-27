@@ -53,8 +53,8 @@ test('T8 malformed persisted layout is rejected instead of rendering untrusted d
 
 test('navigation excludes superseded pending sessions while retaining completed history',async()=>{
  const {createNavigationService}=await import('../src/navigation.js');const ownerId='a';
- const sessions=[{id:'old',ownerId,date:'2026-11-16',status:'scheduled',legacyDay:{title:'Fuerza'}},{id:'new',ownerId,date:'2026-11-16',status:'scheduled',legacyDay:{title:'Fuerza'}},{id:'done',ownerId,date:'2026-11-15',status:'completed',legacyDay:{title:'Fuerza'}}];
- const entities=[{collection:'plans',value:{id:'current',ownerId,sessionIds:['new']}},{collection:'appStates',value:{id:'current',ownerId,extensions:{},weekIds:['new'],revision:1}},...sessions.map(value=>({collection:'workoutSessions',value}))];
+ const sessions=[{id:'old',ownerId,date:'2026-11-16',status:'scheduled',legacyDay:{title:'Fuerza'}},{id:'new',ownerId,date:'2026-11-16',status:'scheduled',legacyDay:{title:'Fuerza'}},{id:'done',ownerId,date:'2026-11-15',status:'completed',legacyDay:{title:'Fuerza'}},{id:'fill',ownerId,date:'2026-11-17',status:'rest',displayPlaceholder:true,legacyDay:{title:'Fuerza'}}];
+ const entities=[{collection:'plans',value:{id:'current',ownerId,sessionIds:['new','fill']}},{collection:'appStates',value:{id:'current',ownerId,extensions:{},weekIds:['new'],revision:1}},...sessions.map(value=>({collection:'workoutSessions',value}))];
  const nav=createNavigationService({ownerId,transact:async build=>{const tx=build({entities});return tx.result([]);}});
  assert.deepEqual((await nav.readSessions()).map(s=>s.id),['new','done']);assert.deepEqual((await nav.searchAll(ownerId,'Fuerza')).map(s=>s.id),['new','done']);await assert.rejects(nav.selectSession(ownerId,'old'),/no disponible/i);
 });

@@ -1,7 +1,7 @@
 import {toLocalDate} from '../domain/dates.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function homeModel({sessions=[],now,timeZone}){
- sessions=sessions.filter(s=>!s.deletedAt&&!(s.origin==='local'&&s.planRevision===0&&s.status==='rest'&&!s.setIds?.length));
+ sessions=sessions.filter(s=>!s.deletedAt&&!s.displayPlaceholder&&!(s.origin==='local'&&s.planRevision===0&&s.status==='rest'&&!s.setIds?.length));
  const date=toLocalDate(new Date(now()),timeZone);
  return {date,today:sessions.find(s=>s.date===date)??null,upcoming:sessions.filter(s=>s.date>date).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5),completed:sessions.filter(s=>s.status==='completed').length};
 }

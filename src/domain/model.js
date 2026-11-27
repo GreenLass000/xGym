@@ -73,6 +73,7 @@ const validators = {
     requireValue(['scheduled', 'in-progress', 'completed', 'skipped', 'rest'].includes(value.status), 'status');
     revision(value, 'planRevision');
     references(value, 'setIds');
+    if(value.displayPlaceholder!==undefined)requireValue(typeof value.displayPlaceholder==='boolean'&&(!value.displayPlaceholder||(value.status==='rest'&&value.setIds.length===0)),'display placeholder');
     for(const field of ['note','sensations','pain'])if(value[field]!==undefined&&value[field]!==null)requireValue(typeof value[field]==='string',field);
     if(value.effort!==undefined&&value.effort!==null)requireValue(Number.isInteger(value.effort)&&value.effort>=1&&value.effort<=10,'effort');
     if(value.restAlerts!==undefined)requireValue(typeof value.restAlerts==='boolean','rest alerts');

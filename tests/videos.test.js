@@ -124,3 +124,9 @@ test('private services reject a foreign envelope even when the explicit caller o
  await assert.rejects(()=>service.saveCollection(owner,{ownerId:'foreign',id:'x',revision:0,name:'No',exerciseIds:[]}),/owner/i);
  await assert.rejects(()=>service.saveMapping(owner,{ownerId:'foreign',sourceKey:'x',exerciseId:'a',legacyIds:[],revision:0,evidence:{notes:'x',reviewerId:owner,reviewedAt:'2026-11-14T10:00:00.000Z'}}),/owner/i);
 });
+
+test('discarded catalogue refresh does not replace the shared library snapshot',async()=>{
+ const service=createLibraryService({repository:memoryRepository(),ownerId:'local:test'});await service.load([entry('/exercises/a.mp4',{exerciseId:'a',name:'A'})]);
+ await service.load([entry('/exercises/b.mp4',{exerciseId:'b',name:'B'})],{commitIf:()=>false});
+ const retained=await service.load();assert.equal(retained.exercises[0].id,'a');
+});
