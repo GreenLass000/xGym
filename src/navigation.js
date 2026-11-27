@@ -9,7 +9,7 @@ export function validateLayout(value){
  if(!value||!Array.isArray(value.tabs)||value.tabs.length<4||value.tabs.length>5)throw new Error('Elige 4 o 5 favoritos');
  if(new Set(value.tabs).size!==value.tabs.length)throw new Error('Los favoritos deben ser únicos (unique)');
  if(value.tabs.some(id=>!destinations.some(d=>d[0]===id)))throw new Error('Destino desconocido');
- if(!Array.isArray(value.widgets)||value.widgets.length!==3||new Set(value.widgets.map(w=>w.id)).size!==3||value.widgets.some(w=>!Object.hasOwn(widgetNames,w.id)||!['normal','wide'].includes(w.size)||typeof w.hidden!=='boolean'))throw new Error('Diseño de widgets no válido');
+ if(!Array.isArray(value.widgets)||value.widgets.length!==3||value.widgets.some(w=>typeof w?.id!=='string'||!Object.hasOwn(widgetNames,w.id)||!['normal','wide'].includes(w.size)||typeof w.hidden!=='boolean')||new Set(value.widgets.map(w=>w.id)).size!==3)throw new Error('Diseño de widgets no válido');
  return structuredClone({tabs:value.tabs,widgets:value.widgets});
 }
 const fold=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();

@@ -34,6 +34,8 @@ export async function navigationStorageScenarios(){
   delete appState.extensions.navigation;await p.previewRestore(JSON.stringify(backup));
   appState.extensions.navigation={theme:'light',layout:defaultLayout()};appState.extensions.navigation.layout.widgets[0].id='toString';
   let error;try{await p.previewRestore(JSON.stringify(backup));}catch(e){error=e;}check(error,'inherited widget id must fail restore preview');
+  appState.extensions.navigation.layout=defaultLayout();appState.extensions.navigation.layout.widgets[0].id=['today'];appState.extensions.navigation.layout.widgets[1].id='today';
+  error=null;try{await p.previewRestore(JSON.stringify(backup));}catch(e){error=e;}check(error,'coercible widget id must fail restore preview');
   return ['T8 owner layout, theme, shared queue, stale guard, durable reopen, search historical identity and R09 paused workout'];
  }finally{mounted?.destroy();p.close();root.remove();}
 }

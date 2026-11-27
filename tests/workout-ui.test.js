@@ -99,3 +99,19 @@ test('R09 navigation and explicit theme preserve paused rest, cleared draft, mod
   assert.deepEqual((await a.p.workouts.load(id)).sets,before.sets);assert.deepEqual((await a.p.workouts.load(id)).session.restTimer,before.session.restTimer);
  }finally{a.close();}
 });
+
+test('home historical modal restores focus for opaque IDs and falls back when its opener disappears',async()=>{
+ for(const removeOpener of [false,true]){
+  const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'}),w=dom.window;w.scrollTo=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  const p=workoutUIFixture(()=>Date.parse('2026-11-14T12:00:00Z')),historyId=p.workouts.currentState().history[0]._sessionId,id='legacy\\path\nrecord';
+  const load=p.workouts.load;p.workouts.load=async value=>load(value===id?historyId:value);
+  const sessions=[{id,date:'2026-11-14',status:'completed',origin:'legacy-demo'}];
+  p.navigation={readSessions:async()=>sessions,load:async()=>({layout:(await import('../src/navigation.js')).defaultLayout(),theme:'light'})};
+  const root=w.document.querySelector('#app'),app=mountApp(root,{persistence:p,now:()=>Date.parse('2026-11-14T12:00:00Z'),timeZone:'UTC',fetch:async()=>({ok:true,json:async()=>[]})});
+  try{
+   await settle(()=>root.querySelector('[data-shell-action="open-session"]'));const opener=root.querySelector('[data-shell-action="open-session"]');assert.equal(opener.dataset.id,id);opener.focus();opener.click();await settle(()=>root.querySelector('dialog'));
+   if(removeOpener)sessions.splice(0);root.querySelector('dialog').dispatchEvent(new w.Event('cancel',{cancelable:true}));
+   assert.equal(w.document.activeElement,removeOpener?root.querySelector('#main-content'):root.querySelector('[data-shell-action="open-session"]'));
+  }finally{app.destroy();w.close();}
+ }
+});

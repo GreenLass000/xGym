@@ -45,3 +45,4 @@ test('a pending new search does not display results of the previous query',async
  h.root.dataset.view='more';h.render();let input=h.root.querySelector('[name=query]');input.value='first';input.form.requestSubmit();await flush();assert.match(h.root.textContent,/Old result/);
  input=h.root.querySelector('[name=query]');input.value='second';input.form.requestSubmit();await flush();assert.doesNotMatch(h.root.textContent,/Old result/);release([]);await flush();h.shell.destroy();h.dom.window.close();
 });
+test('layout rejects non-string widget ids that coerce to known names',()=>{const layout=defaultLayout();layout.widgets[0].id=['today'];layout.widgets[1].id='today';assert.throws(()=>validateLayout(layout));});
