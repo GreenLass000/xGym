@@ -28,7 +28,7 @@ export function createHarbizImportService({ownerId,transact,library,newId=()=>cr
   },
   async listBatches(owner){check(owner);return transact(snapshot=>{const sources=new Map(snapshot.entities.filter(r=>r.collection==='sourceRecords'&&!r.value.deletedAt).map(r=>[r.id,r.value]));const approvals=snapshot.entities.filter(r=>r.collection==='importApprovals'&&!r.value.deletedAt).map(r=>r.value);const batches=snapshot.entities.filter(r=>r.collection==='importBatches'&&!r.value.deletedAt).map(r=>({...r.value,approval:approvals.find(a=>a.batchId===r.id)??null,sourceRecords:r.value.sourceRefs.map(ref=>{const source=sources.get(ref.sourceId);return source?{...source,batchRef:ref}:null;}).filter(Boolean)}));return {changes:[],result:()=>structuredClone(batches)};});},
   async acceptPilot(owner,batchId,evidence){
-   check(owner);
+   check(owner);evidence=structuredClone(evidence);
    if(!validEvidence(evidence))throw new Error('Evidencia y aceptación explícita del piloto requeridas');
    return transact(snapshot=>{
     const batch=snapshot.entities.find(r=>r.collection==='importBatches'&&r.id===batchId&&!r.value.deletedAt)?.value;

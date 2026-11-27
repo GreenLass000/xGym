@@ -98,9 +98,14 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
    assignIds(state);const captured=normalizeLegacyState(structuredClone(state));const epoch=displayEpoch;
    const execute=async()=>{
     if(!repository||!baseline||initialError)throw initialError??new Error('Storage unavailable');
-    assertDisplayedWorkoutRevision(captured,displayBaseline);
     if(epoch!==displayEpoch||captured.planningRevision!==displayBaseline?.planningRevision)throw new Error('Display revision changed: actualiza la vista aprobada');
     const previous=new Map(baseline.entities.map(r=>[`${r.collection}/${r.id}`,r.value]));
+    const canonical=validateAppProjection(baseline);
+    const imported=new Map((canonical?.history??[]).filter(day=>{const source=previous.get(`workoutSessions/${day._sessionId}`);return source?.readOnlySource||source?.origin==='harbiz';}).map(day=>[day._sessionId,day]));
+    if(captured.week.some(day=>{const source=previous.get(`workoutSessions/${day._sessionId}`);return source?.readOnlySource||source?.origin==='harbiz';}))throw new Error('El historial importado no puede ser una sesión activa');
+    const seen=new Set();captured.history=captured.history.filter(day=>!imported.has(day._sessionId)||!seen.has(day._sessionId)&&seen.add(day._sessionId)).map(day=>imported.has(day._sessionId)?structuredClone(imported.get(day._sessionId)):day);
+    for(const [id,day] of imported)if(!seen.has(id))captured.history.push(structuredClone(day));
+    assertDisplayedWorkoutRevision(captured,displayBaseline);
     const candidates=new Map();
     const displayedDays=new Map();const displayedSets=new Map();
     for(const list of ['history','week'])for(const day of displayBaseline?.[list]??[]){

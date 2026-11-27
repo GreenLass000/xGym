@@ -31,3 +31,12 @@ export function normalizeSource(input){
  }
  return {metadata:{captureKind:file.captureKind??'unknown',batchId:file.batchId,sourceSystem:file.sourceSystem,sourceFormat:file.sourceFormat,capturedAt:file.capturedAt,timezone:file.timezone,rangeStart:file.rangeStart,rangeEnd:file.rangeEnd},records,original:file};
 }
+
+/** Batch header fields must be the fields derived from its immutable input. */
+export function batchMetadataMatches(batch){
+ try{
+  const expected=normalizeSource(batch.original).metadata,actual=batch.metadata;
+  const keys=Object.keys(expected).sort();
+  return actual&&Object.keys(actual).sort().join('\0')===keys.join('\0')&&keys.every(key=>actual[key]===expected[key]);
+ }catch{return false;}
+}
