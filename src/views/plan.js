@@ -2,15 +2,15 @@ import {addDays,validateProfile,plannedExercise} from '../planning/planner.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const words=value=>String(value??'').split(',').map(x=>x.trim()).filter(Boolean);
 const label=s=>({completed:'Completada','in-progress':'En curso',scheduled:'Prevista',rest:'Descanso',skipped:'Omitida'}[s]??'Sin datos');
-const placeLabel=value=>({home:'Casa',gym:'Gimnasio',outdoor:'Exterior'}[value]??'Lugar sin informar');
+const placeLabel=value=>({home:'Casa',gym:'Gimnasio',outdoor:'Exterior'}[value]??value??'Lugar sin informar');
 const prescription=(exercise,set)=>set.planned??{reps:exercise.targetReps??null,kg:null};
 const measure=(value,unit)=>value===null||value===undefined?`Sin prescribir (${unit})`:`${esc(value)} ${unit}`;
 const dayView=item=>item.presentation??(item.legacyDay?{...item.legacyDay,date:item.date,place:item.place,planStatus:item.status}:item);
-const summary=items=>items.map(item=>{
+export const summary=(items,{proposed=false}={})=>items.map(item=>{
  const d=dayView(item),kept=d.preserved||['completed','in-progress'].includes(d.planStatus)||d.status==='completed';
- return `<li><strong>${esc(d.date)} · ${esc(d.title??label(d.planStatus??d.status))}</strong>${kept?' · Trabajo conservado':''}<p>${placeLabel(d.place)} · Duración: ${d.plannedMinutes===null||d.plannedMinutes===undefined?'sin informar':`${esc(d.plannedMinutes)} min`}</p>${d.exercises?.length?`<ul>${d.exercises.map(e=>`<li><strong>${esc(e.name)}</strong> · ${e.sets.length} series · Descanso: ${e.rest===null||e.rest===undefined?'sin informar':`${esc(e.rest)} s`}<ol>${e.sets.map((set,i)=>{const p=prescription(e,set);return `<li>Serie ${i+1}: ${measure(p.reps,'repeticiones')} · ${measure(p.kg,'kg')}${set.done?` · Realizada (se conserva): ${measure(set.actual?.reps??set.reps,'repeticiones')} · ${measure(set.actual?.kg??set.kg,'kg')}`:''}</li>`;}).join('')}</ol></li>`).join('')}</ul>`:'<p>Sin series previstas · descanso o día sin planificación.</p>'}</li>`;
+ return `<li><strong>${esc(d.date)} · ${esc(d.title??label(d.planStatus??d.status))}</strong>${kept?' · Trabajo conservado':proposed?(d.planStatus==='rest'||d.planStatus==='skipped'||!d.exercises?.length?' · Descanso':' · Sesión nueva'):''}<p>${esc(placeLabel(d.place))} · Duración: ${d.plannedMinutes===null||d.plannedMinutes===undefined?'sin informar':`${esc(d.plannedMinutes)} min`}</p>${d.exercises?.length&&!['rest','skipped'].includes(d.planStatus)?`<ul>${d.exercises.map(e=>`<li><strong>${esc(e.name)}</strong> · ${e.sets.length} series · Descanso: ${e.rest===null||e.rest===undefined?'sin informar':`${esc(e.rest)} s`}<ol>${e.sets.map((set,i)=>{const p=prescription(e,set);return `<li>Serie ${i+1}: ${measure(p.reps,'repeticiones')} · ${measure(p.kg,'kg')}${set.done?` · Realizada (se conserva): ${measure(set.actual?.reps??set.reps,'repeticiones')} · ${measure(set.actual?.kg??set.kg,'kg')}`:''}</li>`;}).join('')}</ol></li>`).join('')}</ul>`:'<p>Sin series previstas · descanso o día sin planificación.</p>'}</li>`;
 }).join('');
-function comparison(preview,sessions){
+export function comparison(preview,sessions){
  const affected=new Set(),after=[],messages=[];
  for(const change of preview.changes){
   if(change.type==='replace-days'){

@@ -91,13 +91,13 @@ test('special mode respects an existing session immediately after a short date r
 
 
 test('special mode does not propose exercises for a different or unknown location',async()=>{
- const {service}=fixture(legacyFixture(),()=>exercises().map(ex=>({...ex,places:['gym']})));
+ const {service}=fixture(legacyFixture(),()=>exercises().map(ex=>({...ex,sources:ex.sources.map(source=>({...source,metadata:{...source.metadata,places:['gym']}}))})));
  const previews=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'home',equipment:['rack'],minutes:30,days:2});
  assert.ok(previews.every(p=>p.changes.every(c=>!c.days||c.days.every(d=>d.exercises.length===0))));
 });
 
 test('special mode accepts a user-defined environment and only uses explicitly matching exercises',async()=>{
- const {service}=fixture(legacyFixture(),()=>exercises().map(ex=>({...ex,places:['hotel']})));
+ const {service}=fixture(legacyFixture(),()=>exercises().map(ex=>({...ex,sources:ex.sources.map(source=>({...source,metadata:{...source.metadata,places:['hotel']}}))})));
  const previews=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'hotel',equipment:['rack'],minutes:30,days:2});
  assert.ok(previews.some(p=>p.changes.some(c=>c.place==='hotel'&&c.days?.some(d=>d.exercises.length))));
 });
@@ -107,4 +107,47 @@ test('switching an active special mode retains the pre-mode original references'
  const original=(await service.load()).plan.sessionIds;const [first]=await service.proposeSpecialModes(mode);await service.approveProposal('local:test',first.id,0);
  const [second]=await service.proposeSpecialModes({...mode,name:'estrés',start:'2026-11-16',end:'2026-11-22'});await service.approveProposal('local:test',second.id,1);
  assert.deepEqual((await service.load()).plan.specialMode.originalSessionIds,original);
+});
+
+test('special mode accounts for completed work inside its range before scheduling adjacent days',async()=>{
+ const state={profile:{...profile,name:'Test'},selectedDay:0,history:[],week:Array.from({length:7},(_,i)=>emptyDay(addDays('2026-11-09',i)))};
+ state.week[1].exercises=[plannedExercise(exercises()[0])];state.week[1].status='completed';
+ const {service,read}=fixture(state);const fixed=read().entities.find(r=>r.collection==='workoutSessions'&&r.value.date==='2026-11-10').value;
+ const previews=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'gym',equipment:['rack'],minutes:30,days:7});
+ const days=previews[0].changes[0].days;assert.equal(days.find(d=>d.date==='2026-11-09').exercises.length,0);assert.equal(days.find(d=>d.date==='2026-11-11').exercises.length,0);
+ await service.approveProposal('local:test',previews[0].id,0);assert.ok((await service.load()).plan.sessionIds.includes(fixed.id));assert.deepEqual(read().entities.find(r=>r.collection==='workoutSessions'&&r.id===fixed.id).value,fixed);
+});
+
+test('early return reviews and removes remaining scheduled mode work through the full horizon',async()=>{
+ const {service}=fixture();const [mode]=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-29',place:'gym',equipment:['rack'],minutes:30,days:3});await service.approveProposal('local:test',mode.id,0);
+ const before=await service.load();assert.ok(before.sessions.some(s=>s.date>='2026-11-23'&&s.status==='scheduled'));
+ const back=await service.proposeModeReturn('2026-11-16');const later=before.sessions.filter(s=>s.date>='2026-11-23'&&s.date<='2026-11-29'&&s.status==='scheduled');assert.ok(later.every(s=>back.changes.some(c=>c.type==='status'&&c.sessionId===s.id&&c.status==='rest')));
+ await service.approveProposal('local:test',back.id,1);const after=await service.load();assert.ok(after.sessions.filter(s=>s.date>='2026-11-23'&&s.date<='2026-11-29').every(s=>s.status==='rest'));
+});
+
+test('mode cannot use a location claimed only by an unreviewed source of the same exercise',async()=>{
+ const {normalizeLibrary}=await import('../src/exercises/catalogue.js');const {reviewVideo}=await import('../src/exercises/videos.js');const {evidence}=await import('./fixtures/planning.js');
+ const [ex]=normalizeLibrary([{id:'gym',sourceKey:'local:/exercises/gym.mp4',url:'/exercises/gym.mp4',metadata:{exerciseId:'same',name:'Test',equipment:[],places:['gym']}},{id:'car',sourceKey:'local:/exercises/car.mp4',url:'/exercises/car.mp4',metadata:{exerciseId:'same',name:'Test',equipment:[],places:['car']}}]);ex.videos[0]=reviewVideo(ex.videos[0].id,'validated',evidence(ex.videos[0]));
+ const {service}=fixture(legacyFixture(),()=>[ex]);const previews=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'car',equipment:[],minutes:30,days:2});
+ assert.ok(previews.every(p=>p.changes.every(c=>!c.days||c.days.every(d=>!d.exercises.length))));
+});
+
+test('early return preserves completed and in-progress mode sessions and their series',async()=>{
+ const {service,read}=fixture();const [mode]=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-12-06',place:'gym',equipment:['rack'],minutes:30,days:4});await service.approveProposal('local:test',mode.id,0);
+ const scheduled=(await service.load()).sessions.filter(s=>s.date>='2026-11-23'&&s.status==='scheduled').slice(0,2);assert.equal(scheduled.length,2);
+ for(const [i,s] of scheduled.entries()){const row=read().entities.find(r=>r.collection==='workoutSessions'&&r.id===s.id);row.value.status=i?'in-progress':'completed';const set=read().entities.find(r=>r.collection==='workoutSets'&&r.value.sessionId===s.id);set.value.actual={reps:5,kg:25};set.value.completed=true;}
+ const before=structuredClone(read().entities.filter(r=>scheduled.some(s=>r.id===s.id||r.value.sessionId===s.id)));
+ const back=await service.proposeModeReturn('2026-11-16');await service.approveProposal('local:test',back.id,1);
+ assert.deepEqual(read().entities.filter(r=>scheduled.some(s=>r.id===s.id||r.value.sessionId===s.id)),before);
+});
+
+test('special mode does not show identical alternatives after truncating a short interval',async()=>{
+ const {service}=fixture();const previews=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-09',place:'gym',equipment:['rack'],minutes:30,days:3});
+ assert.equal(new Set(previews.map(p=>JSON.stringify(p.changes))).size,previews.length);
+});
+
+test('mode approval rechecks context and identity of the exact video shown in the proposal',async()=>{
+ const available=exercises();const {service}=fixture(legacyFixture(),()=>available);const [preview]=await service.proposeSpecialModes({name:'viaje',start:'2026-11-09',end:'2026-11-15',place:'gym',equipment:['rack'],minutes:30,days:2});
+ assert.ok(preview.changes[0].days.some(d=>d.exercises.length));for(const ex of available)for(const source of ex.sources)source.metadata.places=['home'];
+ await assert.rejects(()=>service.approveProposal('local:test',preview.id,0),/Vídeo|disponible/);
 });

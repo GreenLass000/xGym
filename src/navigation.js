@@ -23,6 +23,7 @@ export function searchRecords(ownerId,query,{sessions=[],routines=[],exercises=[
 export function createNavigationService({ownerId,transact,library}){
  const check=owner=>{if(owner!==ownerId)throw new Error('Owner mismatch');};
  const rows=(snapshot,collection)=>snapshot.entities.filter(r=>r.collection===collection&&!r.value.deletedAt&&(!r.value.ownerId||r.value.ownerId===ownerId)).map(r=>r.value);
+ const visibleSessions=snapshot=>{const sessions=rows(snapshot,'workoutSessions'),plan=rows(snapshot,'plans').find(p=>p.id==='current');if(!plan)return sessions;const ids=new Set(plan.sessionIds);return sessions.filter(s=>ids.has(s.id)||['completed','in-progress'].includes(s.status)||s.readOnlySource||s.origin==='harbiz');};
  const read=record=>{const saved=record?.extensions?.navigation;const theme=saved?.theme??'light';if(!['light','dark'].includes(theme))throw new Error('Tema no válido');return {layout:validateLayout(saved?.layout??defaultLayout()),theme};};
  const update=async(owner,patch)=>{check(owner);return transact(snapshot=>{
   const record=rows(snapshot,'appStates').find(r=>r.id==='current');if(!record)throw new Error('Vista local no disponible');
@@ -35,13 +36,13 @@ export function createNavigationService({ownerId,transact,library}){
   restoreLayout:owner=>update(owner,{layout:defaultLayout()}),
   setTheme:async(owner,theme)=>{if(!['light','dark'].includes(theme))throw new Error('Tema no válido');return update(owner,{theme});},
   async selectSession(owner,id){check(owner);return transact(snapshot=>{
-   const session=rows(snapshot,'workoutSessions').find(s=>s.id===id);if(!session)throw new Error('Sesión no disponible');if(session.origin==='harbiz'||session.readOnlySource)throw new Error('El historial importado es de solo lectura');
+   const session=visibleSessions(snapshot).find(s=>s.id===id);if(!session)throw new Error('Sesión no disponible');if(session.origin==='harbiz'||session.readOnlySource)throw new Error('El historial importado es de solo lectura');
    const record=rows(snapshot,'appStates').find(r=>r.id==='current'),weekIds=[...record.weekIds];
    let selectedDay=weekIds.indexOf(id);
    if(selectedDay<0){selectedDay=0;weekIds[0]=id;}
    return {changes:[{collection:'appStates',record:{...record,weekIds,selectedDay},expectedRevision:record.revision}],refreshDisplay:true,result:()=>true};
   });},
-  readSessions:()=>transact(snapshot=>({changes:[],result:()=>structuredClone(rows(snapshot,'workoutSessions'))})),
-  async searchAll(owner,query,{includeCatalogue=true}={}){check(owner);const catalogue=includeCatalogue?await library?.load():null;return transact(snapshot=>({changes:[],result:()=>searchRecords(owner,query,{sessions:rows(snapshot,'workoutSessions'),routines:rows(snapshot,'routines'),exercises:catalogue?.exercises??[]})}));},
+  readSessions:()=>transact(snapshot=>({changes:[],result:()=>structuredClone(visibleSessions(snapshot))})),
+  async searchAll(owner,query,{includeCatalogue=true}={}){check(owner);const catalogue=includeCatalogue?await library?.load():null;return transact(snapshot=>({changes:[],result:()=>searchRecords(owner,query,{sessions:visibleSessions(snapshot),routines:rows(snapshot,'routines'),exercises:catalogue?.exercises??[]})}));},
  };
 }
