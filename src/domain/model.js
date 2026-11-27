@@ -1,4 +1,4 @@
-import {validateAttachment} from '../personal/media.js';
+import {validateAttachment,ABSOLUTE_ATTACHMENT_LIMIT} from '../personal/media.js';
 import {normalizeDay} from '../data/legacy-state.js';
 import {validateReviewedVideo} from '../exercises/videos.js';
 import { validateInstant, validateLocalDate } from './dates.js';
@@ -43,8 +43,9 @@ const validators = {
   personalAttachments(value) {
     requireValue(value.origin==='local' && string(value.recordId) && string(value.name),'attachment identity');
     requireValue(['image/png','image/jpeg','application/pdf'].includes(value.type) && Number.isSafeInteger(value.size) && value.size>0 && typeof value.data==='string','attachment data');
+    requireValue(value.size<=ABSOLUTE_ATTACHMENT_LIMIT && value.data.length<=Math.ceil(ABSOLUTE_ATTACHMENT_LIMIT/3)*4,'attachment bound');
     let bytes;try { bytes=Uint8Array.from(atob(value.data),c=>c.charCodeAt(0)); } catch { throw new TypeError('Invalid attachment encoding'); }
-    requireValue(bytes.length===value.size,'attachment bytes');validateAttachment({name:value.name,type:value.type,bytes},Number.MAX_SAFE_INTEGER);
+    requireValue(bytes.length===value.size,'attachment bytes');validateAttachment({name:value.name,type:value.type,bytes},ABSOLUTE_ATTACHMENT_LIMIT);
   },
   bodyIssues(value) {
     requireValue(['front','back'].includes(value.side), 'side');

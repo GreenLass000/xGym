@@ -1,4 +1,4 @@
-import {DEFAULT_ATTACHMENT_LIMIT} from '../personal/media.js';
+import {DEFAULT_ATTACHMENT_LIMIT,ABSOLUTE_ATTACHMENT_LIMIT} from '../personal/media.js';
 import {normalizeSource,batchMetadataMatches} from '../imports/normalization.js';
 import {calculateCoverage} from '../imports/coverage.js';
 import {semanticNormalization} from '../imports/semantic.js';
@@ -8,7 +8,7 @@ import {validateMigration,stableJSON} from './migration.js';
 import {validateRecord,validateJSON} from '../domain/model.js';
 export const RETENTION_POLICY='Las eliminaciones, versiones anteriores y copias previas a restaurar se conservan en este dispositivo sin borrado automático. No hay nube. Borrar los datos del navegador elimina también estas copias; descarga una copia externa.';
 export function validateBackup(owner,snapshot,{attachmentLimit=DEFAULT_ATTACHMENT_LIMIT}={}) {
- if(!Number.isSafeInteger(attachmentLimit)||attachmentLimit<1)throw new TypeError('Invalid attachment limit');
+ if(!Number.isSafeInteger(attachmentLimit)||attachmentLimit<1||attachmentLimit>ABSOLUTE_ATTACHMENT_LIMIT)throw new TypeError('Invalid attachment limit');
  validateJSON(snapshot);
  if(!snapshot||snapshot.version!==1)throw new Error('Unsupported backup version');
  if(snapshot.ownerId!==owner)throw new Error('Backup owner mismatch');
@@ -22,7 +22,7 @@ export function validateBackup(owner,snapshot,{attachmentLimit=DEFAULT_ATTACHMEN
    if(typeof key!=='string'||!key||seen.has(key))throw new Error('Invalid or duplicate backup key');seen.add(key);
    if(store==='entities'){
     if(['changeEvents','syncOperations','exerciseVideos'].includes(row.collection))throw new Error('Invalid private collection');
-    if(row.collection==='personalAttachments'&&(!Number.isSafeInteger(row.value?.size)||row.value.size>attachmentLimit))throw new Error('Invalid attachment limit');
+    if(row.collection==='personalAttachments'&&(!Number.isSafeInteger(row.value?.size)||row.value.size>ABSOLUTE_ATTACHMENT_LIMIT))throw new Error('Invalid attachment limit');
     const value=validateRecord(row.collection,row.value);
     if(value.ownerId!==owner||value.id!==row.id)throw new Error('Backup owner or identity mismatch');
    }else if(store!=='meta')validateRecord(store==='events'?'changeEvents':'syncOperations',row);
@@ -44,10 +44,11 @@ export function validateBackup(owner,snapshot,{attachmentLimit=DEFAULT_ATTACHMEN
   }
  }
  const entities=new Map(snapshot.entities.map(r=>[`${r.collection}/${r.id}`,r.value]));
+ const visionOrders=new Set();for(const row of snapshot.entities)if(row.collection==='personalRecords'&&row.value.kind==='vision'&&row.value.visionOrder!==undefined){if(visionOrders.has(row.value.visionOrder))throw new Error('Duplicate vision order');visionOrders.add(row.value.visionOrder);}
  const hasImportedHistory=snapshot.entities.some(row=>row.collection==='workoutSessions'&&!row.value.deletedAt&&(row.value.origin==='harbiz'||row.value.readOnlySource));
  const currentView=entities.get('appStates/current');if(hasImportedHistory&&(!currentView||currentView.deletedAt))throw new Error('Imported history projection missing');
  for(const row of snapshot.entities){
-  const r=row.value;if(row.collection==='personalAttachments'&&(r.size>attachmentLimit||!entities.has(`personalRecords/${r.recordId}`)))throw new Error('Invalid attachment limit or record reference');if(r.deletedAt)continue;
+  const r=row.value;if(row.collection==='personalRecords'&&r.kind==='vision'&&r.previousVisionId){const parent=entities.get(`personalRecords/${r.previousVisionId}`);if(!parent||parent.ownerId!==owner||parent.kind!=='vision'||parent.area!==r.area||!Number.isSafeInteger(r.visionOrder)||(parent.visionOrder??0)>=r.visionOrder)throw new Error('Invalid vision lineage');}if(row.collection==='personalAttachments'&&(r.size>ABSOLUTE_ATTACHMENT_LIMIT||!entities.has(`personalRecords/${r.recordId}`)))throw new Error('Invalid attachment limit or record reference');if(r.deletedAt)continue;
   if(row.collection==='importApprovals'&&(!validApproval(r,entities.get(`importBatches/${r.batchId}`),owner)||!nonSyntheticPilotSources(entities.get(`importBatches/${r.batchId}`),snapshot.entities)))throw new Error('Invalid pilot approval or batch reference');
   if(row.collection==='sourceRecords'){const batch=entities.get(`importBatches/${r.batchId}`);if(!batch||!batch.sourceRefs?.some(ref=>ref.sourceId===r.id&&ref.identity===r.identity&&ref.contentHash===r.contentHash&&ref.normalizedHash===r.normalizedHash))throw new Error('Broken source batch reference');if(!/^[a-f0-9]{64}$/.test(r.contentHash??'')||!/^[a-f0-9]{64}$/.test(r.normalizedHash??''))throw new Error('Invalid source digest');}
   if(row.collection==='importBatches'){const counts={created:0,updated:0,duplicates:0};for(const ref of r.sourceRefs??[]){if(ref.review?.identity!==ref.identity)throw new Error('Invalid import review identity');if(ref.review.status==='new')counts.created++;else if(ref.review.status==='changed')counts.updated++;else if(ref.review.status==='duplicate')counts.duplicates++;else throw new Error('Invalid import review status');}if(stableJSON(counts)!==stableJSON(r.report))throw new Error('Import report differs from reviewed rows');if(!batchMetadataMatches(r))throw new Error('Batch metadata differs from original');const decoded=normalizeSource(r.original);if(r.range.start<'2025-10-01'||r.range.end>'2026-10-31'||r.range.start<decoded.metadata.rangeStart||r.range.end>decoded.metadata.rangeEnd||decoded.records.some(record=>record.sessionDate&&(record.sessionDate<r.range.start||record.sessionDate>r.range.end))||stableJSON(calculateCoverage(decoded.records,r.range))!==stableJSON(r.coverage)||r.unknownDateCount!==decoded.records.filter(record=>!record.sessionDate).length)throw new Error('Invalid batch range or coverage');if(!/^[a-f0-9]{64}$/.test(r.contentHash??'')||!Array.isArray(r.sourceRefs))throw new Error('Invalid batch provenance');const originals=r.metadata.sourceFormat==='observed-envelope'?r.original.payload?.result:r.original.records;if(!Array.isArray(originals)||originals.length!==r.sourceRefs.length||new Set(r.sourceRefs.map(ref=>ref.identity)).size!==r.sourceRefs.length)throw new Error('Invalid batch source rows');for(const [index,ref] of r.sourceRefs.entries()){const source=entities.get(`sourceRecords/${ref.sourceId}`),raw=originals[index],sourceSnapshot=r.metadata.sourceFormat==='observed-envelope'?raw:raw.sourceSnapshot??raw;if(ref.sourceLocator!==(r.metadata.sourceFormat==='observed-envelope'?`result/${index}`:raw.sourceLocator))throw new Error('Broken batch source locator');if(!source||source.identity!==ref.identity||source.contentHash!==ref.contentHash||source.normalizedHash!==ref.normalizedHash||stableJSON(source.snapshot)!==stableJSON(sourceSnapshot))throw new Error('Broken batch source reference');}}

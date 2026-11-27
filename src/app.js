@@ -52,7 +52,7 @@ export function mountApp(root, services = {}) {
   let planningView = null;
   let bodyView = null;
   let personalView = null;
-  const personalDrafts = new Map();
+  const personalDrafts = new Map(), personalBusy = new Map(), personalDraftVersions = new Map();
   let statsView = null;
   let showPlan = false;
   const planningContext={};
@@ -231,7 +231,7 @@ export function mountApp(root, services = {}) {
       onState:(updated,options={})=>{if(destroyed)return;state=normalizeState(updated);if(options.close)showPlan=false;saveStatus='confirmed';render();},
       onSession:updated=>{if(destroyed)return;sessionOrigin='plan';state=normalizeState(updated);view='session';showPlan=false;saveStatus='confirmed';render();},
     });
-    if (view === 'personal' && persistence?.personal) personalView=mountPersonal(root.querySelector('#personal-view'),{personal:persistence.personal,ownerId:persistence.ownerId,persistence,draftStore:personalDrafts,onRestore:updated=>{if(updated)state=normalizeState(updated);}});
+    if (view === 'personal' && persistence?.personal) personalView=mountPersonal(root.querySelector('#personal-view'),{personal:persistence.personal,ownerId:persistence.ownerId,persistence,draftStore:personalDrafts,busyStore:personalBusy,draftVersions:personalDraftVersions,onRestore:updated=>{if(destroyed)return;if(updated)state=normalizeState(updated);render();personalDrafts.clear();personalDraftVersions.clear();personalBusy.clear();}});
     if (['body','modes'].includes(view)) bodyView=mountBody(root.querySelector('#body-view'),{body:persistence?.body,ownerId:persistence?.ownerId,profile:state.profile,library:persistence?.library,planning:persistence?.planning,mode:view==='modes',fetch:services.fetch??window.fetch?.bind(window),onState:updated=>{if(!destroyed&&updated){state=normalizeState(updated);saveStatus='confirmed';}}});
     if (view === 'progress' && persistence?.stats) statsView=mountProgress(root.querySelector('#stats-view'),{stats:persistence.stats,ownerId:persistence.ownerId,fetcher:services.fetch ?? window.fetch?.bind(window),onSaved:()=>{if(workouts)state=normalizeState(workouts.currentState());}});
     if (view === 'library') library = mountLibrary(root.querySelector('#video-library'), {fetch: services.fetch, library:services.library ?? persistence?.library, exerciseId:libraryExerciseId});

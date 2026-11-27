@@ -2,7 +2,7 @@ import {envelope} from '../data/migration.js';
 import {validateLocalDate} from '../domain/dates.js';
 
 export {DEFAULT_ATTACHMENT_LIMIT,validateAttachment} from './media.js';
-import {DEFAULT_ATTACHMENT_LIMIT,validateAttachment} from './media.js';
+import {DEFAULT_ATTACHMENT_LIMIT,ABSOLUTE_ATTACHMENT_LIMIT,validateAttachment} from './media.js';
 export const reviewTemplates={
  calma:{label:'Una semana con calma',questions:['¿Qué te dio calma esta semana?','¿Qué necesitas cuidar?','¿Qué pequeño paso quieres dar?']},
  aprendizajes:{label:'Aprendizajes',questions:['¿Qué experiencia te enseñó algo?','¿Qué aprendiste de ella?','¿Cómo aplicarás lo aprendido?']},
@@ -34,6 +34,7 @@ export function personalEvolution(records,area=''){
  });
 }
 export function createPersonalService({ownerId,transact,newId=()=>crypto.randomUUID(),attachmentLimit=DEFAULT_ATTACHMENT_LIMIT}){
+ if(!Number.isSafeInteger(attachmentLimit)||attachmentLimit<1||attachmentLimit>ABSOLUTE_ATTACHMENT_LIMIT)throw new TypeError('Límite no válido');
  const check=owner=>{if(owner!==ownerId)throw new Error('Owner mismatch');};
  const rows=(snapshot,collection='personalRecords')=>snapshot.entities.filter(r=>r.collection===collection&&r.value.ownerId===ownerId).map(r=>r.value);
  const save=(owner,kind,data)=>{check(owner);return transact(snapshot=>{const existing=data.id?rows(snapshot).find(r=>r.id===data.id&&!r.deletedAt):null;if(data.id&&!existing)throw new Error('Registro no disponible');if(existing&&existing.kind!==kind)throw new Error('Tipo no válido');const record={...(existing??envelope(owner,newId())),...data,kind};return {changes:[{collection:'personalRecords',record,expectedRevision:record.revision}],result:r=>r[0]};});};
@@ -41,7 +42,7 @@ export function createPersonalService({ownerId,transact,newId=()=>crypto.randomU
  // Versions are separate immutable records; no automatic conversion to goals or victories.
  return {
   attachmentLimit,
-  saveIdealSelf(owner,draft){check(owner);const data={area:text(draft.area,'Área'),horizon:text(draft.horizon,'Horizonte'),statement:text(draft.statement,'Visión'),reference:optional(draft.reference)};return transact(snapshot=>{const visions=rows(snapshot).filter(r=>r.kind==='vision');if(draft.id&&!visions.some(r=>r.id===draft.id&&!r.deletedAt))throw new Error('Visión no disponible');const record={...envelope(owner,newId()),...data,kind:'vision',visionOrder:Math.max(0,...visions.map(v=>v.visionOrder??0))+1,...(draft.id?{previousVisionId:draft.id}:{})};return {changes:[{collection:'personalRecords',record,expectedRevision:0}],result:r=>r[0]};});},
+  saveIdealSelf(owner,draft){check(owner);const data={area:text(draft.area,'Área'),horizon:text(draft.horizon,'Horizonte'),statement:text(draft.statement,'Visión'),reference:optional(draft.reference)};return transact(snapshot=>{const visions=rows(snapshot).filter(r=>r.kind==='vision');if(draft.id&&!visions.some(r=>r.id===draft.id&&!r.deletedAt&&r.area===data.area))throw new Error('Visión o área no disponible');const record={...envelope(owner,newId()),...data,kind:'vision',visionOrder:Math.max(0,...visions.map(v=>v.visionOrder??0))+1,...(draft.id?{previousVisionId:draft.id}:{})};return {changes:[{collection:'personalRecords',record,expectedRevision:0}],result:r=>r[0]};});},
   saveGoal(owner,g){return save(owner,'goal',{...(g.id?{id:g.id}:{}),area:text(g.area,'Área'),result:text(g.result,'Resultado'),measure:text(g.measure,'Medida'),due:date(g.due),milestone:optional(g.milestone),milestoneDate:g.milestoneDate?date(g.milestoneDate):'',microaction:optional(g.microaction),microactionDate:g.microactionDate?date(g.microactionDate):'',priority:optional(g.priority),done:!!g.done,microactionDone:!!g.microactionDone});},
   addVictory(owner,v){return fresh(owner,'victory',{note:text(v.note,'Nota'),date:date(v.date),category:text(v.category,'Categoría'),goalId:optional(v.goalId)});},
   saveJournalEntry(owner,e){return save(owner,'journal',{...(e.id?{id:e.id}:{}),date:date(e.date),text:text(e.text,'Texto'),learning:optional(e.learning),area:optional(e.area)});},

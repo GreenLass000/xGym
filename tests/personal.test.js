@@ -88,13 +88,13 @@ test('stored personal goal and review require valid dates and answer shapes',asy
  assert.throws(()=>validateRecord('personalRecords',{...envelope('alex','bad2'),kind:'review',start:'2026-11-01',end:'2026-11-07',templateId:'calma',answers:['only one']}),/answer/i);
 });
 
-test('backup rejects attachment size limits and orphan references before restore',async()=>{
+test('backup rejects orphan attachments while preserving files under a lowered upload cap',async()=>{
  const {validateBackup}=await import('../src/data/backup.js');const {envelope}=await import('../src/data/migration.js');
  const attachment={...envelope('alex','file'),recordId:'missing',name:'a.png',type:'image/png',size:68,data:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='};
  const snapshot={version:1,ownerId:'alex',storeVersion:0,entities:[{ownerId:'alex',collection:'personalAttachments',id:'file',value:attachment}],events:[],queue:[],meta:[]};
  assert.throws(()=>validateBackup('alex',snapshot),/attachment|adjunto/i);
  const entry={...envelope('alex','missing'),kind:'journal',date:'2026-11-01',text:'hi'};snapshot.entities.push({ownerId:'alex',collection:'personalRecords',id:'missing',value:entry});
- assert.throws(()=>validateBackup('alex',snapshot,{attachmentLimit:7}),/attachment|adjunto|limit/i);
+ assert.equal(validateBackup('alex',snapshot,{attachmentLimit:7}).entities.length,2);
 });
 
 test('attachment rejects header-only image or document and weekly review cannot span more than seven days',async()=>{
@@ -108,4 +108,22 @@ test('goal preserves independent milestone and microaction completion',async()=>
  const {createPersonalService}=await import('../src/personal/service.js');const rows=[];
  const s=createPersonalService({ownerId:'alex',newId:()=> 'goal',transact:async build=>{const tx=build({entities:rows});const values=tx.changes.map(c=>c.record);return tx.result(values);}});
  const goal=await s.saveGoal('alex',{area:'A',result:'B',measure:'C',due:'2026-12-01',done:false,microaction:'Leer',microactionDone:true});assert.equal(goal.microactionDone,true);assert.equal(goal.done,false);
+});
+
+test('backup rejects vision lineage through another kind or area and cycles',async()=>{
+ const {validateBackup}=await import('../src/data/backup.js');const {envelope}=await import('../src/data/migration.js');
+ const make=(id,value)=>({ownerId:'alex',collection:'personalRecords',id,value:{...envelope('alex',id),...value}});
+ const vision=(area,order,previousVisionId)=>({kind:'vision',area,horizon:'Años',statement:'Visión',visionOrder:order,...(previousVisionId?{previousVisionId}:{})});
+ const snapshot={version:1,ownerId:'alex',storeVersion:0,entities:[make('v',vision('A',2,'parent')),make('parent',{kind:'journal',date:'2026-11-01',text:'Texto'})],events:[],queue:[],meta:[]};
+ assert.throws(()=>validateBackup('alex',snapshot),/vision/i);
+ snapshot.entities[1]=make('parent',vision('B',1));assert.throws(()=>validateBackup('alex',snapshot),/vision/i);
+ snapshot.entities[1]=make('parent',vision('A',1,'v'));assert.throws(()=>validateBackup('alex',snapshot),/vision/i);
+});
+
+test('lowering upload cap does not invalidate an existing attachment backup',async()=>{
+ const {validateBackup}=await import('../src/data/backup.js');const {envelope}=await import('../src/data/migration.js');
+ const entry={...envelope('alex','entry'),kind:'journal',date:'2026-11-01',text:'Saved'};
+ const attachment={...envelope('alex','file'),recordId:'entry',name:'a.png',type:'image/png',size:68,data:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='};
+ const snapshot={version:1,ownerId:'alex',storeVersion:0,entities:[{ownerId:'alex',collection:'personalRecords',id:'entry',value:entry},{ownerId:'alex',collection:'personalAttachments',id:'file',value:attachment}],events:[],queue:[],meta:[]};
+ assert.equal(validateBackup('alex',snapshot,{attachmentLimit:67}).entities.length,2);
 });
