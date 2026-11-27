@@ -155,3 +155,11 @@ Commitbase **4b53d70**, rango de implementación **051fbd0..4b53d70**,27archivos
 Verificación básica guardada:123/123suite inicial; focales posteriores9/9foco y44/44sidebar/nav/UI, buildfinal38módulos. IndexedDB real con preferencias/owner/cola/reapertura correcto. Offline final y E2E390/1440 correctos, incluidos serie0kg9reps y descanso pausado conservados tras desconexión/recarga/reconexión. QAfinal360×800,390×844,1280×800,1440×900 en claro/oscuro correcta; capturas estables en test-results/task8. No se repitió suite123 tras cambios focales ni se declara auditoríaAAglobal17.
 
 **Para continuar otro día:** leer primero `.superpowers/sdd/2026-11-12-actualizacion-documento-maestro-v1/controller-resume.md` y `progress.md`; implementación/APIs9–12/evidencia/límites en `task-8-report.md`, requisitos en `task-8-brief.md`. Salvo nueva instrucción, queda revisar8 y resolver sus hallazgos antes de9. No repetir3–7. Vídeosreales, Androidfísico, proveedor/backend, pilotoHarbiz real y auditoría completa17 conservan los límites documentados.
+
+## Tarea 8 cerrada y revisada · 27/11/2026
+
+El usuario reanudó el plan maestro. El revisor independiente reprodujo cinco hallazgos importantes en el candidato `4b53d70`. Las correcciones `6187eb2` y `2c2daa5` mantienen 4–5 favoritos confirmados, permiten buscar datos locales cuando el catálogo falla, restauran el foco de los históricos, preservan la caché activa si una actualización falla y rechazan preferencias malformadas antes de restaurar una copia. La segunda revisión aprobó cumplimiento y calidad sin hallazgos importantes abiertos.
+
+Verificación del candidato final: 131 pruebas, build de 38 módulos, IndexedDB real, E2E de producción a 390 y 1440 px y recarga offline. Pruebas focales reproducen la actualización abortada y el retorno de foco. La presentación de sesiones omitidas en Inicio se difiere a la auditoría final. La instalación en Android físico y la auditoría integral de accesibilidad siguen pendientes.
+
+Siguiente tarea: importación Harbiz trazable. Se inspeccionó solo la estructura de ficheros históricos locales. Las fechas civiles, la cobertura y el piloto de una semana quedan por validar.
