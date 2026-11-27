@@ -177,3 +177,9 @@ Siguiente tarea: estadísticas, informes y motivación configurable. Usar solo s
 Implementación `b944f4a` y correcciones hasta `2540d4c`. Sol aprobó la revisión final. Progreso usa las series vigentes, distingue orígenes y ausencias, ofrece filtros y mapas por periodo, exporta CSV/JSON y guarda opciones de motivación independientes. Pasaron 219 pruebas, build y comprobaciones de Chromium para reapertura, catálogo no disponible y exportación. La muestra importada conserva 212 sesiones y 4.522 series realizadas, con volumen en kg desconocido.
 
 Pendientes menores: el mapa esquemático mantiene como texto las zonas sin correspondencia, se difiere el extremo semanal del año 9999 y los planes locales antiguos preservan sus IDs aunque un alias posterior pudiera permitir una comparación. La auditoría visual completa sigue en la tarea 17. Siguiente tarea: mapa corporal y modos especiales.
+
+## Tarea 11 cerrada y revisada · 28/11/2026
+
+Implementación `1b86e10` y correcciones hasta `465d55f`. Sol aprobó la revisión final. El mapa corporal y su alternativa accesible guardan molestias y resultados localmente. Los modos especiales muestran el cambio y requieren aprobación explícita. Volver conserva fechas ajenas al modo y sesiones realizadas. La ficha consulta el catálogo y mantiene el vídeo revisado para el contexto. Pasaron 258 pruebas, build y flujos Chromium/IndexedDB de aprobación, vuelta y reproducción.
+
+La alarma se basa en el marcado del usuario. La revisión clínica y la validación de medios reales siguen pendientes. Si dos actualizaciones idénticas del catálogo coinciden, la ficha puede pedir reabrir para consultar un vídeo disponible. Siguiente tarea: Mi espacio independiente.
