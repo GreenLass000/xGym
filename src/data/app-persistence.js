@@ -121,10 +121,12 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
       session.planRevision=existing.planRevision;
       if(stableJSON(day)===stableJSON(displayedDays.get(day._sessionId)))session.status=existing.status;
      }
+     if(new Set(session.setIds).size!==session.setIds.length)throw new Error('Identidad de serie duplicada');
      candidates.set(`workoutSessions/${session.id}`,{collection:'workoutSessions',record:session});
      for(const set of sets){
       const old=previous.get(`workoutSets/${set.id}`);const shown=displayedSets.get(set.id);
       if(old){
+       if(old.ownerId!==ownerId||old.sessionId!==session.id||old.exerciseId!==set.exerciseId||old.origin!==session.origin)throw new Error('Identidad de serie pertenece a otra sesión, ejercicio u origen');
        set.origin=old.origin;
        // The compatibility UI edits performed values, not per-set prescriptions.
        // New sets get an initial plan; existing plans change only through an
@@ -136,6 +138,7 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
         set.actual=old.actual;set.draft=old.draft??set.draft;set.completed=old.completed??set.completed;set.legacySet=old.legacySet??set.legacySet;
        }
       }
+      const staged=candidates.get(`workoutSets/${set.id}`);if(staged&&(staged.record.sessionId!==set.sessionId||staged.record.exerciseId!==set.exerciseId))throw new Error('Identidad de serie duplicada entre sesiones');
       candidates.set(`workoutSets/${set.id}`,{collection:'workoutSets',record:set});
      }
     }

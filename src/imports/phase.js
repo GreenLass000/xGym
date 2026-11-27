@@ -1,4 +1,5 @@
 import {batchMetadataMatches,normalizeSource} from './normalization.js';
+import {stableJSON} from '../data/migration.js';
 import {calculateCoverage} from './coverage.js';
 export const MASTER_START='2025-10-01';
 export const MASTER_END='2026-10-31';
@@ -11,7 +12,7 @@ export function eligiblePilot(batch,owner){
  if(!Number.isFinite(start)||end-start!==6*86400000)return false;
  const source=normalizeSource(batch.original);
  if(source.records.length!==batch.sourceRefs.length||source.records.some(r=>r.sessionDate&&(r.sessionDate<batch.range.start||r.sessionDate>batch.range.end)))return false;
- return JSON.stringify(calculateCoverage(source.records,batch.range))===JSON.stringify(batch.coverage)&&batch.unknownDateCount===source.records.filter(r=>!r.sessionDate).length;
+ return stableJSON(calculateCoverage(source.records,batch.range))===stableJSON(batch.coverage)&&batch.unknownDateCount===source.records.filter(r=>!r.sessionDate).length;
 }
 export function validApproval(approval,batch,owner){
  return Boolean(approval&&approval.ownerId===owner&&approval.status==='accepted'&&approval.batchId===batch?.id&&approval.rangeStart===MASTER_START&&approval.rangeEnd===MASTER_END&&validEvidence(approval.evidence)&&eligiblePilot(batch,owner));
