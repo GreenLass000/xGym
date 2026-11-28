@@ -194,6 +194,26 @@ test('health reads and exports honor a permission revoked from another unlocked 
   assert.equal(await a.evaluate(async () => (await service.health.read(service.ownerId)).permissions.sleep), false);
 });
 
+test('locking waits for a pending health permission change', async t => {
+  const context = await browser.newContext(); t.after(() => context.close());
+  const page = await openTab(context);
+  const enabled = await page.evaluate(async credentials => {
+    const {createAppPersistence} = await import('/src/data/app-persistence.js');
+    const {db} = await accounts.register(credentials);
+    const service = await createAppPersistence({db, legacyStorage: null});
+    const changing = service.health.setPermission(service.ownerId, 'sleep', false);
+    await service.flush();
+    await service.close();
+    await changing;
+    const reopened = await accounts.signIn(credentials);
+    const restored = await createAppPersistence({db: reopened.db, legacyStorage: null});
+    const {permissions} = await restored.health.read(restored.ownerId);
+    await restored.close();
+    return permissions.sleep;
+  }, alice);
+  assert.equal(enabled, false);
+});
+
 test('a changed ciphertext fails authentication before a repository handle is issued', async t => {
   const context = await browser.newContext(); t.after(() => context.close());
   const page = await openTab(context);

@@ -69,6 +69,7 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
   const execute=async()=>{
    if(!repository||!baseline||initialError)throw initialError??new Error('Storage unavailable');
    const transaction=builder(structuredClone(baseline));
+   if(transaction.verifyVersion&&(await repository.capture(ownerId)).storeVersion!==baseline.storeVersion)throw new Error('Store revision changed');
    let results=[];
    if(transaction.changes.length){
     // A malformed projection must fail before commit, never after replacing the

@@ -98,18 +98,17 @@ export function createHealthService({
     setPermission(owner, key, enabled) {
       checkOwner(owner);
       if (!Object.hasOwn(HEALTH_LABELS, key) || typeof enabled !== 'boolean') throw new TypeError('Permiso de salud inválido.');
-      return readSnapshot().then(snapshot => {
-        const {permissions} = settings(snapshot);
-        if (permissions[key] === enabled) return permissions;
-        return transact(baseline => {
-          const current = settings(baseline);
-          const record = {...current, permissions: {...current.permissions, [key]: enabled}};
-          validateHealthSettings(record);
-          return {
-            changes: [{collection: 'healthSettings', record, expectedRevision: current.revision}],
-            result: ([saved]) => saved.permissions,
-          };
-        });
+      return transact(snapshot => {
+        const current = settings(snapshot);
+        if (current.permissions[key] === enabled) {
+          return {changes: [], verifyVersion: true, result: () => current.permissions};
+        }
+        const record = {...current, permissions: {...current.permissions, [key]: enabled}};
+        validateHealthSettings(record);
+        return {
+          changes: [{collection: 'healthSettings', record, expectedRevision: current.revision}],
+          result: ([saved]) => saved.permissions,
+        };
       });
     },
     exportPrivate(owner, keys) {
