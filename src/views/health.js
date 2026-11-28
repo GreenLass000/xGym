@@ -93,14 +93,14 @@ function downloadFile(win, payload, filename, trackUrl) {
 export function mountHealth(root, {
   health, ownerId, onSaved = () => {}, now = () => Date.now(),
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
-  download,
+  download, draftState = {},
 } = {}) {
   const win = root.ownerDocument.defaultView;
   const today = toLocalDate(new Date(now()), timeZone);
-  const drafts = new Map();
-  const dirtyDrafts = new Set();
+  const drafts = draftState.drafts ??= new Map();
+  const dirtyDrafts = draftState.dirtyDrafts ??= new Set();
+  const editing = draftState.editing ??= new Map();
   const activeUrls = new Map();
-  const editing = new Map();
   let section = 'sleep';
   let month = today.slice(0, 7);
   let data;
@@ -277,14 +277,18 @@ export function mountHealth(root, {
     const key = input.dataset.healthPermission;
     if (!Object.hasOwn(HEALTH_LABELS, key)) return;
     const enabled = input.checked;
+    const affected = ['steps', 'heartRate'].includes(key) ? 'activity' : key;
+    const affectedDraft = drafts.get(affected);
+    const affectedEdit = editing.get(affected);
     void run('Guardando permiso…', async () => {
       await health.setPermission(ownerId, key, enabled);
       onSaved();
+      if (drafts.get(affected) === affectedDraft && editing.get(affected) === affectedEdit) {
+        drafts.delete(affected);
+        dirtyDrafts.delete(affected);
+        editing.delete(affected);
+      }
       if (destroyed) return;
-      const affected = ['steps', 'heartRate'].includes(key) ? 'activity' : key;
-      drafts.delete(affected);
-      dirtyDrafts.delete(affected);
-      editing.delete(affected);
       await load({saved: true, focus: `[data-health-permission="${key}"]`});
     }, error => {
       input.checked = data.permissions[key];
@@ -321,6 +325,7 @@ export function mountHealth(root, {
       if (key !== 'date' && key !== 'note') record[key] = record[key] === '' ? null : Number(record[key]);
     }
     const previous = editing.get(kind);
+    const submittedDraft = drafts.get(kind);
     if (previous) {
       record.id = previous.id;
       record.revision = previous.revision;
@@ -328,10 +333,12 @@ export function mountHealth(root, {
     void run('Guardando registro…', async () => {
       const saved = await health[savers[kind]](ownerId, record);
       onSaved();
+      if (drafts.get(kind) === submittedDraft) {
+        drafts.delete(kind);
+        dirtyDrafts.delete(kind);
+      }
+      if (editing.get(kind) === previous) editing.delete(kind);
       if (destroyed) return;
-      drafts.delete(kind);
-      dirtyDrafts.delete(kind);
-      editing.delete(kind);
       data.records = [saved, ...data.records.filter(row => row.id !== saved.id)]
         .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
       if (kind === 'cycle') month = saved.date.slice(0, 7);
@@ -348,13 +355,15 @@ export function mountHealth(root, {
   if (health) void load();
 
   return {
-    destroy() {
+    destroy({preserveDrafts = false} = {}) {
       destroyed = true;
       data = undefined;
-      drafts.clear();
-      dirtyDrafts.clear();
+      if (!preserveDrafts) {
+        drafts.clear();
+        dirtyDrafts.clear();
+        editing.clear();
+      }
       for (const url of activeUrls.keys()) revoke(url);
-      editing.clear();
       root.removeEventListener('click', click);
       root.removeEventListener('input', input);
       root.removeEventListener('change', change);

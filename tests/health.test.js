@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {JSDOM} from 'jsdom';
 import {mountHealth} from '../src/views/health.js';
+import {mountPersistentApp} from '../src/bootstrap.js';
+import {createWeek as legacyWeek} from './fixtures/legacy-engine.js';
 import {createPlanningService} from '../src/planning/proposals.js';
 import {createHealthService} from '../src/health/records.js';
 import {validateHealthRecord,validateHealthSettings} from '../src/health/schema.js';
@@ -309,4 +311,124 @@ test('health default download revokes its object URL when the mounted view is de
     ui.view.destroy();
     assert.deepEqual(revoked, ['blob:health-export']);
   } finally { ui.destroy(); }
+});
+
+test('Health drafts survive app route remounts and failed lock but stay inside their workspace', async () => {
+  const dom = new JSDOM('<main id="app"></main>', {url: 'https://xgym.test'});
+  const root = dom.window.document.querySelector('main');
+  dom.window.scrollTo = () => {};
+  const makePersistence = workspaceOwner => ({
+    ownerId: workspaceOwner,
+    initialState: {profile: {name: workspaceOwner, days: 3, minutes: 45, place: 'gym', goal: 'strength'}, week: legacyWeek(profile, date), history: [], selectedDay: 0},
+    health: {
+      read: async () => ({permissions: {sleep: true, steps: true, heartRate: false, cycle: false}, records: []}),
+      saveSleep: async (_owner, record) => ({...record, id: 'saved', kind: 'sleep', revision: 1, date: record.date, updatedAt}),
+    },
+    flush: async () => {}, save: async () => {}, close: async () => {},
+  });
+  let service = makePersistence('local:health-A');
+  let handle = mountPersistentApp(root, {requirePersistence: true, localAccess: {protected: true, name: 'A'}, createPersistence: async () => service});
+  const openHealth = () => {
+    root.querySelector('.shell-toolbar [data-view="more"]').click();
+    root.querySelector('.destination-grid [data-view="health"]').click();
+  };
+  const flushUi = () => new Promise(resolve => setTimeout(resolve, 0));
+  try {
+    await handle.ready;
+    openHealth();
+    await flushUi();
+    const dateField = root.querySelector('[data-health-form] [name=date]');
+    dateField.value = '2026-11-13';
+    dateField.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
+    const minutes = root.querySelector('[name=totalMinutes]');
+    minutes.value = '333';
+    minutes.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
+    await assert.rejects(handle.prepareLock(), /cambios sin guardar/i);
+    root.querySelector('.shell-toolbar [data-view="settings"]').click();
+    root.querySelector('[data-view="health"]').click();
+    await flushUi();
+    assert.equal(root.querySelector('[name=date]').value, '2026-11-13');
+    assert.equal(root.querySelector('[name=totalMinutes]').value, '333');
+    root.querySelector('.shell-toolbar [data-view="settings"]').click();
+    await assert.rejects(handle.prepareLock(), /cambios sin guardar/i);
+    root.querySelector('[data-view="health"]').click();
+    await handle.destroy();
+
+    service = makePersistence('local:health-B');
+    handle = mountPersistentApp(root, {requirePersistence: true, localAccess: {protected: true, name: 'B'}, createPersistence: async () => service});
+    await handle.ready;
+    openHealth();
+    await flushUi();
+    assert.equal(root.querySelector('[name=totalMinutes]').value, '');
+    await handle.prepareLock();
+  } finally {
+    await handle.destroy();
+    dom.window.close();
+  }
+});
+
+test('a successful Health save clears shared draft state even after route teardown', async () => {
+  const dom = new JSDOM('<main></main>');
+  const root = dom.window.document.querySelector('main');
+  const draftState = {};
+  let finishSave;
+  const savePending = new Promise(resolve => { finishSave = resolve; });
+  const health = {
+    read: async () => ({permissions: {sleep: true, steps: true, heartRate: false, cycle: false}, records: []}),
+    saveSleep: () => savePending,
+  };
+  let view = mountHealth(root, {health, ownerId: owner, now: () => Date.parse(capturedAt), draftState});
+  try {
+    await flush();
+    root.querySelector('[name=date]').value = date;
+    root.querySelector('[name=totalMinutes]').value = '300';
+    root.querySelector('[name=totalMinutes]').dispatchEvent(new dom.window.Event('input', {bubbles: true}));
+    root.querySelector('[data-health-form]').dispatchEvent(new dom.window.Event('submit', {bubbles: true, cancelable: true}));
+    await flush();
+    view.destroy({preserveDrafts: true});
+    finishSave({id: 'saved', kind: 'sleep', date, totalMinutes: 300, updatedAt, revision: 1});
+    await flush();
+    view = mountHealth(root, {health, ownerId: owner, now: () => Date.parse(capturedAt), draftState});
+    await flush();
+    assert.equal(view.hasUnsavedChanges(), false);
+    assert.equal(root.querySelector('[name=totalMinutes]').value, '');
+  } finally {
+    view.destroy();
+    dom.window.close();
+  }
+});
+
+test('an older Health save cannot clear a newer draft entered after route remount', async () => {
+  const dom = new JSDOM('<main></main>');
+  const root = dom.window.document.querySelector('main');
+  const draftState = {};
+  let finishSave;
+  const health = {
+    read: async () => ({permissions: {sleep: true, steps: true, heartRate: false, cycle: false}, records: []}),
+    saveSleep: () => new Promise(resolve => { finishSave = resolve; }),
+  };
+  let view = mountHealth(root, {health, ownerId: owner, now: () => Date.parse(capturedAt), draftState});
+  try {
+    await flush();
+    const edit = (dateValue, minutesValue) => {
+      root.querySelector('[name=date]').value = dateValue;
+      root.querySelector('[name=totalMinutes]').value = minutesValue;
+      root.querySelector('[name=totalMinutes]').dispatchEvent(new dom.window.Event('input', {bubbles: true}));
+    };
+    edit('2026-11-13', '300');
+    root.querySelector('[data-health-form]').dispatchEvent(new dom.window.Event('submit', {bubbles: true, cancelable: true}));
+    await flush();
+    view.destroy({preserveDrafts: true});
+    view = mountHealth(root, {health, ownerId: owner, now: () => Date.parse(capturedAt), draftState});
+    await flush();
+    edit('2026-11-14', '310');
+    finishSave({id: 'saved', kind: 'sleep', date: '2026-11-13', totalMinutes: 300, updatedAt, revision: 1});
+    await flush();
+    assert.equal(view.hasUnsavedChanges(), true);
+    assert.equal(root.querySelector('[name=date]').value, '2026-11-14');
+    assert.equal(root.querySelector('[name=totalMinutes]').value, '310');
+  } finally {
+    view.destroy();
+    dom.window.close();
+  }
 });
