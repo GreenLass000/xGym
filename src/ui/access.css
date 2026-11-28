@@ -1,0 +1,95 @@
+.access-page {
+ width: min(100%, 42rem);
+ margin: 0 auto;
+ padding: clamp(1.25rem, 5vw, 3.5rem) clamp(1.25rem, 4vw, 2rem);
+}
+
+.access-page h1 {
+ font-size: clamp(2rem, 7vw, 3.25rem);
+ line-height: 1.15;
+ letter-spacing: -.035em;
+ margin: 1.5rem 0 .75rem;
+}
+
+.access-page p {
+ color: var(--muted);
+ font-size: .9375rem;
+ line-height: 1.55;
+ margin: 0;
+}
+
+.access-card {
+ background: var(--paper);
+ border: 1px solid var(--line);
+ border-radius: 1rem;
+ margin-top: 1.25rem;
+ padding: clamp(1rem, 4vw, 1.5rem);
+}
+
+.access-card:first-of-type {
+ border-top: 4px solid var(--primary);
+}
+
+.access-card h2, .access-card legend {
+ color: var(--ink);
+ font-size: 1.25rem;
+ font-weight: 750;
+ margin: 0 0 .75rem;
+}
+
+.access-card fieldset {
+ border: 0;
+ min-inline-size: 0;
+ margin: 0;
+ padding: 0;
+ display: grid;
+ gap: .75rem;
+}
+
+.access-card legend {
+ padding: 0;
+}
+
+.access-card label {
+ display: grid;
+ gap: .375rem;
+ font-size: .9375rem;
+ font-weight: 650;
+}
+
+.access-card input, .access-card select {
+ background: var(--paper);
+ color: var(--ink);
+ font: inherit;
+ border: 1px solid var(--line);
+ border-radius: .5rem;
+ min-width: 0;
+ padding: .625rem .75rem;
+ width: 100%;
+}
+
+.access-card .text-button {
+ justify-content: center;
+}
+
+.access-card button:disabled {
+ opacity: .65;
+ cursor: wait;
+}
+
+.access-card .access-error {
+ background: var(--peach);
+ border-radius: .5rem;
+ color: var(--warm-text);
+ margin-top: .75rem;
+ padding: .75rem;
+}
+
+.access-card .access-status:not(:empty) {
+ margin-top: .5rem;
+}
+
+.access-device {
+ display: grid;
+ gap: 1rem;
+}
