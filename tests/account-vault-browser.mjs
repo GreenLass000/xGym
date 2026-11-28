@@ -169,6 +169,29 @@ test('a locked handle immediately rejects new reads while an earlier callback is
   }, alice), true);
 });
 
+test('health reads and exports honor a permission revoked from another unlocked tab', async t => {
+  const context = await browser.newContext(); t.after(() => context.close());
+  const a = await openTab(context), b = await openTab(context);
+  await a.evaluate(async credentials => {
+    const {createAppPersistence} = await import('/src/data/app-persistence.js');
+    const {db} = await accounts.register(credentials);
+    window.service = await createAppPersistence({db, legacyStorage: null});
+    await service.health.saveSleep(service.ownerId, {date: '2026-10-17', totalMinutes: 397});
+  }, alice);
+  const countBefore = await b.evaluate(async credentials => {
+    const {createAppPersistence} = await import('/src/data/app-persistence.js');
+    const {db} = await accounts.signIn(credentials);
+    window.service = await createAppPersistence({db, legacyStorage: null});
+    return (await service.health.exportPrivate(service.ownerId, ['sleep'])).records.length;
+  }, alice);
+  assert.equal(countBefore, 1);
+  await a.evaluate(() => service.health.setPermission(service.ownerId, 'sleep', false));
+  const current = await b.evaluate(() => service.health.read(service.ownerId));
+  assert.equal(current.permissions.sleep, false);
+  assert.deepEqual(current.records, []);
+  await assert.rejects(b.evaluate(() => service.health.exportPrivate(service.ownerId, ['sleep'])), /sueño/i);
+});
+
 test('a changed ciphertext fails authentication before a repository handle is issued', async t => {
   const context = await browser.newContext(); t.after(() => context.close());
   const page = await openTab(context);

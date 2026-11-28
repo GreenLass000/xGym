@@ -91,7 +91,16 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
  const planning=createPlanningService({ownerId,transact:planningTransact,library,currentState:()=>structuredClone(displayBaseline)});
  const personal=createPersonalService({ownerId,transact:planningTransact,attachmentLimit});
  const body=createBodyService({ownerId,transact:planningTransact});
- const health=createHealthService({ownerId,transact:planningTransact,now:()=>new Date(now()).toISOString()});
+ const health=createHealthService({
+  ownerId,transact:planningTransact,now:()=>new Date(now()).toISOString(),
+  // Read current permissions without adopting another tab's write baseline.
+  async readSnapshot(){
+   await pending.catch(()=>{});
+   if(closed)throw new Error('Persistence is closed');
+   if(!repository||!baseline||initialError)throw initialError??new Error('Storage unavailable');
+   return repository.capture(ownerId);
+  },
+ });
  const workouts=createWorkoutService({ownerId,transact:planningTransact,currentState:()=>structuredClone(displayBaseline),now,resolveExerciseId:id=>library.resolveExerciseId(id)??id});
  const navigation=createNavigationService({ownerId,transact:planningTransact,library});
  const stats=createStatsService({ownerId,transact:planningTransact,library});

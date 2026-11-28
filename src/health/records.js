@@ -18,7 +18,11 @@ function selectedRecord(record, selection, includeEmptyFields = false) {
   return result;
 }
 
-export function createHealthService({ownerId, transact, now = () => new Date().toISOString(), newId = () => crypto.randomUUID()}) {
+export function createHealthService({
+  ownerId, transact,
+  readSnapshot = () => transact(snapshot => ({changes: [], result: () => snapshot})),
+  now = () => new Date().toISOString(), newId = () => crypto.randomUUID(),
+}) {
   function checkOwner(owner) {
     if (typeof ownerId !== 'string' || !ownerId.trim() || owner !== ownerId) throw new Error('El propietario no coincide.');
   }
@@ -86,9 +90,9 @@ export function createHealthService({ownerId, transact, now = () => new Date().t
     saveCycle: (owner, record) => save(owner, 'cycle', record),
     read(owner) {
       checkOwner(owner);
-      return transact(snapshot => {
+      return readSnapshot().then(snapshot => {
         const {permissions} = settings(snapshot);
-        return {changes: [], result: () => ({permissions, records: recordsFor(snapshot, permissions, true)})};
+        return {permissions, records: recordsFor(snapshot, permissions, true)};
       });
     },
     setPermission(owner, key, enabled) {
@@ -107,14 +111,14 @@ export function createHealthService({ownerId, transact, now = () => new Date().t
     },
     exportPrivate(owner, keys) {
       checkOwner(owner);
-      return transact(snapshot => {
+      return readSnapshot().then(snapshot => {
         if (!Array.isArray(keys) || !keys.length) throw new TypeError('Elige qué datos de salud quieres descargar.');
         if (keys.some(key => !Object.hasOwn(HEALTH_LABELS, key))) throw new TypeError('Categoría de exportación inválida.');
         const {permissions} = settings(snapshot);
         const categories = [...new Set(keys)];
         for (const key of categories) requirePermission(permissions, key);
         const selection = Object.fromEntries(categories.map(key => [key, true]));
-        return {changes: [], result: () => ({version: 1, exportedAt: now(), categories, records: recordsFor(snapshot, selection)})};
+        return {version: 1, exportedAt: now(), categories, records: recordsFor(snapshot, selection)};
       });
     },
   };
