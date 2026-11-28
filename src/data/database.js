@@ -19,12 +19,13 @@ export function openDatabase({name=DATABASE_NAME,indexedDB=globalThis.indexedDB}
   };
  });
 }
-export const requestResult=request=>new Promise((resolve,reject)=>{
+export const requestResult=request=>typeof request.then==='function'?request:new Promise((resolve,reject)=>{
  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
 });
 /** Work must await only IDB requests, never external IO. Request success does
  * not mean commit: resolve only after the whole transaction completes. */
 export function transaction(db,mode,work,stores=STORES) {
+ if(db.runTransaction)return db.runTransaction(mode,work,stores);
  return new Promise((resolve,reject)=>{
   let tx;try{tx=db.transaction(stores,mode);}catch(error){reject(error);return;}
   let result,cause;
