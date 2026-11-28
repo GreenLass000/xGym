@@ -190,6 +190,14 @@ Implementación `52b38ee` y correcciones hasta `98bf99c`. Sol aprobó la revisi�
 
 Pasaron 287 pruebas, la compilación, los recorridos completos en Chromium/IndexedDB y producción sin conexión. La cobertura incluye persistencia, copias y restauración, bloqueo de escrituras ante una proyección ausente y formularios editados durante guardados asíncronos. El PDF sintético superó la comprobación de formato. El relleno de las referencias cruzadas del PDF queda fuera del chequeo de espacios del código.
 
-## Punto de continuación · Cuentas pendientes
+## Decisión anterior · Validación de cuentas remotas
 
 El usuario eligió «Dejar cuentas pendientes». Se conserva la prueba de viabilidad con Supabase CLI 3.4.0, dos usuarios sintéticos, confirmación y recuperación de correo en Mailpit, revocación del token de renovación y aislamiento por propietario en una tabla temporal. La prueba utilizó servicios locales y estos se detuvieron al terminar. El acceso real con Google y la validación del entorno autorizado siguen pendientes. La tarea 13 y sus dependientes conservan el orden del maestro. La auditoría global sigue prevista para la tarea 17.
+
+## Reanudación · Entrega local del 28/11/2026
+
+El usuario pidió implementar cuentas locales y completar el trabajo interrumpido. El código quedó integrado en `codex/maestro-v1-sdd`. Las cuentas nuevas guardan sus datos en una bóveda cifrada por contraseña. El selector conserva el acceso al espacio anterior y el bloqueo espera los guardados pendientes. Una edición obsoleta de otra pestaña deja el formulario disponible para revisar o descartar el cambio.
+
+La aplicación recupera revisiones de una sola serie sin alterar el resto de la sesión. Salud permite registrar y descargar datos manuales con permisos por categoría. La revisión de interfaz en Chromium cubrió 96 combinaciones de pantalla, tamaño y tema. El [registro de verificación](../../qa/acceptance-local.md) recoge comandos, resultados y límites.
+
+El límite de uso de agentes interrumpió una revisión y dejó una corrección en un árbol de trabajo. Se recuperó la corrección y se añadió un recorrido de dos pestañas para comprobarla. Para continuar el maestro quedan pendientes la autenticación remota y Google, la sincronización entre dispositivos, Health Connect en Android, la IA remota y la auditoría integral de interfaz y accesibilidad. La importación privada de Harbiz queda en el punto ya documentado.
