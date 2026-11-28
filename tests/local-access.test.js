@@ -168,3 +168,103 @@ test('leaving the page during authentication closes a late session before it can
   assert.ok(device.root.querySelector('input[autocomplete="current-password"]'));
  } finally { await device.destroy(); }
 });
+
+function pendingLockFixture() {
+ let rejectLock, finishLock, attempts = 0, closes = 0;
+ const device = fixture({
+  accounts:{
+   list:async () => [{id:'a',name:'A'}],
+   signIn:async () => ({account:{id:'a',name:'A'},db:{close(){}}}),
+  },
+  mountWorkspace(root) {
+   root.innerHTML = '<input aria-label="Draft"><button data-local-access>Bloquear cuenta</button>';
+   return {
+    ready:Promise.resolve(),
+    prepareLock() {
+     attempts++;
+     return new Promise((resolve,reject) => { finishLock = resolve; rejectLock = reject; });
+    },
+    destroy() { closes++; },
+   };
+  },
+ });
+ return {...device, finish:() => finishLock(), fail:() => rejectLock(new Error('Cambios sin guardar.')),
+  get attempts() { return attempts; }, get closes() { return closes; }};
+}
+
+test('manual lock hides the workspace until a pending save settles and preserves its live draft on failure', async () => {
+ const device = pendingLockFixture();
+ try {
+  await device.access.ready;
+  submit(device.root,'password');
+  await tick();
+  const draft = device.root.querySelector('input');
+  draft.value = 'Private draft';
+  const lock = device.root.querySelector('[data-local-access]');
+  lock.click();
+  assert.equal(device.root.contains(draft),false);
+  assert.equal(device.closes,0);
+  lock.click();
+  assert.equal(device.attempts,1);
+  device.fail();
+  await tick();
+  assert.ok(device.root.contains(draft));
+  assert.equal(draft.value,'Private draft');
+  const alert = device.root.querySelector('[role="alert"]');
+  assert.match(alert.textContent,/guardar/);
+  assert.equal(device.dom.window.document.activeElement,alert);
+  const discard = [...device.root.querySelectorAll('button')].find(button => button.textContent === 'Bloquear sin guardar');
+  assert.ok(discard);
+  discard.click();
+  assert.equal(device.closes,1);
+  assert.equal(device.root.contains(draft),false);
+  assert.ok(device.root.querySelector('[data-open-device]'));
+ } finally { await device.destroy(); }
+});
+
+test('manual lock releases a workspace only after saving succeeds', async () => {
+ const device = pendingLockFixture();
+ try {
+  await device.access.ready;
+  submit(device.root,'password');
+  await tick();
+  device.root.querySelector('[data-local-access]').click();
+  assert.equal(device.closes,0);
+  device.finish();
+  await tick();
+  assert.equal(device.closes,1);
+  assert.ok(device.root.querySelector('[data-open-device]'));
+ } finally { await device.destroy(); }
+});
+
+test('pagehide locks immediately and a late preparation error cannot restore private controls', async () => {
+ const device = pendingLockFixture();
+ try {
+  await device.access.ready;
+  submit(device.root,'password');
+  await tick();
+  device.root.querySelector('[data-local-access]').click();
+  assert.equal(device.closes,0);
+  device.dom.window.dispatchEvent(new device.dom.window.PageTransitionEvent('pagehide',{persisted:true}));
+  assert.equal(device.closes,1);
+  device.fail();
+  await tick();
+  assert.equal(device.root.querySelector('[aria-label="Draft"]'),null);
+  assert.ok(device.root.querySelector('input[autocomplete="current-password"]'));
+ } finally { await device.destroy(); }
+});
+
+test('bootstrap reports a rejected pending write to the lock caller', async () => {
+ const dom = new JSDOM('<div id="app"></div>', {url:'https://xgym.test'});
+ const handle = mountPersistentApp(dom.window.document.querySelector('#app'),{
+  createPersistence:async () => ({
+   save:async () => {}, close:async () => {},
+   flush:async () => { throw new Error('Version conflict'); },
+  }),
+ });
+ try {
+  await handle.ready;
+  assert.equal(typeof handle.prepareLock,'function');
+  await assert.rejects(handle.prepareLock(),/guardar/);
+ } finally { await handle.destroy(); dom.window.close(); }
+});

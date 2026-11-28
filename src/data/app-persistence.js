@@ -181,6 +181,10 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
    };
    const result=pending.catch(()=>{}).then(restore);pending=result;return result;
   },
+  async flush(){
+   let observed;
+   do { observed=pending; await observed; } while(observed!==pending);
+  },
   close(){closed=true;closing??=pending.catch(()=>{}).then(()=>connection?.close());return closing;},
  };
  return service;

@@ -90,7 +90,7 @@ export function mountLocalAccess(root, {accounts, offline, secure = true, mountW
     localAccess: {protected: protectedWorkspace, name: session?.account.name},
     ...(protectedWorkspace && {db: session.db, legacyStorage: emptyLegacyStorage, requirePersistence: true}),
    });
-   workspace = {root: workspaceRoot, handle};
+   workspace = {root: workspaceRoot, handle, protectedWorkspace, preparingLock: false};
    await handle.ready;
    if (!current(version)) return;
    // Register after the workspace's own pagehide save handler.
@@ -106,8 +106,39 @@ export function mountLocalAccess(root, {accounts, offline, secure = true, mountW
   }
  }
 
- function openAccess(event) {
-  if (event.target.closest('[data-local-access]')) showAccess();
+ async function openAccess(event) {
+  const active = workspace;
+  if (!active || active.preparingLock) return;
+  if (event.target.closest('[data-discard-local-changes]')) {
+   await showAccess();
+   return;
+  }
+  if (!event.target.closest('[data-local-access]')) return;
+  if (active.handle.prepareLock) {
+   const version = generation;
+   active.preparingLock = true;
+   // Detach the private screen immediately, retaining its live form controls for recovery.
+   root.innerHTML = '<main class="access-page" role="status" tabindex="-1">Comprobando los cambios pendientes…</main>';
+   root.firstElementChild.focus();
+   try {
+    await active.handle.prepareLock();
+   } catch (error) {
+    if (!current(version)) return;
+    active.preparingLock = false;
+    root.innerHTML = `
+     <section class="access-card" aria-label="Cambios pendientes">
+      <p class="access-error" role="alert" tabindex="-1"></p>
+      <button type="button" class="button button-outline" data-discard-local-changes>${active.protectedWorkspace ? 'Bloquear sin guardar' : 'Salir sin guardar'}</button>
+     </section>`;
+    const alert = root.querySelector('[role="alert"]');
+    alert.textContent = error?.message || 'Hay cambios sin guardar. Revisa el espacio antes de salir.';
+    root.append(active.root);
+    alert.focus();
+    return;
+   }
+   if (!current(version)) return;
+  }
+  await showAccess();
  }
  root.addEventListener('click', openAccess);
  root.textContent = 'Abriendo XGym…';

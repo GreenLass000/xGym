@@ -11,6 +11,7 @@
     "test:e2e": "node tests/storage-browser.mjs && node tests/browser.mjs && node tests/body-browser.mjs && node tests/personal-browser.mjs",
     "test:storage": "node tests/storage-browser.mjs",
     "test:offline": "node tests/offline.mjs",
+    "test:accounts": "node --test tests/account-vault-browser.mjs && node tests/local-access-browser.mjs",
     "test:imports": "node tests/imports-storage.mjs && node tests/imports-ui.mjs"
   },
   "devDependencies": {

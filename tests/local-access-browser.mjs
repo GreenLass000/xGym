@@ -111,7 +111,19 @@ try {
  await openSleep(page);
  await page.locator('#health-view article time[datetime="2026-10-17"]').waitFor();
 
+ const secondTab=await context.newPage();
+ await secondTab.goto(origin);
+ await enter(secondTab,'Cuenta A',passwordA);
+ await secondTab.getByRole('heading',{name:'Hola, Perfil privado A.'}).waitFor();
+ await editProfile(secondTab,'Perfil guardado en segunda pestaña');
+ await secondTab.locator('[data-save-status="confirmed"]:visible').first().waitFor();
+ await secondTab.close();
+
+ await editProfile(page,'Perfil aún sin guardar');
  await page.getByRole('button',{name:'Bloquear cuenta'}).click();
+ await page.locator('[data-discard-local-changes]').waitFor();
+ assert.equal(await page.getByLabel('¿Cómo te llamas?').inputValue(),'Perfil aún sin guardar');
+ await page.getByRole('button',{name:'Bloquear sin guardar'}).click();
  await enter(page,'Cuenta B',passwordB);
  await page.getByRole('heading',{name:'Hola, Perfil privado B.'}).waitFor();
  assert.doesNotMatch(await page.locator('#app').textContent(),/Perfil privado A/);

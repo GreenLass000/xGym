@@ -22,23 +22,34 @@ npm run preview
 npm run test
 npx playwright-core install chromium
 npm run test:e2e
+npm run test:accounts
+npm run test:offline
 ```
 
 ## Instalación como aplicación
 
 La compilación incluye manifest, iconos PNG de 192 y 512 píxeles e icono maskable con zona segura. En Android, abre la aplicación publicada por HTTPS y utiliza la opción de instalación del navegador. En desarrollo, `localhost` también es un contexto seguro; acceder desde el teléfono a una IP local por HTTP no basta para registrar el service worker.
 
-El service worker se registra solo en producción. No intercepta peticiones ni guarda recursos en caché: la aplicación necesita conexión para cargar. Su actualización usa la red y no mantiene versiones antiguas de la aplicación en una caché propia. El despliegue previsto es en la raíz del dominio (`/`).
+El service worker se registra solo en producción. Tras la primera carga con conexión, espera el estado «App preparada sin conexión» antes de volver a abrirla offline. Guarda la interfaz y el índice del catálogo en caché. La disponibilidad de los vídeos depende de su origen. El despliegue previsto es en la raíz del dominio (`/`).
+
+## Cuentas locales y salud
+
+En **Cuentas locales** puedes crear un espacio cifrado con contraseña. Cada cuenta tiene sus propios registros, permisos y preferencias. **Abrir espacio del dispositivo** da acceso explícito a los datos anteriores. Las cuentas necesitan HTTPS o localhost y se desbloquean por pestaña. La contraseña desbloquea la bóveda en este navegador. El bloqueo espera los guardados de la pestaña y permite revisar los cambios que siguen pendientes antes de cerrarla.
+
+Las copias que descargas desde **Mi perfil** son JSON sin cifrar. La restauración de una copia canónica verifica el identificador de la cuenta original. Si se elimina el almacenamiento del navegador, se pierde también la identidad local. Crear otra cuenta con el mismo nombre y contraseña genera una identidad distinta. Guarda la contraseña y las copias en un lugar seguro. El historial de entrenamiento permite recuperar una revisión de la sesión o una sola serie.
+
+En **Salud** puedes registrar sueño, actividad y ciclo manualmente. Permisos locales controla de manera independiente el sueño, los pasos y la distancia, la frecuencia cardíaca y el ciclo. Los datos no informados se muestran como «Sin datos». La descarga de Salud permite elegir categorías. El puente de Health Connect está pendiente de comprobar en un teléfono Android.
 
 ## Alcance y límites
 
-- Los datos se guardan únicamente en el almacenamiento local de este navegador. No hay cuenta, backend, copias remotas ni sincronización entre dispositivos. Borrar los datos del sitio elimina los registros.
+- Los datos pertenecen al espacio activo de este navegador. El acceso con Google, las copias remotas, la sincronización entre dispositivos y la asistencia remota por IA quedan pendientes.
 - La semana, las adaptaciones y la progresión usan reglas de demostración. No constituyen una prescripción deportiva validada ni diagnostican molestias. La revisión profesional de estas reglas queda pendiente.
 - El catálogo es ilustrativo. El usuario aportará posteriormente los ejercicios y materiales definitivos.
 - Los vídeos futuros se identificarán mediante `id`, `url` y metadatos de etiquetas y músculos (`tags`, `muscles`). No se incluyen URLs inventadas ni vídeos atribuidos a fuentes sin verificar.
 - La evolución prevista incluye un backend real, sincronización y un catálogo revisado. Estas funciones no están simuladas en este prototipo.
 
 Las pruebas de interfaz con DOM se incluyen en `npm test`. Para la prueba con navegador ejecuta primero `npm run build`; `npm run test:e2e` inicia la vista previa y prueba móvil y escritorio. Usa Chrome del sistema cuando está disponible, o el Chromium instalado con el comando anterior. Puedes indicar otro ejecutable mediante `CHROME_PATH`. Las capturas se guardan en `test-results/`.
+La verificación de cuentas y el estado de la auditoría de esta etapa están en [Aceptación local](docs/qa/acceptance-local.md).
 
 ## Estructura del catálogo
 

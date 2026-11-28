@@ -27,6 +27,17 @@ export function mountPersistentApp(root, {createPersistence = createAppPersisten
 
  const handle = {
   ready,
+  async prepareLock() {
+   await ready;
+   try {
+    await persistence?.flush?.();
+   } catch {
+    throw new Error('No se han podido guardar los cambios. Revisa el espacio antes de salir.');
+   }
+   if (mounted?.hasUnsavedChanges?.()) {
+    throw new Error('Hay cambios sin guardar. Puedes volver al espacio para revisarlos.');
+   }
+  },
   destroy() {
    if (closing) return closing;
    destroyed = true;

@@ -55,6 +55,7 @@ export function mountApp(root, services = {}) {
   let healthView = null;
   let personalView = null;
   const personalDrafts = new Map(), personalBusy = new Map(), personalDraftVersions = new Map();
+  const personalUnsaved = new Set();
   let statsView = null;
   let showPlan = false;
   const planningContext={};
@@ -80,7 +81,8 @@ export function mountApp(root, services = {}) {
   function initialState() { return { profile: { ...defaults }, week: createWeek(defaults, monday()), history: [], selectedDay: 0 }; }
   const displayedState=persistence?.workouts?.currentState()??persistence?.initialState;
   let state = displayedState ? normalizeState(structuredClone(displayedState)) : initialState();
-  let saveStatus = persistence ? 'pending' : 'confirmed';
+  const existingProtectedView=Boolean(services.localAccess?.protected&&displayedState&&!persistence?.initialError);
+  let saveStatus = persistence&&!existingProtectedView ? 'pending' : 'confirmed';
   let saveSequence = 0;
   let restorePreview = null;
   let recoveryOnly = false;
@@ -235,7 +237,7 @@ export function mountApp(root, services = {}) {
       onState:(updated,options={})=>{if(destroyed)return;state=normalizeState(updated);if(options.close)showPlan=false;saveStatus='confirmed';render();},
       onSession:updated=>{if(destroyed)return;sessionOrigin='plan';state=normalizeState(updated);view='session';showPlan=false;saveStatus='confirmed';render();},
     });
-    if (view === 'personal' && persistence?.personal) personalView=mountPersonal(root.querySelector('#personal-view'),{personal:persistence.personal,ownerId:persistence.ownerId,persistence,draftStore:personalDrafts,busyStore:personalBusy,draftVersions:personalDraftVersions,onWriteSettled:result=>{if(!destroyed)personalView?.settle(result);},onRestore:async updated=>{if(destroyed)return;if(!updated){saveSequence++;recoveryOnly=true;saveStatus='error';storageError=true;view='profile';render();personalDrafts.clear();personalDraftVersions.clear();personalBusy.clear();toast('La copia se restauró, pero no se pudo mostrar. Descarga la copia anterior desde Mi perfil para recuperarla. No sobrescribiremos los datos restaurados con esta vista.');return;}state=normalizeState(updated);recoveryOnly=false;saveStatus='confirmed';storageError=false;const refreshed=await shell.refresh({reset:true});if(destroyed)return;render();personalDrafts.clear();personalDraftVersions.clear();personalBusy.clear();toast(refreshed?'Copia restaurada. Conservamos una copia anterior.':'Copia restaurada, pero no se pudo actualizar la navegación.');}});
+    if (view === 'personal' && persistence?.personal) personalView=mountPersonal(root.querySelector('#personal-view'),{personal:persistence.personal,ownerId:persistence.ownerId,persistence,draftStore:personalDrafts,busyStore:personalBusy,draftVersions:personalDraftVersions,onDraftChange:(key,dirty)=>{if(!destroyed){if(dirty)personalUnsaved.add(key);else personalUnsaved.delete(key);}},onWriteSettled:result=>{if(!destroyed)personalView?.settle(result);},onRestore:async updated=>{if(destroyed)return;if(!updated){saveSequence++;recoveryOnly=true;saveStatus='error';storageError=true;view='profile';render();personalDrafts.clear();personalDraftVersions.clear();personalBusy.clear();personalUnsaved.clear();toast('La copia se restauró, pero no se pudo mostrar. Descarga la copia anterior desde Mi perfil para recuperarla. No sobrescribiremos los datos restaurados con esta vista.');return;}state=normalizeState(updated);recoveryOnly=false;saveStatus='confirmed';storageError=false;const refreshed=await shell.refresh({reset:true});if(destroyed)return;render();personalDrafts.clear();personalDraftVersions.clear();personalBusy.clear();personalUnsaved.clear();toast(refreshed?'Copia restaurada. Conservamos una copia anterior.':'Copia restaurada, pero no se pudo actualizar la navegación.');}});
     if (view === 'health' && persistence?.health) healthView=mountHealth(root.querySelector('#health-view'),{health:persistence.health,ownerId:persistence.ownerId,now,timeZone:services.timeZone});
     if (['body','modes'].includes(view)) bodyView=mountBody(root.querySelector('#body-view'),{body:persistence?.body,ownerId:persistence?.ownerId,profile:state.profile,library:persistence?.library,planning:persistence?.planning,mode:view==='modes',fetch:services.fetch??window.fetch?.bind(window),onState:updated=>{if(!destroyed&&updated){state=normalizeState(updated);saveStatus='confirmed';}}});
     if (view === 'progress' && persistence?.stats) statsView=mountProgress(root.querySelector('#stats-view'),{stats:persistence.stats,ownerId:persistence.ownerId,fetcher:services.fetch ?? window.fetch?.bind(window),onSaved:()=>{if(workouts)state=normalizeState(workouts.currentState());}});
@@ -450,8 +452,9 @@ export function mountApp(root, services = {}) {
   const interval=timers.setInterval(repaintClock,1000);
   listen(document,'visibilitychange',repaintClock);
   listen(root,'keydown',event=>{if(event.key!=='Tab'||!modal)return;const controls=[...root.querySelectorAll('dialog button:not(:disabled),dialog input:not(:disabled),dialog select,dialog textarea')];if(!controls.length)return;const first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
-  listen(window, 'pagehide', persist);
-  persist(); render();shell.refresh();
+  if(!services.localAccess?.protected)listen(window, 'pagehide', persist);
+  if(!existingProtectedView)persist();
+  render();shell.refresh();
 
   function destroy() {
     if (destroyed) return;
@@ -472,7 +475,7 @@ export function mountApp(root, services = {}) {
     root.replaceChildren();
     mounts.delete(root);
   }
-  const mounted = {destroy};
+  const mounted = {destroy,hasUnsavedChanges:()=>storageError||personalUnsaved.size>0||Boolean(healthView?.hasUnsavedChanges?.())};
   mounts.set(root, mounted);
   return mounted;
 }
