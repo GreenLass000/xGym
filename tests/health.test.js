@@ -264,3 +264,49 @@ test('cycle and heart-rate permission changes control their own private forms an
     ui.destroy();
   }
 });
+
+test('health reports active form drafts and clears them after cancel or successful save', async () => {
+  const ui = mountFixture();
+  try {
+    await flush();
+    assert.equal(ui.view.hasUnsavedChanges(), false);
+    const dateInput = ui.query('[data-health-form] [name=date]');
+    dateInput.value = '2026-11-13';
+    dateInput.dispatchEvent(new ui.root.ownerDocument.defaultView.Event('input', {bubbles: true}));
+    assert.equal(ui.view.hasUnsavedChanges(), true);
+    ui.query('[data-health-section=activity]').click();
+    assert.equal(ui.view.hasUnsavedChanges(), true);
+    ui.query('[data-health-section=sleep]').click();
+    ui.query('[name=totalMinutes]').value = '320';
+    ui.submit(ui.query('[data-health-form=sleep]'));
+    await flush();
+    assert.equal(ui.view.hasUnsavedChanges(), false);
+    ui.query('[data-health-edit]').click();
+    ui.query('[name=totalMinutes]').value = '350';
+    ui.query('[name=totalMinutes]').dispatchEvent(new ui.root.ownerDocument.defaultView.Event('input', {bubbles: true}));
+    assert.equal(ui.view.hasUnsavedChanges(), true);
+    ui.query('[data-health-cancel]').click();
+    assert.equal(ui.view.hasUnsavedChanges(), false);
+  } finally { ui.destroy(); }
+});
+
+test('health default download revokes its object URL when the mounted view is destroyed', async () => {
+  const ui = mountFixture();
+  const win = ui.root.ownerDocument.defaultView;
+  const revoked = [];
+  let timer;
+  win.URL.createObjectURL = () => 'blob:health-export';
+  win.URL.revokeObjectURL = url => revoked.push(url);
+  win.setTimeout = fn => { timer = fn; return 1; };
+  win.clearTimeout = () => {};
+  try {
+    await flush();
+    ui.query('[data-health-section=privacy]').click();
+    ui.query('[data-health-export] [value=sleep]').checked = true;
+    ui.submit(ui.query('[data-health-export]'));
+    await flush();
+    assert.deepEqual(revoked, []);
+    ui.view.destroy();
+    assert.deepEqual(revoked, ['blob:health-export']);
+  } finally { ui.destroy(); }
+});

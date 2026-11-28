@@ -173,3 +173,9 @@ test('unbounded progress presents all history instead of fake years',async()=>{
  assert.match(markup,/Todo el historial/);
  assert.doesNotMatch(markup,/0001-01-01|9999-12-31/);
 });
+
+test('progress revokes generated download URLs immediately when the view is destroyed',async()=>{
+ const {JSDOM}=await import('jsdom'),{mountProgress}=await import('../src/views/progress.js');const dom=new JSDOM('<div id="root"></div>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('#root');const revoked=[];let timer;
+ dom.window.URL.createObjectURL=()=> 'blob:progress-export';dom.window.URL.revokeObjectURL=url=>revoked.push(url);dom.window.setTimeout=fn=>{timer=fn;return 1;};dom.window.clearTimeout=()=>{};
+ const view=mountProgress(root,{ownerId:'o',stats:{load:async()=>({sessions:[],sets:[],catalogue:[],settings:{}})}});await new Promise(resolve=>setTimeout(resolve,0));root.querySelector('[data-stats-export=json]').click();assert.deepEqual(revoked,[]);view.destroy();assert.deepEqual(revoked,['blob:progress-export']);dom.window.close();
+});

@@ -79,7 +79,7 @@ function recordCards(records, fields, section) {
   }).join('');
 }
 
-function downloadFile(win, payload, filename) {
+function downloadFile(win, payload, filename, trackUrl) {
   const url = win.URL.createObjectURL(new win.Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'}));
   const link = win.document.createElement('a');
   link.href = url;
@@ -87,23 +87,37 @@ function downloadFile(win, payload, filename) {
   win.document.body.append(link);
   link.click();
   link.remove();
-  win.setTimeout(() => win.URL.revokeObjectURL(url), 1000);
+  trackUrl(url);
 }
 
 export function mountHealth(root, {
   health, ownerId, onSaved = () => {}, now = () => Date.now(),
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
-  download = (payload, filename) => downloadFile(root.ownerDocument.defaultView, payload, filename),
+  download,
 } = {}) {
   const win = root.ownerDocument.defaultView;
   const today = toLocalDate(new Date(now()), timeZone);
   const drafts = new Map();
+  const dirtyDrafts = new Set();
+  const activeUrls = new Map();
   const editing = new Map();
   let section = 'sleep';
   let month = today.slice(0, 7);
   let data;
   let destroyed = false;
   let busy = false;
+
+  function revoke(url) {
+    const timer = activeUrls.get(url);
+    if (timer === undefined) return;
+    activeUrls.delete(url);
+    win.clearTimeout(timer);
+    win.URL.revokeObjectURL(url);
+  }
+
+  const prepareDownload = download ?? ((payload, filename) => downloadFile(win, payload, filename, url => {
+    activeUrls.set(url, win.setTimeout(() => revoke(url), 1000));
+  }));
 
   function status(message) {
     if (!destroyed) root.querySelector('[data-health-status]').textContent = message;
@@ -240,6 +254,7 @@ export function mountHealth(root, {
     if (event.target.closest('[data-health-cancel]')) {
       editing.delete(section);
       drafts.delete(section);
+      dirtyDrafts.delete(section);
       render();
       root.querySelector('[data-health-form] [name=date]').focus();
     }
@@ -268,12 +283,19 @@ export function mountHealth(root, {
       if (destroyed) return;
       const affected = ['steps', 'heartRate'].includes(key) ? 'activity' : key;
       drafts.delete(affected);
+      dirtyDrafts.delete(affected);
       editing.delete(affected);
       await load({saved: true, focus: `[data-health-permission="${key}"]`});
     }, error => {
       input.checked = data.permissions[key];
       status(`No se pudo guardar el permiso. ${error.message}`);
     });
+  }
+
+  function input(event) {
+    if (busy || !event.target.closest('[data-health-form]')) return;
+    rememberDraft();
+    dirtyDrafts.add(section);
   }
 
   function submit(event) {
@@ -287,7 +309,7 @@ export function mountHealth(root, {
       void run('Preparando la descarga…', async () => {
         const payload = await health.exportPrivate(ownerId, fields.getAll('category'));
         if (destroyed) return;
-        await download(payload, 'xgym-salud.json');
+        await prepareDownload(payload, 'xgym-salud.json');
         status('Archivo de Salud preparado.');
       }, error => status(`No se pudo descargar. ${error.message}`));
       return;
@@ -308,6 +330,7 @@ export function mountHealth(root, {
       onSaved();
       if (destroyed) return;
       drafts.delete(kind);
+      dirtyDrafts.delete(kind);
       editing.delete(kind);
       data.records = [saved, ...data.records.filter(row => row.id !== saved.id)]
         .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
@@ -318,6 +341,7 @@ export function mountHealth(root, {
   }
 
   root.addEventListener('click', click);
+  root.addEventListener('input', input);
   root.addEventListener('change', change);
   root.addEventListener('submit', submit);
   render(health ? 'Abriendo registros…' : 'El registro de Salud necesita almacenamiento local disponible.');
@@ -328,12 +352,16 @@ export function mountHealth(root, {
       destroyed = true;
       data = undefined;
       drafts.clear();
+      dirtyDrafts.clear();
+      for (const url of activeUrls.keys()) revoke(url);
       editing.clear();
       root.removeEventListener('click', click);
+      root.removeEventListener('input', input);
       root.removeEventListener('change', change);
       root.removeEventListener('submit', submit);
       root.removeAttribute('aria-busy');
       root.replaceChildren();
     },
+    hasUnsavedChanges() { return dirtyDrafts.size > 0; },
   };
 }
