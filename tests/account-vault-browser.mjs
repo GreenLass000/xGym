@@ -190,6 +190,8 @@ test('health reads and exports honor a permission revoked from another unlocked 
   assert.equal(current.permissions.sleep, false);
   assert.deepEqual(current.records, []);
   await assert.rejects(b.evaluate(() => service.health.exportPrivate(service.ownerId, ['sleep'])), /sueño/i);
+  await assert.rejects(b.evaluate(() => service.health.setPermission(service.ownerId, 'sleep', true)), /revision changed/i);
+  assert.equal(await a.evaluate(async () => (await service.health.read(service.ownerId)).permissions.sleep), false);
 });
 
 test('a changed ciphertext fails authentication before a repository handle is issued', async t => {
