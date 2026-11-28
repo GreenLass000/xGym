@@ -71,7 +71,7 @@ export function mountApp(root, services = {}) {
   function revokeUrl(url) { window.URL.revokeObjectURL(url); objectUrls.delete(url); }
   const KEY = 'xgym-prototype-v1';
   const RECOVERY_KEY = `${KEY}-recovery`;
-  const defaults = { name: 'Alex', days: 3, minutes: 45, place: 'gym', goal: 'strength' };
+  const defaults = { name: services.localAccess?.name?.slice(0,40) || 'Alex', days: 3, minutes: 45, place: 'gym', goal: 'strength' };
   const monday = (offset = 0) => { const d = new Date(now()); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + offset * 7); return dateISO(d); };
   const dateISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -215,7 +215,8 @@ export function mountApp(root, services = {}) {
     const container=saved.region?root.querySelector(saved.region):root;
     const candidate=saved.attributes.length?[...container?.querySelectorAll(saved.tag)??[]].find(element=>saved.attributes.every(([name,value])=>element.getAttribute(name)===value)):null;
     if(saved.region&&container)container.scrollTop=saved.scrollTop;
-    (candidate??root.querySelector('#main-content'))?.focus({preventScroll:true});
+    candidate?.focus({preventScroll:true});
+    if(!candidate||document.activeElement!==candidate)root.querySelector('#main-content')?.focus({preventScroll:true});
   }
   function render() {
     const focused=captureFocus();

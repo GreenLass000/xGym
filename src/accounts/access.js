@@ -87,7 +87,7 @@ export function mountLocalAccess(root, {accounts, offline, secure = true, mountW
   try {
    const handle = mountWorkspace(workspaceRoot, {
     offline,
-    localAccess: {protected: protectedWorkspace},
+    localAccess: {protected: protectedWorkspace, name: session?.account.name},
     ...(protectedWorkspace && {db: session.db, legacyStorage: emptyLegacyStorage, requirePersistence: true}),
    });
    workspace = {root: workspaceRoot, handle};
