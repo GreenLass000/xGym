@@ -35,6 +35,14 @@ async function editProfile(page, name) {
  await page.getByRole('button',{name:'Guardar preferencias'}).click();
 }
 
+async function openSleep(page) {
+ await page.locator('.shell-toolbar [data-view="more"]').click();
+ await page.locator('.destination-grid [data-view="health"]').click();
+ const form = page.locator('[data-health-form="sleep"]');
+ await form.waitFor();
+ return form;
+}
+
 try {
  await new Promise((resolve,reject) => {
   const timeout = setTimeout(() => reject(new Error('Preview did not start')),15000);
@@ -65,7 +73,13 @@ try {
  await page.getByRole('button',{name:'Cuentas locales',exact:true}).click();
  await page.getByRole('heading',{name:'Cuentas locales'}).waitFor();
  await register(page,'Cuenta A',passwordA);
+ await page.getByRole('heading',{name:'Hola, Cuenta A.'}).waitFor();
  assert.doesNotMatch(await page.locator('#app').textContent(),/Hola, Synthetic\./);
+ const sleep = await openSleep(page);
+ await sleep.locator('[name="date"]').fill('2026-10-17');
+ await sleep.locator('[name="totalMinutes"]').fill('397');
+ await sleep.locator('button[type="submit"]').click();
+ await page.locator('#health-view article time[datetime="2026-10-17"]').waitFor();
  await editProfile(page,'Perfil privado A');
  await page.getByRole('button',{name:'Bloquear cuenta'}).click();
  await page.getByRole('heading',{name:'Cuentas locales'}).waitFor();
@@ -74,6 +88,8 @@ try {
  await page.getByRole('button',{name:'Crear cuenta local'}).click();
  await register(page,'Cuenta B',passwordB);
  assert.doesNotMatch(await page.locator('#app').textContent(),/Perfil privado A/);
+ await openSleep(page);
+ assert.equal(await page.locator('#health-view article time[datetime="2026-10-17"]').count(),0);
  await editProfile(page,'Perfil privado B');
  await page.locator('[data-save-status="confirmed"]:visible').first().waitFor();
 
@@ -92,6 +108,8 @@ try {
  await enter(page,'Cuenta A',passwordA);
  await page.getByRole('heading',{name:'Hola, Perfil privado A.'}).waitFor();
  assert.doesNotMatch(await page.locator('#app').textContent(),/Perfil privado B/);
+ await openSleep(page);
+ await page.locator('#health-view article time[datetime="2026-10-17"]').waitFor();
 
  await page.getByRole('button',{name:'Bloquear cuenta'}).click();
  await enter(page,'Cuenta B',passwordB);

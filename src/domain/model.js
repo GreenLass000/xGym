@@ -1,6 +1,7 @@
 import {validateAttachment,ABSOLUTE_ATTACHMENT_LIMIT} from '../personal/media.js';
 import {normalizeDay} from '../data/legacy-state.js';
 import {validateReviewedVideo} from '../exercises/videos.js';
+import {validateHealthRecord,validateHealthSettings} from '../health/schema.js';
 import { validateInstant, validateLocalDate } from './dates.js';
 
 // An opt-in boundary for NEW records. Legacy storage is intentionally untouched.
@@ -122,6 +123,8 @@ const validators = {
     references(value, 'reasons');
     requireValue(['pending', 'approved', 'rejected'].includes(value.status), 'status');
   },
+  healthRecords: validateHealthRecord,
+  healthSettings: validateHealthSettings,
   privacyPolicies(value) {
     requireValue(categories.includes(value.category), 'category');
     requireValue(['local', 'cloud'].includes(value.storage), 'storage');
