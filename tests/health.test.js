@@ -292,6 +292,39 @@ test('health reports active form drafts and clears them after cancel or successf
   } finally { ui.destroy(); }
 });
 
+test('changing an Activity permission preserves still-enabled draft fields', async () => {
+  const ui = mountFixture();
+  try {
+    const {root, query, change} = ui;
+    const setValue = (name, value) => {
+      const input = query(`[name=${name}]`);
+      input.value = value;
+      input.dispatchEvent(new root.ownerDocument.defaultView.Event('input', {bubbles: true}));
+    };
+    const setHeartRatePermission = async enabled => {
+      query('[data-health-section=privacy]').click();
+      const permission = query('[data-health-permission=heartRate]');
+      permission.checked = enabled;
+      change(permission);
+      await flush();
+      query('[data-health-section=activity]').click();
+    };
+    await flush();
+    query('[data-health-section=activity]').click();
+    setValue('steps', '3205');
+    await setHeartRatePermission(true);
+    assert.equal(query('[name=steps]').value, '3205');
+    setValue('heartRateBpm', '68');
+    await setHeartRatePermission(false);
+    assert.equal(query('[name=steps]').value, '3205');
+    assert.equal(query('[name=heartRateBpm]'), null);
+    await setHeartRatePermission(true);
+    assert.equal(query('[name=heartRateBpm]').value, '');
+  } finally {
+    ui.destroy();
+  }
+});
+
 test('health default download revokes its object URL when the mounted view is destroyed', async () => {
   const ui = mountFixture();
   const win = ui.root.ownerDocument.defaultView;

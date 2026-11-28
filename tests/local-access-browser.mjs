@@ -81,14 +81,25 @@ try {
  await sleep.locator('button[type="submit"]').click();
  await page.locator('#health-view article time[datetime="2026-10-17"]').waitFor();
  await editProfile(page,'Perfil privado A');
+ const draft = await openSleep(page);
+ await draft.locator('[name="date"]').fill('2026-10-18');
+ await draft.locator('[name="totalMinutes"]').fill('418');
+ await page.locator('.shell-toolbar [data-view="more"]').click();
+ await page.locator('.destination-grid [data-view="settings"]').click();
  await page.getByRole('button',{name:'Bloquear cuenta'}).click();
+ await page.locator('[data-discard-local-changes]').waitFor();
+ const recoveredDraft = await openSleep(page);
+ assert.equal(await recoveredDraft.locator('[name="date"]').inputValue(),'2026-10-18');
+ assert.equal(await recoveredDraft.locator('[name="totalMinutes"]').inputValue(),'418');
+ await page.getByRole('button',{name:'Bloquear sin guardar'}).click();
  await page.getByRole('heading',{name:'Cuentas locales'}).waitFor();
  assert.doesNotMatch(await page.locator('#app').textContent(),/Perfil privado A/);
 
  await page.getByRole('button',{name:'Crear cuenta local'}).click();
  await register(page,'Cuenta B',passwordB);
  assert.doesNotMatch(await page.locator('#app').textContent(),/Perfil privado A/);
- await openSleep(page);
+ const otherAccountForm = await openSleep(page);
+ assert.equal(await otherAccountForm.locator('[name="totalMinutes"]').inputValue(),'');
  assert.equal(await page.locator('#health-view article time[datetime="2026-10-17"]').count(),0);
  await editProfile(page,'Perfil privado B');
  await page.locator('[data-save-status="confirmed"]:visible').first().waitFor();

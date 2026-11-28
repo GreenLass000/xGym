@@ -281,12 +281,20 @@ export function mountHealth(root, {
     const affectedDraft = drafts.get(affected);
     const affectedEdit = editing.get(affected);
     void run('Guardando permiso…', async () => {
-      await health.setPermission(ownerId, key, enabled);
+      const permissions = await health.setPermission(ownerId, key, enabled);
       onSaved();
-      if (drafts.get(affected) === affectedDraft && editing.get(affected) === affectedEdit) {
-        drafts.delete(affected);
-        dirtyDrafts.delete(affected);
-        editing.delete(affected);
+      if (!enabled && drafts.get(affected) === affectedDraft && editing.get(affected) === affectedEdit) {
+        if (affected === 'activity' && (permissions.steps || permissions.heartRate)) {
+          const disabledFields = key === 'steps' ? ['steps', 'distanceKm'] : ['heartRateBpm'];
+          for (const store of [drafts, editing]) {
+            const values = store.get(affected);
+            if (values) store.set(affected, Object.fromEntries(Object.entries(values).filter(([field]) => !disabledFields.includes(field))));
+          }
+        } else {
+          drafts.delete(affected);
+          dirtyDrafts.delete(affected);
+          editing.delete(affected);
+        }
       }
       if (destroyed) return;
       await load({saved: true, focus: `[data-health-permission="${key}"]`});
