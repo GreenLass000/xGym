@@ -154,13 +154,14 @@ export function mountHealth(root, {
         <button type="button" ${touchTarget} class="button button-outline" data-health-section="privacy" data-health-privacy-link>Ir a permisos locales</button></section>`;
     }
 
-    const draft = drafts.get(section) ?? editing.get(section) ?? {};
-    const isEditing = editing.has(section);
+    const edited = editing.get(section);
+    const current = edited && data.records.find(record => record.id === edited.id);
+    const draft = {...edited, ...current, ...drafts.get(section)};
     const fields = inputFields(section, data.permissions);
     const records = data.records.filter(record => record.kind === section && (section !== 'cycle' || record.date.startsWith(month)));
     const caption = {sleep: 'Deja en blanco las mediciones que falten. El registro de sueño es independiente del plan de entrenamiento.', activity: 'Deja en blanco las mediciones que falten.', cycle: 'Anota los días que quieras registrar en tu calendario privado.'}[section];
     return `<section class="settings-panel" aria-labelledby="health-form-heading">
-      <h2 id="health-form-heading">${isEditing ? 'Editar registro' : sections[section]}</h2>
+      <h2 id="health-form-heading">${edited ? 'Editar registro' : sections[section]}</h2>
       <p>${caption}</p>
       <form data-health-form="${section}">
         <label class="form-label">Fecha<input type="date" name="date" value="${esc(draft.date ?? today)}" required></label>
@@ -168,8 +169,8 @@ export function mountHealth(root, {
           <input type="number" name="${key}" min="0" step="${['steps', 'awakenings'].includes(key) ? '1' : 'any'}" value="${esc(draft[key])}"></label>`).join('')}</div>
         ${section === 'cycle' ? `<label class="form-label">Nota (opcional)<textarea name="note" maxlength="${CYCLE_NOTE_LIMIT}" rows="3">${esc(draft.note)}</textarea></label>` : ''}
         <div class="shell-actions">
-          <button type="submit" ${touchTarget} class="button button-dark">${isEditing ? 'Guardar cambios' : 'Guardar registro'}</button>
-          ${isEditing ? `<button type="button" ${touchTarget} class="button button-outline" data-health-cancel>Cancelar edición</button>` : ''}
+          <button type="submit" ${touchTarget} class="button button-dark">${edited ? 'Guardar cambios' : 'Guardar registro'}</button>
+          ${edited ? `<button type="button" ${touchTarget} class="button button-outline" data-health-cancel>Cancelar edición</button>` : ''}
         </div>
       </form>
     </section>

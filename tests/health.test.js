@@ -295,7 +295,7 @@ test('health reports active form drafts and clears them after cancel or successf
 test('changing an Activity permission preserves still-enabled draft fields', async () => {
   const ui = mountFixture();
   try {
-    const {root, query, change} = ui;
+    const {root, store, query, change, submit} = ui;
     const setValue = (name, value) => {
       const input = query(`[name=${name}]`);
       input.value = value;
@@ -320,6 +320,19 @@ test('changing an Activity permission preserves still-enabled draft fields', asy
     assert.equal(query('[name=heartRateBpm]'), null);
     await setHeartRatePermission(true);
     assert.equal(query('[name=heartRateBpm]').value, '');
+    setValue('heartRateBpm', '68');
+    submit(query('[data-health-form=activity]'));
+    await flush();
+    await setHeartRatePermission(false);
+    query('[data-health-edit]').click();
+    setValue('steps', '3280');
+    await setHeartRatePermission(true);
+    assert.equal(query('[name=heartRateBpm]').value, '68');
+    submit(query('[data-health-form=activity]'));
+    await flush();
+    const saved = store.changes.at(-1).saved;
+    assert.equal(saved.heartRateBpm, 68);
+    assert.equal(saved.steps, 3280);
   } finally {
     ui.destroy();
   }
