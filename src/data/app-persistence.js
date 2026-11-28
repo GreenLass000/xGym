@@ -46,7 +46,7 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
  try{initialState=baseline?validateAppProjection(baseline):null;}catch(error){initialError=error;}
  initialState??=migration.state;
  let displayBaseline=initialState?structuredClone(initialState):null;
- let pending=Promise.resolve();let closed=false;
+ let pending=Promise.resolve();let closed=false,closing;
  const libraryWrite=changes=>{
   if(closed)return Promise.reject(new Error('Persistence is closed'));
   const execute=async()=>{
@@ -169,12 +169,17 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
   async exportBackup(){await pending.catch(()=>{});if(!backup)throw new Error('Storage unavailable');return backup.exportBackup(ownerId);},
   async exportPrevious(){await pending.catch(()=>{});if(!backup)throw new Error('Storage unavailable');return backup.exportPrevious(ownerId);},
   async previewRestore(file){await pending.catch(()=>{});return backup.restoreBackup(ownerId,file);},
-  async confirmRestore(token){
-   await pending.catch(()=>{});await backup.confirmRestore(ownerId,token,{approved:true});
-   try{baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);initialError=null;return structuredClone(displayBaseline);}
-   catch(error){initialError=error;error.restoreCommitted=true;throw error;}
+  confirmRestore(token){
+   if(closed)return Promise.reject(new Error('Persistence is closed'));
+   const restore=async()=>{
+    await backup.confirmRestore(ownerId,token,{approved:true});
+    displayEpoch++;
+    try{baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);initialError=null;return structuredClone(displayBaseline);}
+    catch(error){initialError=error;error.restoreCommitted=true;throw error;}
+   };
+   const result=pending.catch(()=>{}).then(restore);pending=result;return result;
   },
-  close(){closed=true;pending.finally(()=>connection?.close()).catch(()=>{});},
+  close(){closed=true;closing??=pending.catch(()=>{}).then(()=>connection?.close());return closing;},
  };
  return service;
 }

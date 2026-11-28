@@ -66,21 +66,33 @@ export function createWorkoutService({ownerId,transact,currentState,now=()=>Date
    return resultSession(id,[put('workoutSets',record),put('workoutSessions',{...session,setIds:[...session.setIds,record.id]})]);
   });},
   async reviseSession(owner,id,patch,expectedRevision){
-   const allowed=['note','effort','sensations','pain','exerciseFeedback','workoutView','exerciseIndex','restAlerts','setCorrections','restoreRevision'];
+   const allowed=['note','effort','sensations','pain','exerciseFeedback','workoutView','exerciseIndex','restAlerts','setCorrections','restoreRevision','restoreOnlySet'];
    checkOwner(owner);validateFeedback(patch);if(Object.keys(patch).some(k=>!allowed.includes(k)))return Promise.reject(new Error('Session patch field not permitted'));
+   if(patch.restoreOnlySet!==undefined&&(typeof patch.restoreOnlySet!=='string'||!patch.restoreOnlySet||!Number.isSafeInteger(patch.restoreRevision)||Object.keys(patch).length!==2))throw new Error('Selección de revisión de serie no válida');
    if(patch.note!==undefined&&(typeof patch.note!=='string'||patch.note.length>400))return Promise.reject(new Error('Invalid note'));
    if(patch.effort!==undefined&&patch.effort!==null&&(!Number.isInteger(patch.effort)||patch.effort<1||patch.effort>10))return Promise.reject(new Error('Invalid effort'));
    if(patch.workoutView!==undefined&&!['list','focus'].includes(patch.workoutView))return Promise.reject(new Error('Invalid workout view'));
    if(patch.exerciseIndex!==undefined&&(!Number.isInteger(patch.exerciseIndex)||patch.exerciseIndex<0))return Promise.reject(new Error('Invalid exercise index'));
    return transact(snapshot=>{
     const session=get(snapshot,'workoutSessions',id);if(session.readOnlySource||session.origin==='harbiz')throw new Error('El historial de origen es de solo lectura');if(session.revision!==expectedRevision)throw new Error('Revision conflict');
-    const {setCorrections,restoreRevision,...fields}=structuredClone(patch);
+    const {setCorrections,restoreRevision,restoreOnlySet,...fields}=structuredClone(patch);
     const historical=setCorrections!==undefined||restoreRevision!==undefined;
     if(historical&&session.status!=='completed')throw new Error('Historical edits require a completed session');
     const sets=session.setIds.map(sid=>get(snapshot,'workoutSets',sid));
     const previous={revision:session.revision,date:session.date,note:session.legacyDay.note,sets:sets.map(s=>({setId:s.id,actual:s.actual,completed:s.completed??false,draft:s.draft??s.actual}))};
     let corrections=setCorrections,note=fields.note;
-    if(restoreRevision!==undefined){const version=session.previousVersions?.find(v=>v.revision===restoreRevision);if(!version)throw new Error('Previous version missing');corrections=version.sets;note=version.note;}
+    if(restoreRevision!==undefined){
+     const version=session.previousVersions?.find(v=>v.revision===restoreRevision);
+     if(!version)throw new Error('Previous version missing');
+     if(restoreOnlySet!==undefined){
+      const previousSet=version.sets.find(set=>set.setId===restoreOnlySet);
+      if(!previousSet)throw new Error('La serie no existe en esa revisión');
+      corrections=[previousSet];
+     }else{
+      corrections=version.sets;
+      note=version.note;
+     }
+    }
     if(corrections!==undefined&&!Array.isArray(corrections))throw new Error('Invalid set corrections');
     const changes=[];
     for(const correction of corrections??[]){

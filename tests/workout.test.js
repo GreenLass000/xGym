@@ -109,3 +109,27 @@ test('imported source history rejects all revisions without mutating its records
 });
 
 test('summary excludes superseded sets absent from the current session references',async()=>{const f=fixture(),set=f.read().entities.find(r=>r.collection==='workoutSets'&&r.id===f.ids[0]).value;f.read().entities.push({collection:'workoutSets',id:'superseded',value:{...structuredClone(set),id:'superseded',completed:true,actual:{reps:8,kg:40}}});const summary=await f.service.summary(f.sid);assert.equal(summary.completedSets,0);assert.equal(summary.totalSets,(await f.service.load(f.sid)).session.setIds.length);});
+
+test('restoring a previous series preserves the current note and other series', async () => {
+ const {service,ownerId,sid,ids}=fixture();
+ await service.recordSet(ownerId,sid,ids[0],{reps:8,kg:0},'one');
+ await service.recordSet(ownerId,sid,ids[1],{reps:9,kg:15},'two');
+ await service.finishSession(ownerId,sid,{note:'Anterior'},'done');
+ const original=await service.load(sid);
+ await service.reviseSession(ownerId,sid,{note:'Actual',setCorrections:[
+  {setId:ids[0],actual:{reps:10,kg:20},completed:true},
+  {setId:ids[1],actual:{reps:11,kg:25},completed:true},
+ ]},original.session.revision);
+ const edited=await service.load(sid);
+ const restore=(setId,revision=edited.session.revision)=>service.reviseSession(ownerId,sid,{
+  restoreRevision:original.session.revision,restoreOnlySet:setId,
+ },revision);
+ await assert.rejects(()=>restore('foreign-set'),/serie|set/i);
+ await assert.rejects(()=>restore(ids[0],original.session.revision),/revision/i);
+ await restore(ids[0]);
+ const current=await service.load(sid);
+ assert.equal(current.session.legacyDay.note,'Actual');
+ assert.deepEqual(current.sets[0].actual,{reps:8,kg:0});
+ assert.deepEqual(current.sets[1],edited.sets[1]);
+ assert.equal(current.session.previousVersions.at(-1).revision,edited.session.revision);
+});

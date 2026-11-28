@@ -87,3 +87,26 @@ test('a newer submitted-form draft typed during delayed refresh is not cleared',
  const personal={attachmentLimit:10485760,list:()=>delay?new Promise(resolve=>{resolveList=resolve;}):Promise.resolve([]),saveJournalEntry:()=>new Promise(resolve=>{resolveSave=resolve;})};const options={personal,ownerId:'alex',persistence:{},draftStore:drafts,busyStore:busy,draftVersions:versions,onWriteSettled:result=>view?.settle(result)};
  let root=doc.querySelector('#first');view=mountPersonal(root,options);await tick();root.querySelector('[data-personal-section=journal]').click();const form=root.querySelector('[data-personal-form=journal]');form.querySelector('[name=date]').value='2026-11-01';form.querySelector('[name=area]').value='A';form.querySelector('[name=text]').value='Saved';form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));view.destroy();const replacement=doc.createElement('div');root.replaceWith(replacement);root=replacement;view=mountPersonal(root,options);await tick();root.querySelector('[data-personal-section=journal]').click();delay=true;resolveSave({id:'saved'});await tick();const detachedRefresh=resolveList;detachedRefresh([]);await tick();assert.notEqual(resolveList,detachedRefresh);root.querySelector('[name=text]').value='Newer during refresh';root.querySelector('[name=text]').dispatchEvent(new dom.window.Event('input',{bubbles:true}));resolveList([]);await tick();assert.equal(root.querySelector('[name=text]').value,'Newer during refresh');view.destroy();dom.window.close();
 });
+
+test('locking a workspace cancels a pending personal backup download',async()=>{
+ const dom=new JSDOM('<div id="root"></div>',{url:'https://xgym.test'});
+ const {window}=dom;
+ let finish,downloads=0;
+ window.URL.createObjectURL=()=>{downloads++;return 'blob:xgym-test';};
+ window.URL.revokeObjectURL=()=>{};
+ window.HTMLAnchorElement.prototype.click=()=>{};
+ const root=window.document.querySelector('#root');
+ const view=mountPersonal(root,{
+  personal:{list:async()=>[],attachmentLimit:10485760},
+  ownerId:'account',
+  persistence:{exportBackup:()=>new Promise(resolve=>{finish=resolve;})},
+ });
+ await tick();
+ root.querySelector('[data-personal-section=backup]').click();
+ root.querySelector('[data-personal-export]').click();
+ view.destroy();
+ finish(new window.Blob(['datos privados']));
+ await tick();
+ assert.equal(downloads,0);
+ window.close();
+});
