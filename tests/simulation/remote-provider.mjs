@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {validateRecord} from '../../src/domain/model.js';
 
 export async function startProvider(){
- let now=0;
+ let now=0, writeFailure=null;
  const states=new Map(), resets=new Map(), sessions=new Map();
  const accounts=new Map([['A',{password:null,consent:false,records:new Map(),receipts:new Map()}],['B',{password:'old',consent:false,records:new Map(),receipts:new Map()}]]);
  const issue=owner=>{const token=randomUUID();sessions.set(token,{owner,expires:now+3600});return token;};
@@ -29,6 +29,7 @@ export async function startProvider(){
    if(path==='/records/list')return respond(res,200,{records:[...account.records.values()].map(v=>v.at(-1))});
    if(path==='/records/get'||path==='/records/history') {if(!versions)return respond(res,404);return respond(res,200,path.endsWith('get')?{record:versions.at(-1)}:{versions});}
    if(!['/records/write','/records/delete','/records/restore'].includes(path))return respond(res,404);
+   if(writeFailure!==null)return respond(res,writeFailure);
    if(!body.id||!body.operationId||!Number.isInteger(body.expectedRevision))return respond(res,400);
    const signature=JSON.stringify({path,body});const receipt=account.receipts.get(body.operationId);
    if(receipt)return receipt.signature===signature?respond(res,200,{record:receipt.record}):respond(res,409);
@@ -43,5 +44,5 @@ export async function startProvider(){
   } catch {return respond(res,400);}
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- return {url:`http://127.0.0.1:${server.address().port}`,advance:seconds=>{now+=seconds;},close:()=>new Promise(resolve=>server.close(resolve))};
+ return {url:`http://127.0.0.1:${server.address().port}`,failWrites:status=>{if(![null,503,507].includes(status))throw new TypeError('Invalid simulated failure');writeFailure=status;},advance:seconds=>{now+=seconds;},close:()=>new Promise(resolve=>server.close(resolve))};
 }

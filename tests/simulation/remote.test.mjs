@@ -77,3 +77,23 @@ test('two simulated devices retain owner-specific offline work and gate before s
  await a.google('A');assert.equal((await a.flush()).sent,1);assert.equal(a.pending.length,0);
  assert.equal((await a.list()).records.length,1);assert.equal((await b.google('A'),(await b.list()).records.length),1);
 });
+
+test('temporary outage and quota exhaustion retain queued writes until one successful retry', async t=>{
+ const p=await startProvider();t.after(()=>p.close());
+ const {SimulatedDevice}=await import('./remote-client.mjs');
+ const a=new SimulatedDevice(p.url), observer=new SimulatedDevice(p.url);
+ await a.google('A');await observer.google('A');await a.consent(true);
+ const payload={sessionId:'s',exerciseId:'e',order:0,planned:{reps:1,kg:1},actual:{reps:1,kg:1}};
+ for(const [status,id] of [[503,'outage'],[507,'quota']]){
+  const write={id,operationId:`op-${id}`,expectedRevision:0,payload};
+  a.enqueue(write);p.failWrites(status);
+  assert.equal((await a.request('/records/write',write)).status,status);
+  assert.equal((await a.flush()).sent,0);assert.equal(a.pending.length,1);
+  assert.equal((await observer.list()).records.some(r=>r.id===id),false);
+  p.failWrites(null);
+  assert.equal((await a.flush()).sent,1);assert.equal(a.pending.length,0);
+  assert.equal((await a.request('/records/write',write)).record.revision,1);
+  const history=await observer.request('/records/history',{id});
+  assert.equal(history.versions.length,1);
+ }
+});
