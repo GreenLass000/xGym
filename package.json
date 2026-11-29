@@ -12,7 +12,8 @@
     "test:storage": "node tests/storage-browser.mjs",
     "test:offline": "node tests/offline.mjs",
     "test:accounts": "node --test tests/account-vault-browser.mjs && node tests/local-access-browser.mjs",
-    "test:imports": "node tests/imports-storage.mjs && node tests/imports-ui.mjs"
+    "test:imports": "node tests/imports-storage.mjs && node tests/imports-ui.mjs",
+    "test:simulation": "node --test tests/simulation/*.test.js tests/simulation/*.test.mjs && node tests/simulation/media-browser.mjs && node tests/simulation/assistive-browser.mjs && node tests/simulation/screen-matrix.mjs"
   },
   "devDependencies": {
     "vite": "8.1.5",

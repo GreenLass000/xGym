@@ -52,6 +52,8 @@ En **Salud** puedes registrar sueño, actividad y ciclo manualmente. Permisos lo
 Las pruebas de interfaz con DOM se incluyen en `npm test`. Para la prueba con navegador ejecuta primero `npm run build`; `npm run test:e2e` inicia la vista previa y prueba móvil y escritorio. Usa Chrome del sistema cuando está disponible, o el Chromium instalado con el comando anterior. Puedes indicar otro ejecutable mediante `CHROME_PATH`. Las capturas se guardan en `test-results/`.
 Los escenarios comprobados y los requisitos externos pendientes están en [Aceptación v1](docs/qa/acceptance-v1.md). Las pruebas iniciales de cuentas, Salud y visuales quedan en [Aceptación local](docs/qa/acceptance-local.md).
 
+`npm run test:simulation` ejecuta las simulaciones de cuentas, sincronización, Android e IA, además de los recorridos de vídeo y accesibilidad en Chromium y los 305 estados del prototipo. Requiere Node.js 24, Chromium de Playwright y FFmpeg con `libvpx`. [Evidencias y alcance de la simulación](docs/qa/acceptance-simulation.md)
+
 ## Estructura del catálogo
 
 `src/catalogue.js` contiene los ejemplos sustituibles: `id` estable de ejercicio, `video: { id, url }`, `tags`, `muscles`, `description`, `equipment`, `zones` y `alternativeId`. El historial conserva una copia de los datos y las series de cada sesión. Cambiar el vídeo conserva el identificador del ejercicio y sus instantáneas históricas. Las URLs de muestra son `null`. La biblioteca enlaza los ejercicios por ID explícito o por una correspondencia privada revisada.

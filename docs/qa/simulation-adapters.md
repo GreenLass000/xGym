@@ -1,7 +1,11 @@
-# Synthetic adapter simulations
+# Simulación de Health Connect e IA
 
-Run with Node 24: `node --test tests/simulation/{health,ai}-adapter.test.js`. These tests are separate from `npm test` (whose glob only includes tests directly inside `tests`). All data, IDs and replies are synthetic. No network, native Android device, API key, provider, real health data or cost is involved.
+Se ejecuta con Node 24 mediante `node --test tests/simulation/health-adapter.test.js tests/simulation/ai-adapter.test.js`. Los datos, identificadores y respuestas son ficticios y se procesan en memoria. La suite completa se ejecuta con `npm run test:simulation`.
 
-The Health Connect fixture models availability, a platform permission gate and source-ID deduplication in test code. It inserts a synthetic `health-connect` record through a schema-validated in-memory transaction boundary because the app has no native import adapter. The real health service then reads and edits it, enforces revisions and local permissions, and projects exports. This does not demonstrate real Android permissions, device data, durable deduplication across restarts, platform revocation handling, or notification behavior on a locked device. The duplicate rule is a proposed contract, not an existing app feature.
+## Salud
 
-The AI fixture models consent, a narrow input projection, errors, malformed and unacceptable replies, and a local fallback in test code. Its fictional reply selects locally reviewed exercises only; it never applies a model-generated plan or performs a remote request. The real planner filters unreviewed video and generates a pending preview. A separate real planning-service transaction simulation checks explicit approval and stale-preview rejection. Neither the consent gate nor the projection proves production AI privacy or safety: no production AI integration exists. The service fixture is in-memory and does not establish database atomicity or a browser approval interaction.
+El modelo de Health Connect simula disponibilidad, permisos de plataforma y detección de duplicados por identificador de origen. Introduce registros en el límite de persistencia del servicio real de Salud y usa el esquema real. La prueba comprueba que se conservan las mediciones ausentes, que los permisos individuales filtran datos mixtos y que una entrega duplicada conserva una corrección manual. La lectura, las revisiones y la exportación pasan por el servicio de xGym. La importación nativa y la deduplicación duradera requieren una implementación y pruebas en otro entorno.
+
+## IA
+
+El modelo simula consentimiento, selección de campos, errores y respuestas que incumplen el contrato. Ante problemas, usa el planificador local. El planificador filtra los ejercicios con vídeo sin revisión y genera una vista previa. Otra prueba usa el servicio de planificación con una transacción en memoria para verificar la aprobación explícita y el rechazo de una vista previa obsoleta. La IA remota, la privacidad del proveedor y el coste se validarán en un entorno autorizado.

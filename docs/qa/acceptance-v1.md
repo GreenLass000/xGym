@@ -25,6 +25,8 @@ En Node.js 24.21.0, `npm test` completó 316 pruebas. `npm run build`, `npm run 
 
 El plan reserva `test:sync` para un backend de pruebas validado. La suite local verifica persistencia y revisiones entre pestañas del mismo navegador.
 
+La comprobación de las integraciones con servicios ficticios y el recorrido de las 305 combinaciones del prototipo están en [Aceptación en simulación](acceptance-simulation.md).
+
 ## Auditoría de interfaz
 
 `node tests/page-zoom-browser.mjs` comprobó zoom real de pestaña al 200% en Chromium. Se verificaron ocho destinos, dos tamaños de escritorio y ambos temas, sin desborde horizontal del documento en la muestra. La regresión utiliza el Chromium de Playwright y una extensión temporal sobre un perfil desechable.
