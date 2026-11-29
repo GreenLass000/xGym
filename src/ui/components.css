@@ -127,3 +127,13 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 #video-library .library-facts > div, #video-library .library-card, #video-library .library-video { border-color: var(--line); }
 
 .sidebar-explore-label { margin: 22px 15px 10px; font-size: 11px; letter-spacing: 1.4px; color: var(--muted); font-weight: 700; }
+
+/* Keep the calendar and its nearby actions comfortably tappable on small screens. */
+.session-toolbar .button-small, .settings-panel [data-search-form] button { min-height: 44px; }
+@media (max-width: 650px) {
+  .week-days { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: clamp(2px, calc((100vw - 348px) / 6), 8px); }
+  .day-tile { min-width: 44px; }
+}
+@media (width < 360px) {
+  .week-days { grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: 8px; }
+}
