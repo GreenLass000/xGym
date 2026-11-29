@@ -34,8 +34,12 @@ function fixture() {
       if (!available) return 'unavailable';
       if (!granted.has(category)) return 'permission-denied';
       if (imported.has(sourceId)) return 'duplicate';
+      const filtered = data.kind === 'activity' ? {...data,
+        ...(!granted.has('steps') ? {steps: null, distanceKm: null} : {}),
+        ...(!granted.has('heartRate') ? {heartRateBpm: null} : {}),
+      } : data;
       const record = {id: `source:${sourceId}`, ownerId: owner, schemaVersion: 1, revision: 0, updatedAt: instant,
-        capturedAt: instant, origin: 'health-connect', ...data};
+        capturedAt: instant, origin: 'health-connect', ...filtered};
       validateHealthRecord(record);
       await transact(() => ({changes: [{collection: 'healthRecords', record, expectedRevision: 0}], result: () => null}));
       imported.add(sourceId);
@@ -80,4 +84,24 @@ test('local revocation hides imported activity and limits private exports', asyn
   const exported = (await f.service.exportPrivate(owner, ['steps'])).records[0];
   assert.equal('heartRateBpm' in exported, false);
   await assert.rejects(() => f.service.exportPrivate(owner, ['heartRate']), /cardíaca/i);
+});
+
+test('platform heart-rate revocation filters mixed activity while steps continue', async () => {
+  const f = fixture();
+  await f.service.setPermission(owner, 'heartRate', true);
+  f.revoke('heartRate');
+  assert.equal(await f.ingest('day-revoked', 'steps', activity), 'imported');
+  const [record] = (await f.service.read(owner)).records;
+  assert.equal(record.steps, 7314);
+  assert.equal(record.heartRateBpm, null);
+  assert.equal((await f.service.exportPrivate(owner, ['heartRate'])).records.length, 0);
+});
+
+test('separately permitted platform heart rate can be imported', async () => {
+  const f = fixture();
+  await f.service.setPermission(owner, 'heartRate', true);
+  assert.equal(await f.ingest('heart-only', 'heartRate', {...activity, steps: null, distanceKm: null}), 'imported');
+  const [record] = (await f.service.read(owner)).records;
+  assert.equal(record.heartRateBpm, 67);
+  assert.equal(record.steps, null);
 });
