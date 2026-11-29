@@ -11,6 +11,7 @@ try{
  const executablePath=process.env.CHROME_PATH||['/opt/google/chrome/chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
  browser=await chromium.launch({headless:true,executablePath,args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:390,height:844}});
+ const results=[['0','9'],['18','8'],['20','7']];
  await context.addInitScript(raw=>{if(!localStorage.getItem('xgym-prototype-v1'))localStorage.setItem('xgym-prototype-v1',raw);},JSON.stringify({...legacyFixture(),selectedDay:2}));
  const page=await context.newPage();await page.goto(origin);
  await page.locator('[data-offline-ready="true"]').waitFor({timeout:15000});
@@ -18,14 +19,28 @@ try{
  await page.locator('[data-save-status="confirmed"]:visible').first().waitFor();
  assert.match(await page.locator('[data-offline-status]').textContent(),/Sin conexión/);
  await page.locator('.bottom-nav [data-view="session"]').click();
- await page.locator('[data-field="kg"]').first().fill('0');await page.locator('[data-field="reps"]').first().fill('9');
- await page.locator('[data-action="set-done"]').first().click();await page.locator('dialog[aria-label="Descanso"]').waitFor();
- await page.locator('[data-action="rest-pause"]').click();await page.locator('[data-save-status="confirmed"]:visible').first().waitFor();await page.keyboard.press('Escape');
- await page.reload();await page.locator('.bottom-nav [data-view="session"]').click();
- assert.equal(await page.locator('[data-field="kg"]').first().inputValue(),'0');assert.equal(await page.locator('[data-field="reps"]').first().inputValue(),'9');
- assert.equal(await page.locator('[data-action="set-done"]').first().getAttribute('aria-pressed'),'true');
- await context.setOffline(false);await page.reload();await page.locator('.bottom-nav [data-view="session"]').click();
- assert.equal(await page.locator('[data-field="kg"]').first().inputValue(),'0');await page.locator('[data-action="rest-open"]').click();assert.equal(await page.locator('[data-action="rest-resume"]').count(),1);
+ for (const [index,[kg,reps]] of results.entries()) {
+  await page.locator('[data-field="kg"]').nth(index).fill(kg);
+  await page.locator('[data-field="reps"]').nth(index).fill(reps);
+  await page.locator('[data-action="set-done"]').nth(index).click();
+  await page.locator('dialog[aria-label="Descanso"]').waitFor();
+  if (index===results.length-1) await page.locator('[data-action="rest-pause"]').click();
+  await page.locator('[data-save-status="confirmed"]:visible').first().waitFor();
+  await page.keyboard.press('Escape');
+ }
+ async function reloadAndCheckSets() {
+  await page.reload();
+  await page.locator('.bottom-nav [data-view="session"]').click();
+  for (const [index,[kg,reps]] of results.entries()) {
+   assert.equal(await page.locator('[data-field="kg"]').nth(index).inputValue(),kg);
+   assert.equal(await page.locator('[data-field="reps"]').nth(index).inputValue(),reps);
+   assert.equal(await page.locator('[data-action="set-done"]').nth(index).getAttribute('aria-pressed'),'true');
+  }
+ }
+ await reloadAndCheckSets();
+ await context.setOffline(false);
+ await reloadAndCheckSets();
+ await page.locator('[data-action="rest-open"]').click();assert.equal(await page.locator('[data-action="rest-resume"]').count(),1);
  assert.match(await page.locator('[data-save-status]').first().textContent(),/Guardado en este dispositivo/);
  const fresh=await browser.newContext({serviceWorkers:'block'});const first=await fresh.newPage();await first.goto(origin);await first.locator('[data-offline-ready="false"]').waitFor();assert.match(await first.locator('[data-offline-status]').textContent(),/no preparado/i);
  const unprepared=await first.evaluate(async()=>({controlled:!!navigator.serviceWorker.controller,registered:!!(await navigator.serviceWorker.getRegistration())}));assert.deepEqual(unprepared,{controlled:false,registered:false});

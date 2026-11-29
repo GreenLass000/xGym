@@ -201,3 +201,9 @@ El usuario pidió implementar cuentas locales y completar el trabajo interrumpid
 La aplicación recupera revisiones de una sola serie sin alterar el resto de la sesión. Salud permite registrar y descargar datos manuales con permisos por categoría. La revisión de interfaz en Chromium cubrió 96 combinaciones de pantalla, tamaño y tema. El [registro de verificación](../../qa/acceptance-local.md) recoge comandos, resultados y límites.
 
 El límite de uso de agentes interrumpió una revisión y dejó una corrección en un árbol de trabajo. Se recuperó la corrección y se añadió un recorrido de dos pestañas para comprobarla. Para continuar el maestro quedan pendientes la autenticación remota y Google, la sincronización entre dispositivos, Health Connect en Android, la IA remota y la auditoría integral de interfaz y accesibilidad. La importación privada de Harbiz queda en el punto ya documentado.
+
+## Tarea 17 · Aceptación local en curso · 29/11/2026
+
+Se ejecutaron en paralelo la comprobación de dependencias de cuentas y sincronización, la auditoría de interfaz y la actualización de la matriz R01–R12. El ensayo de Supabase local sigue siendo la evidencia disponible. La validación de Google, correo y sincronización espera un proyecto de pruebas autorizado. El puente Android espera un teléfono con Mi Fitness y permisos comprobables. El planificador local sigue disponible y la asistencia remota permanece desactivada.
+
+La auditoría midió controles por debajo de 44 × 44 px en Semana, Entrenar y Buscar. Se corrigió el tamaño y se verificó en siete anchos. Se añadió una prueba de zoom real al 200% y se ampliaron los recorridos de entrenamiento a tres series desde Inicio y sin conexión. La revisión de diálogo y tabla tiene evidencia reproducible. La cobertura de los 61 IDs y la validación con lector de pantalla siguen parciales. [Aceptación v1](../../qa/acceptance-v1.md)

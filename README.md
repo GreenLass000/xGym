@@ -24,6 +24,7 @@ npx playwright-core install chromium
 npm run test:e2e
 npm run test:accounts
 npm run test:offline
+npm run test:imports
 ```
 
 ## Instalación como aplicación
@@ -43,19 +44,19 @@ En **Salud** puedes registrar sueño, actividad y ciclo manualmente. Permisos lo
 ## Alcance y límites
 
 - Los datos pertenecen al espacio activo de este navegador. El acceso con Google, las copias remotas, la sincronización entre dispositivos y la asistencia remota por IA quedan pendientes.
-- La semana, las adaptaciones y la progresión usan reglas de demostración. No constituyen una prescripción deportiva validada ni diagnostican molestias. La revisión profesional de estas reglas queda pendiente.
+- La semana, las adaptaciones y la progresión usan reglas locales orientativas. La revisión profesional de estas reglas queda pendiente.
 - El catálogo es ilustrativo. El usuario aportará posteriormente los ejercicios y materiales definitivos.
 - Los vídeos futuros se identificarán mediante `id`, `url` y metadatos de etiquetas y músculos (`tags`, `muscles`). No se incluyen URLs inventadas ni vídeos atribuidos a fuentes sin verificar.
 - La evolución prevista incluye un backend real, sincronización y un catálogo revisado. Estas funciones no están simuladas en este prototipo.
 
 Las pruebas de interfaz con DOM se incluyen en `npm test`. Para la prueba con navegador ejecuta primero `npm run build`; `npm run test:e2e` inicia la vista previa y prueba móvil y escritorio. Usa Chrome del sistema cuando está disponible, o el Chromium instalado con el comando anterior. Puedes indicar otro ejecutable mediante `CHROME_PATH`. Las capturas se guardan en `test-results/`.
-La verificación de cuentas y el estado de la auditoría de esta etapa están en [Aceptación local](docs/qa/acceptance-local.md).
+Los escenarios comprobados y los requisitos externos pendientes están en [Aceptación v1](docs/qa/acceptance-v1.md). Las pruebas iniciales de cuentas, Salud y visuales quedan en [Aceptación local](docs/qa/acceptance-local.md).
 
 ## Estructura del catálogo
 
-`src/catalogue.js` contiene los ejemplos sustituibles: `id` estable de ejercicio, `video: { id, url }`, `tags`, `muscles`, `description`, `equipment`, `zones` y `alternativeId`. El historial conserva una copia de los datos y las series de cada sesión; cambiar el vídeo no cambia el identificador del ejercicio. Las URLs de muestra son `null`. La biblioteca enlaza los ejercicios por ID explícito o por una correspondencia privada revisada. El motor deportivo continúa siendo de demostración hasta su actualización posterior; las instantáneas históricas no se reescriben.
+`src/catalogue.js` contiene los ejemplos sustituibles: `id` estable de ejercicio, `video: { id, url }`, `tags`, `muscles`, `description`, `equipment`, `zones` y `alternativeId`. El historial conserva una copia de los datos y las series de cada sesión. Cambiar el vídeo conserva el identificador del ejercicio y sus instantáneas históricas. Las URLs de muestra son `null`. La biblioteca enlaza los ejercicios por ID explícito o por una correspondencia privada revisada.
 
-El generador inicial usa objetivo, días, tiempo y material. Las sugerencias de carga se muestran al revisar una sesión: todavía no se trasladan automáticamente a la semana siguiente. La planificación de recuperación a largo plazo, las recomendaciones con todas las etiquetas del catálogo y la progresión entre semanas quedan para la siguiente iteración del algoritmo.
+El planificador usa objetivo, días, tiempo y material para crear propuestas locales de semana o bloque. La aplicación muestra las sugerencias de carga y aplica cambios de plan tras la aprobación del usuario.
 
 ## Biblioteca visual
 
@@ -74,8 +75,8 @@ Incluye `exerciseId` en cada ficha JSON para fijar el ID canónico. Un nombre ig
 
 La ficha admite `primaryMuscles`, `secondaryMuscles`, `pattern`, `equipment`, `difficulty`, `execution`, `errors`, `precautions`, `variants`, `progressions` y `regressions`, con sus equivalentes en español. También admite `muscles: {primary: [], secondary: []}`. Los campos ausentes se muestran como «Sin informar»; el JSON completo se conserva aunque use otras claves. Una ficha JSON sin vídeo permanece visible.
 
-En **Revisión manual B05**, comprueba que el vídeo corresponde al ejercicio, los derechos de uso y la reproducción; después registra notas y la decisión. Un archivo, una URL, una extensión o un `reviewStatus` escrito en JSON nunca lo validan. Los candidatos pendientes, rechazados o retirados siguen visibles y se excluyen de la API de nuevos planes `canRecommend`. El motor de demostración no se ha sustituido en esta tarea. Ante un fallo de reproducción se ofrece otra URL del mismo ejercicio solo si ya está validada; si no existe se avisa.
+En **Revisión manual B05**, comprueba que el vídeo corresponde al ejercicio, los derechos de uso y la reproducción. Después registra notas y la decisión. Los candidatos pendientes, rechazados o retirados siguen visibles y se excluyen de las propuestas nuevas. El planificador aplica `canRecommend` junto con las reglas de compatibilidad del perfil. Ante un fallo de reproducción, la ficha ofrece otra URL del mismo ejercicio si ya está validada. Cuando falta una alternativa, la ficha lo indica.
 
 Los vídeos locales viven en `public/exercises/` y se publican con la aplicación; no pongas datos privados en esa carpeta ni en sus JSON. El índice conserva URL y huella del archivo local. No se descargan medios externos: una URL HTTPS solo puede validarse mediante revisión y autorización manual exactas. Un enlace externo puede cambiar de contenido sin que la aplicación lo detecte automáticamente.
 
-Las decisiones de revisión, correspondencias de identidad, favoritos y colecciones se guardan en IndexedDB con propietario local y revisión, nunca en los JSON públicos. Se incluyen en **Mi perfil → Descargar mis datos** y en la restauración versionada de ese mismo propietario. No hay nube, cuenta ni sincronización. Borrar el almacenamiento del navegador los elimina; conserva una copia descargada. En producción hay que recompilar y desplegar para incorporar archivos o fichas nuevos; **Actualizar** solo relee el índice publicado.
+Las decisiones de revisión, correspondencias de identidad, favoritos y colecciones se guardan en IndexedDB con propietario local y revisión, fuera de los JSON públicos. Se incluyen en **Mi perfil → Descargar mis datos** y en la restauración versionada de ese mismo propietario. Una cuenta cifrada conserva sus propias decisiones en este navegador. Borrar el almacenamiento del navegador las elimina junto con la identidad local. En producción hay que recompilar y desplegar para incorporar archivos o fichas nuevos. **Actualizar** relee el índice publicado.
