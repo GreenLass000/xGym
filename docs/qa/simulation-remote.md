@@ -1,0 +1,7 @@
+# Simulación local T13–T14
+
+Ejecutar con Node 24: `node --test tests/simulation/remote.test.mjs`. El servidor sintético escucha exclusivamente en `127.0.0.1` con puerto efímero, usa memoria y datos ficticios y se cierra al terminar. No accede a proveedores, correo, credenciales, cuentas o datos reales. El script no forma parte de `npm test` y se ejecuta por separado.
+
+La prueba cubre estado de callback Google de un solo uso, recuperación email sintética con caducidad y revocación de sesiones, autorización derivada del token, aislamiento A/B, validación real de `workoutSets` mediante `validateRecord`, reintento tras ACK descartado, revisiones y conflicto, restauración, series independientes, tombstone, consentimiento, cola offline por cuenta y expiración de sesión. El reloj de la simulación es controlable. El servidor y los dos clientes son fixtures inventados: no ejercitan OAuth, SMTP, IndexedDB, persistencia tras reinicio, transacciones reales, cifrado, reglas del proveedor, pérdida de red a nivel transporte ni interfaz de xGym. El ACK perdido se representa descartando la respuesta ya recibida. La cola en memoria no demuestra protección ni durabilidad offline; el historial simulado no demuestra retención o eventos del backend real.
+
+Estos resultados prueban coherencia del modelo sintético, no validan ni implementan cuentas, sincronización o seguridad del producto. Las pruebas reales y decisiones pendientes descritas en `backend/README.md` siguen siendo necesarias.
