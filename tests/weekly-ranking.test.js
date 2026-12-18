@@ -88,7 +88,7 @@ test('progression service uses the account history and exact variant instead of 
  const f=makePlanningFixture('two-machines');
  const entities=[...f.sessions.map(value=>({collection:'workoutSessions',value})),...f.sets.map(value=>({collection:'workoutSets',value})),...f.revisions.map(value=>({collection:'sourceRecords',value}))];
  const before=structuredClone(entities);
- const service=createPlanningService({ownerId:f.ownerId,library:{recommendable:()=>f.catalogue,resolveExerciseId:id=>id},newId:()=> 'preview:test',currentState:()=>null,transact:async builder=>{const tx=builder({entities:structuredClone(entities)});return tx.result(tx.changes.map(c=>c.record));}});
+ const service=createPlanningService({ownerId:f.ownerId,library:{recommendable:()=>f.catalogue,resolveExerciseId:id=>id},newId:()=> 'preview:test',currentState:()=>null,transact:async builder=>{const tx=await builder({entities:structuredClone(entities)});return tx.result(tx.changes.map(c=>c.record));}});
  const result=await service.suggestProgression({exerciseId:'row',variant:'seated-cable-row',machine:'cable-row',targetReps:10,asOfDate:start});
  assert.equal(result.comparedSessions.length,2);
  assert.equal(result.action,'review');assert.deepEqual(result.changes,[]);

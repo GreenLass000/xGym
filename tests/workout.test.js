@@ -11,7 +11,7 @@ function fixture(){
  const state=legacyFixture(),ownerId='local:test';const m=migrateV1(JSON.stringify(state),null,ownerId);
  const view={...envelope(ownerId,'current'),profile:m.state.profile,weekIds:m.state.week.map(d=>d._sessionId),historyIds:m.state.history.map(d=>d._sessionId),selectedDay:2,extensions:{}};
  let snapshot={entities:[...Object.entries(m.records).flatMap(([collection,values])=>values.map(value=>({collection,id:value.id,value}))),{collection:'appStates',id:'current',value:view}]};let writes=0;
- const transact=async build=>{const tx=build(structuredClone(snapshot));const results=tx.changes.map(c=>({...c.record,revision:c.record.revision+1}));for(const [i,c]of tx.changes.entries()){snapshot.entities=snapshot.entities.filter(r=>r.collection!==c.collection||r.id!==c.record.id);snapshot.entities.push({collection:c.collection,id:c.record.id,value:results[i]});}writes+=tx.changes.length;return tx.result(results);};
+ const transact=async build=>{const tx=await build(structuredClone(snapshot));const results=tx.changes.map(c=>({...c.record,revision:c.record.revision+1}));for(const [i,c]of tx.changes.entries()){snapshot.entities=snapshot.entities.filter(r=>r.collection!==c.collection||r.id!==c.record.id);snapshot.entities.push({collection:c.collection,id:c.record.id,value:results[i]});}writes+=tx.changes.length;return tx.result(results);};
  let now=100000;
  const service=module.createWorkoutService({ownerId,transact,currentState:()=>hydrateSnapshot(snapshot),now:()=>now});
  const planning=createPlanningService({ownerId,transact,currentState:()=>hydrateSnapshot(snapshot),library:{recommendable:exercises,resolveExerciseId:id=>id}});

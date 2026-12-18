@@ -25,7 +25,7 @@ function transactions(entities = []) {
     capture: () => structuredClone(snapshot),
     changes,
     transact: async build => {
-      const transaction = build(structuredClone(snapshot));
+      const transaction = await build(structuredClone(snapshot));
       const records = transaction.changes.map(({collection, record, expectedRevision}) => {
         const current = snapshot.entities.find(row => row.collection === collection && row.id === record.id)?.value;
         assert.equal(expectedRevision, current?.revision ?? 0);

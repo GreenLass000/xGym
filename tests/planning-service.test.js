@@ -1,4 +1,4 @@
-import {emptyDay,addDays,plannedExercise} from '../src/planning/planner.js';
+import {emptyDay,addDays,plannedExercise,proposeBlock} from '../src/planning/planner.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createPlanningService} from '../src/planning/proposals.js';
@@ -7,12 +7,12 @@ import {legacyFixture} from './fixtures/legacy.js';
 import {profile,exercises} from './fixtures/planning.js';
 // Pure service transaction-builder exercise. Real IndexedDB atomicity is covered
 // separately by planning-storage-scenarios.js, not claimed by this adapter.
-function fixture(state=legacyFixture(),available=()=>exercises().map(ex=>({...ex,places:['home','gym','outdoor']}))){
+function fixture(state=legacyFixture(),available=()=>exercises().map(ex=>({...ex,places:['home','gym','outdoor']})),calculate,libraryOverride){
  const migration=migrateV1(JSON.stringify(state),null,'local:test');
  const records={...migration.records,appStates:[{...envelope('local:test','current'),profile:migration.state.profile,weekIds:migration.state.week.map(d=>d._sessionId),historyIds:migration.state.history.map(d=>d._sessionId),selectedDay:0,extensions:{}}]};
  let snapshot={entities:Object.entries(records).flatMap(([collection,values])=>values.map(value=>({collection,id:value.id,value})))},id=0;
  const transact=async builder=>{const tx=await builder(structuredClone(snapshot));const result=tx.changes.map(c=>({...c.record,revision:c.record.revision+1}));for(const [i,c]of tx.changes.entries()){snapshot.entities=snapshot.entities.filter(r=>r.collection!==c.collection||r.id!==c.record.id);snapshot.entities.push({collection:c.collection,id:c.record.id,value:result[i]});}return tx.result(result);};
- const service=createPlanningService({ownerId:'local:test',transact,library:{recommendable:available,resolveExerciseId:id=>id},newId:()=>`new-${++id}`,currentState:()=>null});
+ const service=createPlanningService({ownerId:'local:test',transact,calculate,library:libraryOverride??{recommendable:available,resolveExerciseId:id=>id},newId:()=>`new-${++id}`,currentState:()=>null});
  return {service,read:()=>snapshot};
 }
 test('proposal preview preserves fixed completed/in-progress sessions in its actual after display',async()=>{
@@ -404,4 +404,26 @@ test('routine reasons distinguish duration cuts, weekly quota and an empty sourc
  const {service}=fixture();const available=exercises();const first=plannedExercise(available[0]),second=plannedExercise(available[1]);
  await service.saveRoutine('local:test',{id:'reason-routine',revision:0,name:'Reasons',days:[{date:'2026-11-09',title:'A',status:'pending',exercises:[first,second]},{date:'2026-11-10',title:'B',status:'pending',exercises:[first]},{date:'2026-11-11',title:'C',status:'pending',exercises:[]}]});
  const p=await service.proposeRoutine('local:test','reason-routine','2026-11-09',{...profile,days:1,minutes:10});const [cut,quota,empty]=p.changes[0].days;assert.equal(cut.exercises.length,1);assert.match(cut.reasons.join(' '),/tiempo/i);assert.match(quota.reasons.join(' '),/cupo/i);assert.doesNotMatch(quota.reasons.join(' '),/tiempo/i);assert.match(empty.reasons.join(' '),/vacía|sin ejercicios|no contiene ejercicios/i);assert.doesNotMatch(empty.reasons.join(' '),/tiempo/i);
+});
+
+test('proposal uses the caller profile captured before asynchronous calculation',async()=>{
+ let release,started;const ready=new Promise(resolve=>started=resolve);
+ const calculate=async (...args)=>{started();await new Promise(resolve=>release=resolve);return proposeBlock(...args);};
+ const {service}=fixture(undefined,undefined,calculate);const input=structuredClone(profile);
+ const pending=service.proposeWeek(input,'2026-11-09');await ready;input.days=1;input.equipment.push('changed');release();
+ const preview=await pending;assert.equal(preview.profile.days,profile.days);assert.deepEqual(preview.profile.equipment,profile.equipment);
+});
+
+test('library publication or historical alias changes during calculation reject the preview',async()=>{
+ for(const change of ['publication','alias']){
+  let release,started,version=0,alias=false;const ready=new Promise(resolve=>started=resolve);
+  const calculate=async (...args)=>{started();await new Promise(resolve=>release=resolve);return proposeBlock(...args);};
+  const catalogue=exercises().map(ex=>({...ex,places:['home','gym','outdoor']}));
+  const library={recommendable:()=>catalogue,publicationStamp:()=>version,resolveExerciseId:id=>alias&&id==='historical-only'?'squat':id};
+  const {service,read}=fixture(undefined,undefined,calculate,library);
+  read().entities.find(row=>row.collection==='workoutSets').value.exerciseId='historical-only';const before=structuredClone(read());
+  const pending=service.proposeWeek(profile,'2026-11-09');await ready;
+  if(change==='publication')version++;else alias=true;
+  release();await assert.rejects(pending,/Biblioteca modificada/);assert.deepEqual(read(),before);
+ }
 });

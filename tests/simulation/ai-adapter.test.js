@@ -65,7 +65,7 @@ function planningFixture() {
     weekIds: migration.state.week.map(day => day._sessionId), historyIds: migration.state.history.map(day => day._sessionId), selectedDay: 0, extensions: {}}]};
   let entities = Object.entries(records).flatMap(([collection, values]) => values.map(value => ({collection, id: value.id, value}))), id = 0;
   const transact = async build => {
-    const tx = build({entities: structuredClone(entities)});
+    const tx = await build({entities: structuredClone(entities)});
     const saved = tx.changes.map(({record}) => ({...record, revision: record.revision + 1}));
     for (const [index, change] of tx.changes.entries()) {
       entities = entities.filter(row => row.collection !== change.collection || row.id !== change.record.id);

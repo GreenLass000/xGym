@@ -15,14 +15,14 @@ test('planning history includes performed sessions outside the current plan in a
  const {createPlanningService}=await import('../src/planning/proposals.js');
  const session={id:'old',ownerId:'owner',date:'2026-12-01',status:'completed',setIds:['one']};const set={id:'one',ownerId:'owner',sessionId:'old',exerciseId:'row',variant:'cable',completed:true,planned:{kg:20,reps:10},actual:{kg:20,reps:10}};
  const snapshot={entities:[{collection:'plans',value:{id:'current',sessionIds:[]}},{collection:'workoutSessions',value:session},{collection:'workoutSets',value:set}]};let calls=0;
- const transact=async build=>{calls++;const tx=build(structuredClone(snapshot));assert.deepEqual(tx.changes,[]);return tx.result([]);};
+ const transact=async build=>{calls++;const tx=await build(structuredClone(snapshot));assert.deepEqual(tx.changes,[]);return tx.result([]);};
  const planning=createPlanningService({ownerId:'owner',transact,library:{resolveExerciseId:id=>id,recommendable:()=>[]}});
  const exposures=await planning.trainingHistory('2026-12-12');assert.equal(calls,1);assert.equal(exposures[0].sessionId,'old');assert.equal(exposures[0].sets[0].actual.kg,20);
 });
 test('training history uses inspected canonical catalogue before library publication',async()=>{
  const {createPlanningService}=await import('../src/planning/proposals.js');
  const session={id:'old',ownerId:'owner',date:'2026-12-01',status:'completed',setIds:['one']};const set={id:'one',ownerId:'owner',sessionId:'old',exerciseId:'row',variant:'cable',completed:true,planned:{kg:20,reps:10},actual:{kg:20,reps:10}};
- const snapshot={entities:[{collection:'workoutSessions',value:session},{collection:'workoutSets',value:set}]};const transact=async build=>build(snapshot).result([]);
+ const snapshot={entities:[{collection:'workoutSessions',value:session},{collection:'workoutSets',value:set}]};const transact=async build=>(await build(snapshot)).result([]);
  const library={resolveExerciseId:()=>null,recommendable:()=>[]};const planning=createPlanningService({ownerId:'owner',transact,library});
  const result=await planning.trainingHistory('2026-12-12',{exercises:[{id:'row',canonical:true,primaryMuscles:['back']}],mappings:[]});assert.equal(result[0].exerciseId,'row');assert.equal(result[0].comparable,true);
 });
