@@ -564,7 +564,7 @@ export function mountApp(root, services = {}) {
       if(remaining===0&&d.restAlerts&&!checked.needsReview&&restAlertedFor!==alertId){restAlertedFor=alertId;try{const Audio=window.AudioContext??window.webkitAudioContext;if(Audio){audioContext??=new Audio();const oscillator=audioContext.createOscillator();oscillator.connect(audioContext.destination);oscillator.start();oscillator.stop(audioContext.currentTime+.15);}}catch{/* Visual fallback stays visible. */}}
     }
   }
-  const hasUnsavedChanges=()=>storageError||saveStatus==='error'||personalBusy.size>0||personalUnsaved.size>0||Boolean(healthDraftState.dirtyDrafts?.size)||Boolean(healthView?.hasUnsavedChanges?.())||Boolean(emotionDraftState.dirty);
+  const hasUnsavedChanges=()=>storageError||saveStatus!=='confirmed'||personalBusy.size>0||personalUnsaved.size>0||Boolean(healthDraftState.dirtyDrafts?.size)||Boolean(healthView?.hasUnsavedChanges?.())||Boolean(emotionDraftState.dirty);
   shell=createShell({root,persistence,now,localAccess:services.localAccess,timeZone:services.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,
     hasUnsavedChanges,
     getState:()=>state,getView:()=>view,onState:updated=>{state=normalizeState(updated);saveStatus='confirmed';},render,notice:toast,offline:services.offline,fetcher:services.fetch??window.fetch?.bind(window),

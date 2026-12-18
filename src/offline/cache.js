@@ -1,6 +1,6 @@
 /** Readiness is a verified reply from the worker controlling this document. */
 export function createOfflineCache({navigator=globalThis.navigator,window=globalThis.window}={}){
- let ready=false,registration=null,destroyed=false;const listeners=new Set();
+ let ready=false,registration=null,destroyed=false;const listeners=new Set(),reloadListeners=new Set();
  const emit=()=>{for(const fn of listeners)fn();};
  const ask=(worker,type)=>new Promise(resolve=>{
   if(!worker||!window.MessageChannel){resolve(null);return;}
@@ -22,14 +22,16 @@ export function createOfflineCache({navigator=globalThis.navigator,window=global
     await check();navigator.serviceWorker.ready.then(()=>{if(!destroyed)check();});
    }catch{ready=false;emit();}
   },
-  async activateUpdate({safe=false,prepareReload=async()=>{},onReloadBlocked=()=>{}}={}){
-   if(!safe||!registration?.waiting)return false;
-   const reload=async()=>{try{await prepareReload();if(!destroyed)window.location.reload();}catch(error){onReloadBlocked(error);}};
+  async activateUpdate({safe=false,prepareReload=async()=>{},validateReload=()=>{},onReloadBlocked=()=>{}}={}){
+   if(destroyed||!safe||!registration?.waiting)return false;
+   const reload=async()=>{reloadListeners.delete(reload);try{await prepareReload();if(destroyed)return;validateReload();window.location.reload();}catch(error){if(!destroyed)onReloadBlocked(error);}};
+   reloadListeners.add(reload);
    navigator.serviceWorker.addEventListener('controllerchange',reload,{once:true});
    const reply=await ask(registration.waiting,'ACTIVATE_SAFE_UPDATE');
-   if(!reply?.accepted){navigator.serviceWorker.removeEventListener('controllerchange',reload);throw new Error('Cierra las otras ventanas de XGym antes de actualizar.');}
+   if(destroyed)return false;
+   if(!reply?.accepted){reloadListeners.delete(reload);navigator.serviceWorker.removeEventListener('controllerchange',reload);throw new Error('Cierra las otras ventanas de XGym antes de actualizar.');}
    return true;
   },
-  destroy(){destroyed=true;listeners.clear();navigator?.serviceWorker?.removeEventListener('controllerchange',changed);window.removeEventListener?.('online',changed);window.removeEventListener?.('offline',changed);},
+  destroy(){destroyed=true;listeners.clear();for(const reload of reloadListeners)navigator?.serviceWorker?.removeEventListener('controllerchange',reload);reloadListeners.clear();navigator?.serviceWorker?.removeEventListener('controllerchange',changed);window.removeEventListener?.('online',changed);window.removeEventListener?.('offline',changed);},
  };
 }

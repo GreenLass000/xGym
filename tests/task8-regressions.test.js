@@ -57,3 +57,23 @@ test('update activation checks drafts and flush failures before activating',asyn
  fail=false;await click();assert.equal(activated,1);
  shell.destroy();dom.window.close();
 });
+
+test('controller change checks late changes synchronously and destroy suppresses callbacks',async()=>{
+ const {createOfflineCache}=await import('../src/offline/cache.js');
+ const sw=new EventTarget(),registration=new EventTarget();let reloads=0,blocked=0,dirty=false,release;
+ class Channel{constructor(){this.port1={close(){}};this.port2={channel:this};}}
+ const win={MessageChannel:Channel,setTimeout,clearTimeout,addEventListener(){},removeEventListener(){},location:{reload(){reloads++;}}};
+ registration.waiting={postMessage(_msg,ports){queueMicrotask(()=>ports[0].channel.port1.onmessage({data:{accepted:true}}));}};
+ sw.register=async()=>registration;sw.ready=new Promise(()=>{});sw.controller=null;
+ const cache=createOfflineCache({navigator:{serviceWorker:sw},window:win});await cache.start();
+ await cache.activateUpdate({safe:true,prepareReload:()=>new Promise(r=>{release=r;}),validateReload:()=>{if(dirty)throw Error('dirty');},onReloadBlocked:()=>blocked++});
+ sw.dispatchEvent(new Event('controllerchange'));dirty=true;release();await flush();assert.equal(reloads,0);assert.equal(blocked,1);
+ dirty=false;await cache.activateUpdate({safe:true,prepareReload:()=>new Promise(r=>{release=r;}),onReloadBlocked:()=>blocked++});sw.dispatchEvent(new Event('controllerchange'));cache.destroy();release();await flush();assert.equal(reloads,0);assert.equal(blocked,1);
+});
+
+test('update flushes writes queued while sessions are loading and ignores a destroyed shell',async()=>{
+ const dom=new JSDOM('<div id="app"><button data-shell-action="activate-update">Update</button></div>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('#app');let release,queued=false,flushed=false,activated=0;const notices=[];
+ const shell=createShell({root,persistence:{navigation:{readSessions:()=>new Promise(r=>{release=r;})},flush:async()=>{if(queued)flushed=true;}},now:()=>Date.now(),timeZone:'UTC',getState:()=>({week:[],navigation:{layout:defaultLayout(),theme:'light'}}),render:()=>{},notice:m=>notices.push(m),offline:{subscribe:()=>()=>{},activateUpdate:async()=>{activated++;}}});
+ root.querySelector('button').click();queued=true;release([]);await flush();assert.equal(flushed,true);assert.equal(activated,1);
+ root.querySelector('button').click();shell.destroy();release([]);await flush();assert.equal(activated,1);assert.deepEqual(notices,[]);dom.window.close();
+});

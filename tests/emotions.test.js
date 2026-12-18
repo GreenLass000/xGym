@@ -401,3 +401,13 @@ test('a partial choice survives re-entry, and reset keeps the note and restores 
   assert.equal(win.document.activeElement, root.querySelector('[data-ring="0"]'));
   view.destroy();
 });
+
+test('offline update blocks real emotion drafts and pending profile writes',async()=>{
+ const {mountPersistentApp}=await import('../src/bootstrap.js');const {legacyFixture}=await import('./fixtures/legacy.js');const dom=new JSDOM('<main id="app"></main>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('main');dom.window.scrollTo=()=>{};
+ let activated=0,hold=false,release;const initial=legacyFixture();for(const day of initial.week){day.startedAt=null;day.timerStarted=false;day.restTimer=null;}const persistence={originals:[],ownerId:'account',initialState:initial,emotions:{today:async()=>null,save:async()=>{}},save:()=>hold?new Promise(r=>{release=r;}):Promise.resolve(),flush:async()=>{},close:async()=>{}};
+ const offline={subscribe:()=>()=>{},hasUpdate:()=>true,getOfflineStatus:()=>({ready:true}),activateUpdate:async()=>{activated++;}};
+ const app=mountPersistentApp(root,{requirePersistence:true,createPersistence:async()=>persistence,offline,timeZone:'UTC'});await app.ready;await new Promise(r=>setTimeout(r,0));
+ root.querySelector('[data-shell-action="activate-update"]').click();await new Promise(r=>setTimeout(r,0));assert.equal(activated,1);activated=0;
+ hold=true;root.querySelector('[data-view="profile"]').click();root.querySelector('#profile-form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));root.querySelector('[data-shell-action="activate-update"]').click();await new Promise(r=>setTimeout(r,0));assert.equal(activated,0);
+ release();await new Promise(r=>setTimeout(r,0));root.querySelector('[data-view="emotions"]').click();await new Promise(r=>setTimeout(r,0));const note=root.querySelector('textarea');note.value='borrador';note.dispatchEvent(new dom.window.Event('input',{bubbles:true}));root.querySelector('[data-shell-action="activate-update"]').click();await new Promise(r=>setTimeout(r,0));assert.equal(activated,0);await app.destroy();dom.window.close();
+});
