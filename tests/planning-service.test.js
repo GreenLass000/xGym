@@ -437,3 +437,11 @@ test('canonical-only resolution changes after preview invalidate approval',async
  const preview=await service.proposeWeek(profile,'2026-11-09');alias=true;
  await assert.rejects(service.approveProposal('local:test',preview.id,0),/obsoleta|recalcular/i);
 });
+
+test('calendar history includes completed Harbiz sessions outside active planning without making them selectable',async()=>{
+ const {service,read}=fixture();const snapshot=read();const original=snapshot.entities.find(row=>row.collection==='workoutSessions'&&row.value.status==='completed').value;
+ const imported={...structuredClone(original),id:'remote-history',origin:'harbiz',readOnlySource:true,date:'2025-11-20',setIds:[]};
+ snapshot.entities.push({collection:'workoutSessions',id:imported.id,value:imported});
+ const loaded=await service.load();assert.ok(!loaded.sessions.some(s=>s.id===imported.id));assert.equal(loaded.historySessions.find(s=>s.id===imported.id).origin,'harbiz');
+ const before=structuredClone(snapshot);await service.readWeek(imported.date);assert.deepEqual(snapshot,before);
+});

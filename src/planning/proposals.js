@@ -115,7 +115,13 @@ export function createPlanningService({ownerId,transact,currentState,library,cal
  const service={
   ownerId,currentState,
   trainingHistory(asOfDate,source){return transact(snapshot=>({changes:[],result:()=>{const catalogue=source?.exercises??library.recommendable();const resolveExerciseId=source?id=>resolveCatalogueId(id,catalogue,source.mappings??[]):id=>library.resolveExerciseId(id);const history=buildTrainingHistory({...snapshot,catalogue},{ownerId,asOfDate,resolveExerciseId});const duplicates=new Set(history.warnings.filter(w=>w.code==='DUPLICATE_SOURCE').flatMap(w=>[w.sessionId,w.otherSessionId]));return history.exposures.map(e=>duplicates.has(e.sessionId)?{...e,duplicateUnresolved:true}:e);}}));},
-  load(){return transact(snapshot=>({changes:[],result:()=>({plan:planFor(snapshot),sessions:sessionsFor(snapshot).filter(s=>!s.displayPlaceholder).map(s=>({...s,presentation:presentation(snapshot,s)})),routines:rows(snapshot,'routines'),proposals:rows(snapshot,'planProposals')})}));},
+  load(){return transact(snapshot=>({changes:[],result:()=>{
+   const active=sessionsFor(snapshot).filter(s=>!s.displayPlaceholder);
+   const activeIds=new Set(active.map(s=>s.id));
+   const history=rows(snapshot,'workoutSessions').filter(s=>s.status==='completed'&&!s.displayPlaceholder&&!activeIds.has(s.id));
+   const present=s=>({...s,presentation:presentation(snapshot,s)});
+   return {plan:planFor(snapshot),sessions:active.map(present),historySessions:history.map(present),routines:rows(snapshot,'routines'),proposals:rows(snapshot,'planProposals')};
+  }}));},
   proposeWeek(profile,startDate,weeks=1){profile=structuredClone(profile);return transact(async snapshot=>{
    const catalogue=library.recommendable();
    const evidence=buildTrainingHistory({...snapshot,catalogue},{ownerId,asOfDate:startDate,resolveExerciseId:id=>library.resolveExerciseId(id)});

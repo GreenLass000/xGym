@@ -146,3 +146,9 @@ test('move comparison shows the revised duration only in the proposed day and ke
  const legacy=view.comparison({changes:[{type:'move',sessionId:session.id,date:'2026-10-28'}]},[session]);
  assert.equal(legacy.after[0].plannedMinutes,60);
 });
+
+test('calendar shows Harbiz history on date tiles, with read-only detail and unknown duration',async()=>{
+ const state=legacyFixture(),date=state.week[0].date,history={id:'harbiz-s',date,status:'completed',origin:'harbiz',readOnlySource:true,revision:1,place:'unknown',legacyDay:{date,title:'Entreno importado',exercises:[]}};
+ const a=await planningUI({overrides:{load:async()=>({plan:{revision:0},sessions:[],historySessions:[history],routines:[],proposals:[]})}});
+ try{await a.click(`[data-plan-date="${date}"]`);assert.match(a.root.querySelector(`[data-plan-date="${date}"]`).textContent,/Completada/);assert.match(a.root.querySelector('.planning-detail').textContent,/Entreno importado/);assert.match(a.root.querySelector('.planning-detail').textContent,/solo lectura/i);assert.ok(!a.root.querySelector('[data-plan-action="open"]'));assert.ok(a.root.querySelector('[data-action="history-edit"][data-session-id="harbiz-s"]'));assert.equal(a.root.querySelector(`[data-plan-date="${date}"]`).dataset.activityLevel,'unknown');}finally{a.close();}
+});
