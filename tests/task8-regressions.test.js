@@ -74,6 +74,12 @@ test('controller change checks late changes synchronously and destroy suppresses
 test('update flushes writes queued while sessions are loading and ignores a destroyed shell',async()=>{
  const dom=new JSDOM('<div id="app"><button data-shell-action="activate-update">Update</button></div>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('#app');let release,queued=false,flushed=false,activated=0;const notices=[];
  const shell=createShell({root,persistence:{navigation:{readSessions:()=>new Promise(r=>{release=r;})},flush:async()=>{if(queued)flushed=true;}},now:()=>Date.now(),timeZone:'UTC',getState:()=>({week:[],navigation:{layout:defaultLayout(),theme:'light'}}),render:()=>{},notice:m=>notices.push(m),offline:{subscribe:()=>()=>{},activateUpdate:async()=>{activated++;}}});
- root.querySelector('button').click();queued=true;release([]);await flush();assert.equal(flushed,true);assert.equal(activated,1);
- root.querySelector('button').click();shell.destroy();release([]);await flush();assert.equal(activated,1);assert.deepEqual(notices,[]);dom.window.close();
+ root.querySelector('button').click();await Promise.resolve();queued=true;release([]);await flush();assert.equal(flushed,true);assert.equal(activated,1);
+ root.querySelector('button').click();await Promise.resolve();shell.destroy();release([]);await flush();assert.equal(activated,1);assert.deepEqual(notices,[]);dom.window.close();
+});
+
+test('update does not lose a failed queued write when reading sessions recovers the queue',async()=>{
+ const dom=new JSDOM('<div id="app"><button data-shell-action="activate-update">Update</button></div>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('#app');let pending=Promise.reject(Error('write failed')),activated=0;pending.catch(()=>{});const notices=[];
+ const shell=createShell({root,persistence:{navigation:{readSessions:()=>{pending=pending.catch(()=>{}).then(()=>[]);return pending;}},flush:async()=>{await pending;}},now:()=>Date.now(),timeZone:'UTC',getState:()=>({week:[],navigation:{layout:defaultLayout(),theme:'light'}}),render:()=>{},notice:m=>notices.push(m),offline:{subscribe:()=>()=>{},activateUpdate:async()=>{activated++;}}});
+ root.querySelector('button').click();await flush();assert.equal(activated,0);assert.match(notices.join(' '),/write failed/);shell.destroy();dom.window.close();
 });

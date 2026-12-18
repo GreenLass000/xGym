@@ -43,6 +43,7 @@ export function createShell({root,persistence,now,timeZone,getState,getView=()=>
    };
    const prepare=async()=>{
     if(destroyed)throw new Error('La vista ya no está activa.');
+    await persistence?.flush?.();
     allSessions=await persistence?.navigation?.readSessions()??[];
     await persistence?.flush?.();
     validate();
