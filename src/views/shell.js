@@ -9,7 +9,7 @@ const toolbarIcons = {
 };
 const toolbarIcon = key => `<img class="toolbar-icon" alt="" src="${toolbarIcons[key].replaceAll('&', '&amp;').replaceAll('"', '&quot;')}">`;
 /** Owns only shell preferences and search UI; workout context stays in mountApp. */
-export function createShell({root,persistence,now,timeZone,getState,getView=()=> 'home',onState,render,navigate,openSession,showHistory,showExercise,notice,offline,fetcher,localAccess}){
+export function createShell({root,persistence,now,timeZone,getState,getView=()=> 'home',onState,render,navigate,openSession,showHistory,showExercise,notice,offline,fetcher,localAccess,hasUnsavedChanges=()=>false}){
  const window=root.ownerDocument.defaultView,document=root.ownerDocument;
  let preferences=getState().navigation??{layout:defaultLayout(),theme:'light'},sessions=[],loading=!!persistence?.navigation,destroyed=false,search={query:'',results:[],searched:false};
  let layoutDraft=null,searchGeneration=0,refreshGeneration=0,importPreview=null,importReport=null,importBatches=[];
@@ -34,10 +34,16 @@ export function createShell({root,persistence,now,timeZone,getState,getView=()=>
    navigate('week',{plan:true,date:today.date,request:today.id});
   }
   if(button.dataset.shellAction==='activate-update'){
-   const allSessions=await persistence?.navigation?.readSessions()??[];
-   const busy=allSessions.some(s=>s.status==='in-progress')||getState().week.some(d=>d.startedAt||d.timerStarted&&d.status!=='completed'||d.restTimer&&!d.restTimer.paused);
-   if(busy){notice('Hay un entrenamiento en curso. Finalízalo antes de activar la actualización.');return;}
-   try{await offline?.activateUpdate({safe:true});}catch(error){notice(error.message);}
+   const prepare=async()=>{
+    if(destroyed)throw new Error('La vista ya no está activa.');
+    await persistence?.flush?.();
+    const allSessions=await persistence?.navigation?.readSessions()??[];
+    const busy=allSessions.some(s=>s.status==='in-progress')||getState().week.some(d=>d.startedAt||d.timerStarted&&d.status!=='completed'||d.restTimer&&!d.restTimer.paused);
+    if(destroyed)throw new Error('La vista ya no está activa.');
+    if(busy)throw new Error('Hay un entrenamiento en curso. Finalízalo antes de activar la actualización.');
+    if(hasUnsavedChanges())throw new Error('Hay cambios sin guardar. Guárdalos antes de actualizar.');
+   };
+   try{await prepare();await offline?.activateUpdate({safe:true,prepareReload:prepare,onReloadBlocked:error=>notice(error.message)});}catch(error){notice(error.message);}
   }
  };
  const submit=async event=>{

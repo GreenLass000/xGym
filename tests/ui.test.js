@@ -394,11 +394,11 @@ test('an unplanned calendar day does not claim recovery',()=>{
  }finally{a.w.close();}
 });
 
-test('Patri is the default and replaces the old anonymous placeholder without renaming named accounts',()=>{
+test('Patri is the default and existing names are preserved',()=>{
  const oldState=savedState();
  for(const [saved,access,expected] of [
   [null,{protected:false},'Patri'],
-  [oldState,{protected:false},'Patri'],
+  [oldState,{protected:false},'Alex'],
   [{...oldState,profile:{...oldState.profile,name:'Carmen'}},{protected:false},'Carmen'],
   [oldState,{protected:true,name:'Alex'},'Alex'],
  ]){
@@ -406,4 +406,9 @@ test('Patri is the default and replaces the old anonymous placeholder without re
   try {a.click('[data-view="profile"]');assert.equal(a.q('[name="name"]').value,expected);}
   finally {a.w.close();}
  }
+});
+
+test('anonymous user can save Alex and retain it after remount',()=>{
+ let a=app(null,undefined,{localAccess:{protected:false}});
+ try {a.click('[data-view="profile"]');a.change('[name="name"]','Alex');a.submit('#profile-form');const saved=a.state();a.w.close();a=app(saved,undefined,{localAccess:{protected:false}});a.click('[data-view="profile"]');assert.equal(a.q('[name="name"]').value,'Alex');}finally{a.w.close();}
 });

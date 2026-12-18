@@ -46,3 +46,14 @@ test('a pending new search does not display results of the previous query',async
  input=h.root.querySelector('[name=query]');input.value='second';input.form.requestSubmit();await flush();assert.doesNotMatch(h.root.textContent,/Old result/);release([]);await flush();h.shell.destroy();h.dom.window.close();
 });
 test('layout rejects non-string widget ids that coerce to known names',()=>{const layout=defaultLayout();layout.widgets[0].id=['today'];layout.widgets[1].id='today';assert.throws(()=>validateLayout(layout));});
+
+test('update activation checks drafts and flush failures before activating',async()=>{
+ const dom=new JSDOM('<div id="app"><button data-shell-action="activate-update">Update</button></div>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('#app');
+ let dirty=true,fail=false,activated=0,flushed=0;const notices=[];
+ const shell=createShell({root,persistence:{navigation:{readSessions:async()=>[]},flush:async()=>{flushed++;if(fail)throw Error('disk');}},now:()=>Date.now(),timeZone:'UTC',getState:()=>({week:[],navigation:{layout:defaultLayout(),theme:'light'}}),render:()=>{},notice:m=>notices.push(m),hasUnsavedChanges:()=>dirty,offline:{subscribe:()=>()=>{},activateUpdate:async()=>{activated++;}}});
+ const click=async()=>{root.querySelector('button').click();await flush();};
+ await click();assert.equal(activated,0);
+ dirty=false;fail=true;await click();assert.equal(activated,0);assert.ok(flushed);
+ fail=false;await click();assert.equal(activated,1);
+ shell.destroy();dom.window.close();
+});

@@ -22,9 +22,9 @@ export function createOfflineCache({navigator=globalThis.navigator,window=global
     await check();navigator.serviceWorker.ready.then(()=>{if(!destroyed)check();});
    }catch{ready=false;emit();}
   },
-  async activateUpdate({safe=false}={}){
+  async activateUpdate({safe=false,prepareReload=async()=>{},onReloadBlocked=()=>{}}={}){
    if(!safe||!registration?.waiting)return false;
-   const reload=()=>window.location.reload();
+   const reload=async()=>{try{await prepareReload();if(!destroyed)window.location.reload();}catch(error){onReloadBlocked(error);}};
    navigator.serviceWorker.addEventListener('controllerchange',reload,{once:true});
    const reply=await ask(registration.waiting,'ACTIVATE_SAFE_UPDATE');
    if(!reply?.accepted){navigator.serviceWorker.removeEventListener('controllerchange',reload);throw new Error('Cierra las otras ventanas de XGym antes de actualizar.');}

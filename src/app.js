@@ -103,11 +103,7 @@ export function mountApp(root, services = {}) {
   const RECOVERY_KEY = `${KEY}-recovery`;
   const defaults = { name: services.localAccess?.name?.slice(0,40) || DEFAULT_PROFILE_NAME, days: 3, minutes: 45, place: 'gym', goal: 'strength' };
   function normalizeState(saved) {
-    const restored = normalizeLegacyState(saved);
-    if (services.localAccess?.protected === false && restored.profile.name === 'Alex') {
-      restored.profile.name = DEFAULT_PROFILE_NAME;
-    }
-    return restored;
+    return normalizeLegacyState(saved);
   }
   const monday = (offset = 0) => { const d = new Date(now()); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + offset * 7); return dateISO(d); };
   const dateISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -568,7 +564,9 @@ export function mountApp(root, services = {}) {
       if(remaining===0&&d.restAlerts&&!checked.needsReview&&restAlertedFor!==alertId){restAlertedFor=alertId;try{const Audio=window.AudioContext??window.webkitAudioContext;if(Audio){audioContext??=new Audio();const oscillator=audioContext.createOscillator();oscillator.connect(audioContext.destination);oscillator.start();oscillator.stop(audioContext.currentTime+.15);}}catch{/* Visual fallback stays visible. */}}
     }
   }
+  const hasUnsavedChanges=()=>storageError||saveStatus==='error'||personalBusy.size>0||personalUnsaved.size>0||Boolean(healthDraftState.dirtyDrafts?.size)||Boolean(healthView?.hasUnsavedChanges?.())||Boolean(emotionDraftState.dirty);
   shell=createShell({root,persistence,now,localAccess:services.localAccess,timeZone:services.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,
+    hasUnsavedChanges,
     getState:()=>state,getView:()=>view,onState:updated=>{state=normalizeState(updated);saveStatus='confirmed';},render,notice:toast,offline:services.offline,fetcher:services.fetch??window.fetch?.bind(window),
     navigate:(destination,options={})=>{if(modal?.type==='detail')modal=null;view=destination;if(options.plan)showPlan=true;if(options.date){planningContext.selected=options.date;planningContext.period=options.date;}if(options.request)planningContext.rescheduleId=options.request;if(options.routineId)planningContext.routineId=options.routineId;render();},
     openSession:async(id,date)=>{try{if(workouts&&persistence.planning){await persistence.planning.selectWeek(date);await persistence.navigation.selectSession(persistence.ownerId,id);state=normalizeState(workouts.currentState());const index=state.week.findIndex(d=>d._sessionId===id);if(index<0)throw new Error('Sesión no disponible');state.selectedDay=index;await persist();}sessionOrigin='home';view='session';render();}catch(error){toast(error.message);}},
@@ -605,7 +603,7 @@ export function mountApp(root, services = {}) {
     root.replaceChildren();
     mounts.delete(root);
   }
-  const mounted = {destroy,hasUnsavedChanges:()=>storageError||personalUnsaved.size>0||Boolean(healthDraftState.dirtyDrafts?.size)||Boolean(healthView?.hasUnsavedChanges?.())||Boolean(emotionDraftState.dirty)};
+  const mounted = {destroy,hasUnsavedChanges};
   mounts.set(root, mounted);
   return mounted;
 }
