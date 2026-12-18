@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test --test-isolation=none tests/*.test.js",
-    "test:e2e": "node tests/storage-browser.mjs && node tests/browser.mjs && node tests/body-browser.mjs && node tests/personal-browser.mjs",
+    "test:e2e": "node tests/storage-browser.mjs && node tests/browser.mjs && node tests/body-browser.mjs && node tests/personal-browser.mjs && node tests/emotions-browser.mjs && node tests/planner-worker-browser.mjs",
     "test:storage": "node tests/storage-browser.mjs",
     "test:offline": "node tests/offline.mjs",
     "test:accounts": "node --test tests/account-vault-browser.mjs && node tests/local-access-browser.mjs",

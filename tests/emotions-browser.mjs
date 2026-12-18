@@ -14,7 +14,7 @@ let browser;
 try {
   if (server) {
     await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('server timeout')), 5000);
+      const timeout = setTimeout(() => reject(new Error('server timeout')), 15000);
       server.stdout.on('data', data => {
         if (String(data).includes('http://')) {
           clearTimeout(timeout);
@@ -44,7 +44,7 @@ try {
       sessionStorage.setItem('xgym-emotions-fixture', 'seeded');
     }
   }, JSON.stringify(legacyFixture()));
-  await page.goto(url);
+  await page.goto(url, {timeout: 30000});
 
   const note = page.locator('[data-emotion-form] textarea');
   async function openEmotions() {
