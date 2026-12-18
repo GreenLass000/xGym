@@ -20,3 +20,16 @@ test('stable Harbiz source IDs join unresolved exercises without joining equal n
  const sources=sessions.map((s,i)=>({id:s.sourceRecordId,sessionId:s.id,sourceSessionRevision:1,sourceSystem:'harbiz',exerciseIds:[i===2?'other':'same']}));
  const result=exerciseHistory(sessions,{sets,sources});assert.equal(result.length,2);assert.equal(result.find(g=>g.sessions.length===2).sessions.length,2);
 });
+
+test('search narrows separate exercise identities without redrawing statistics and preserves input on enrichment',async()=>{
+ const dom=new JSDOM('<div id="root"></div>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('#root');let resolveFetch;
+ const sessions=[{id:'a',date:'2026-01-01',origin:'local',setIds:['a','b','c'],legacyDay:{exercises:[{id:'x',name:'Press'},{id:'y',name:'Press'},{id:'z',name:'Sentadilla'}]}}];
+ const sets=['x','y','z'].map((id,i)=>({id:['a','b','c'][i],sessionId:'a',exerciseId:id,exerciseIndex:i,completed:true,actual:{reps:8,kg:null}}));
+ const view=mountProgress(root,{ownerId:'o',stats:{load:async()=>({sessions,sets,catalogue:[],settings:{}}),loadCatalogue:async()=>({exercises:[]})},fetcher:()=>new Promise(r=>resolveFetch=r)});await new Promise(r=>setTimeout(r,0));
+ const search=root.querySelector('[data-exercise-history-search]'),form=root.querySelector('[data-stats-form]');assert.ok(search);search.value='press';search.focus();search.dispatchEvent(new dom.window.Event('input',{bubbles:true}));assert.equal(root.querySelectorAll('[data-exercise-history-select] option').length,2);assert.equal(root.querySelector('[data-stats-form]'),form);
+ const select=root.querySelector('[data-exercise-history-select]');select.value='y';select.dispatchEvent(new dom.window.Event('change',{bubbles:true}));assert.equal(root.querySelector('[data-stats-form]'),form);search.focus();resolveFetch({ok:true,json:async()=>[]});await new Promise(r=>setTimeout(r,0));assert.equal(root.querySelector('[data-exercise-history-search]').value,'press');assert.equal(root.querySelector('[data-exercise-history-select]').value,'y');assert.equal(dom.window.document.activeElement,root.querySelector('[data-exercise-history-search]'));view.destroy();dom.window.close();
+});
+
+test('history excludes non workout statuses and invalid actuals while preserving variant and machine',async()=>{
+ const {exerciseHistory}=await import('../src/stats/metrics.js');const sessions=[{id:'a',date:'2026-01-01',status:'completed',origin:'local',setIds:['a'],legacyDay:{exercises:[{id:'x',name:'Press',variant:'Inclinado',machine:'Polea'}]}},{id:'b',date:'2026-01-02',status:'scheduled',origin:'local',setIds:['b']}];const sets=[{id:'a',sessionId:'a',exerciseId:'x',exerciseIndex:0,completed:true,actual:{reps:-1,kg:NaN}},{id:'b',sessionId:'b',exerciseId:'x',completed:true,actual:{reps:8,kg:10}}];const result=exerciseHistory(sessions,{sets});assert.equal(result[0].sessions.length,1);assert.deepEqual(result[0].sessions[0].sets[0],{reps:null,kg:null,variant:'Inclinado',machine:'Polea'});
+});

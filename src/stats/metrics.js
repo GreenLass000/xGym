@@ -7,12 +7,50 @@ const validNumber=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
 const stringList=value=>Array.isArray(value)&&value.every(v=>typeof v==='string'&&v.trim())?value:null;
 function readEvidence(snapshot){const e=snapshot?.statsEvidence;if(!e||typeof e!=='object'||Array.isArray(e))return null;if(!stringList(e.equipment)||!stringList(e.primaryMuscles)||!stringList(e.secondaryMuscles))return null;if(e.canonicalId!==undefined&&(typeof e.canonicalId!=='string'||e.canonicalId!==snapshot.id))return null;return e;}
 export function exerciseHistory(sessions,{sets=[],catalogue=[],mappings=[],sources=[]}={}){
- const byId=new Map(latest(sets).map(s=>[s.id,s])),seen=new Set(),groups=new Map();
- for(const session of latest(sessions).sort((a,b)=>b.date.localeCompare(a.date)))for(const id of session.setIds??[]){
-  const set=byId.get(id);if(!set||seen.has(id)||set.sessionId!==session.id||!(set.completed??(set.actual?.reps!=null||set.actual?.kg!=null)))continue;seen.add(id);
-  const snapshots=session.legacyDay?.exercises??[],matches=snapshots.filter(e=>e.id===set.exerciseId),candidate=set.exerciseIndex===undefined?(matches.length===1?matches[0]:null):snapshots[set.exerciseIndex],snapshot=candidate?.id===set.exerciseId?candidate:null;
-  const raw=set.exerciseId,targets=[...new Set(mappings.filter(m=>m.legacyIds?.includes(raw)).map(m=>m.exerciseId))],canonical=session.origin==='local'&&(session.planRevision??0)>0||catalogue.some(e=>e.canonical&&e.id===raw)||mappings.some(m=>m.exerciseId===raw)?raw:targets.length===1?targets[0]:raw;
-  const source=sources.find(x=>x.id===session.sourceRecordId&&x.sessionId===session.id&&x.sourceSessionRevision===session.revision),sourceId=source?.exerciseIds?.[set.exerciseIndex];const identity=raw.startsWith('harbiz-unresolved:')&&typeof sourceId==='string'&&sourceId.trim()?`harbiz-source:${JSON.stringify([source.sourceSystem,sourceId])}`:canonical;const exercise=catalogue.find(e=>e.id===canonical),group=groups.get(identity)??{id:identity,name:exercise?.name||snapshot?.name||canonical,sessions:[]};let entry=group.sessions.find(x=>x.id===session.id);if(!entry){entry={id:session.id,date:session.date,origin:session.origin,sets:[]};group.sessions.push(entry);}entry.sets.push({reps:set.actual?.reps??null,kg:set.actual?.kg??null,variant:snapshot?.variant??snapshot?.equipment??null});groups.set(identity,group);
+ const byId=new Map(latest(sets).map(set=>[set.id,set]));
+ const sourceById=new Map(sources.map(source=>[source.id,source]));
+ const catalogueById=new Map(catalogue.map(exercise=>[exercise.id,exercise]));
+ const seen=new Set(),groups=new Map();
+ const text=value=>typeof value==='string'&&value.trim()?value:null;
+ const canonicalId=(id,session)=>{
+  if(session.origin==='local'&&(session.planRevision??0)>0)return id;
+  if(catalogueById.get(id)?.canonical||mappings.some(mapping=>mapping.exerciseId===id))return id;
+  const targets=[...new Set(mappings.filter(mapping=>!mapping.deletedAt&&Array.isArray(mapping.legacyIds)&&mapping.legacyIds.includes(id)).map(mapping=>mapping.exerciseId))];
+  return targets.length===1?targets[0]:id;
+ };
+ for(const session of latest(sessions).sort((a,b)=>b.date.localeCompare(a.date))){
+  if(session.displayPlaceholder||['scheduled','rest','skipped'].includes(session.status))continue;
+  const snapshots=session.legacyDay?.exercises??[];
+  const source=sourceById.get(session.sourceRecordId);
+  const linkedSource=session.origin==='harbiz'&&source?.sessionId===session.id&&source.sourceSessionRevision===session.revision;
+  for(const id of session.setIds??[]){
+   const set=byId.get(id);
+   if(!set||seen.has(id)||set.sessionId!==session.id||(session.ownerId&&set.ownerId&&session.ownerId!==set.ownerId))continue;
+   if(!(set.completed??(set.actual?.reps!=null||set.actual?.kg!=null)))continue;
+   seen.add(id);
+   const raw=set.exerciseId;
+   const matches=snapshots.filter(exercise=>exercise?.id===raw);
+   const candidate=set.exerciseIndex===undefined?(matches.length===1?matches[0]:null):snapshots[set.exerciseIndex];
+   const snapshot=candidate?.id===raw?candidate:null;
+   const canonical=canonicalId(text(set.canonicalExerciseId)??raw,session);
+   const sourceId=linkedSource&&snapshot?text(source.exerciseIds?.[set.exerciseIndex]):null;
+   const identity=raw.startsWith('harbiz-unresolved:')&&canonical===raw&&sourceId
+    ?`harbiz-source:${JSON.stringify([source.sourceSystem,sourceId])}`:canonical;
+   const exercise=catalogueById.get(canonical);
+   const group=groups.get(identity)??{id:identity,name:text(exercise?.name)??text(snapshot?.name)??canonical,sessions:[]};
+   let entry=group.sessions.at(-1);
+   if(entry?.id!==session.id){
+    entry={id:session.id,date:session.date,origin:session.origin,sets:[]};
+    group.sessions.push(entry);
+   }
+   entry.sets.push({
+    reps:validNumber(set.actual?.reps)?set.actual.reps:null,
+    kg:validNumber(set.actual?.kg)?set.actual.kg:null,
+    variant:text(set.variant)??text(set.variantId)??text(snapshot?.variant)??text(snapshot?.variantId),
+    machine:text(set.machine)??text(snapshot?.machine),
+   });
+   groups.set(identity,group);
+  }
  }
  return [...groups.values()];
 }
@@ -45,7 +83,7 @@ export function createStatsService({ownerId,transact,library}){
  const rows=(snapshot,collection)=>snapshot.entities.filter(r=>r.collection===collection&&!r.value.deletedAt&&r.value.ownerId===ownerId).map(r=>r.value);
  return {
   loadCatalogue: async input=>{const loaded=await library.load(input);currentCatalogue=structuredClone(loaded.exercises??[]);return loaded;},
-  async load(){const catalogue=structuredClone(currentCatalogue),catalogueUnavailable=false;return transact(snapshot=>{let settings={};try{settings=validateStatsSettings(rows(snapshot,'appStates').find(r=>r.id==='current')?.extensions?.stats??{});}catch{}const mappings=rows(snapshot,'exerciseMappings').filter(m=>{try{validateRecord('exerciseMappings',m);return m.evidence.reviewerId===ownerId;}catch{return false;}});const sources=rows(snapshot,'sourceRecords').map(s=>({id:s.id,sessionId:s.sessionId,sourceSessionRevision:s.sourceSessionRevision,sourceSystem:s.sourceSystem,exerciseIds:(s.normalized?.mappingDecisions??[]).map(d=>d.input)}));return {changes:[],result:()=>({sessions:rows(snapshot,'workoutSessions'),sets:rows(snapshot,'workoutSets'),sources,catalogue,mappings,catalogueUnavailable,settings})};});},
+  async load(){const catalogue=structuredClone(currentCatalogue),catalogueUnavailable=false;return transact(snapshot=>{let settings={};try{settings=validateStatsSettings(rows(snapshot,'appStates').find(r=>r.id==='current')?.extensions?.stats??{});}catch{}const mappings=rows(snapshot,'exerciseMappings').filter(m=>{try{validateRecord('exerciseMappings',m);return m.evidence.reviewerId===ownerId;}catch{return false;}});const sources=rows(snapshot,'sourceRecords').map(s=>({id:s.id,sessionId:s.sessionId,sourceSessionRevision:s.sourceSessionRevision,sourceSystem:s.sourceSystem,exerciseIds:Array.isArray(s.normalized?.mappingDecisions)?s.normalized.mappingDecisions.map(d=>typeof d?.input==='string'?d.input:null):[]}));return {changes:[],result:()=>({sessions:rows(snapshot,'workoutSessions'),sets:rows(snapshot,'workoutSets'),sources,catalogue,mappings,catalogueUnavailable,settings})};});},
   async buildReport(owner,range,format){if(owner!==ownerId)throw new Error('Owner mismatch');validateLocalDate(range.start);validateLocalDate(range.end);if(range.start>range.end)throw new Error('Intervalo no válido');const data=await this.load();const sessions=data.sessions.filter(s=>range.origin==='harbiz'?s.origin==='harbiz':range.origin==='own'?s.origin!=='harbiz':true);const metrics=computeMetrics(sessions,{sets:data.sets,catalogue:data.catalogue,mappings:data.mappings},range);return serializeMetricsReport(owner,range,format,metrics,range.group??'week');},
   save(owner,settings){if(owner!==ownerId)throw new Error('Owner mismatch');settings=validateStatsSettings(settings);return transact(snapshot=>{const record=rows(snapshot,'appStates').find(r=>r.id==='current');if(!record)throw new Error('Vista local no disponible');return {changes:[{collection:'appStates',record:{...record,extensions:{...record.extensions,stats:structuredClone(settings)}},expectedRevision:record.revision}],refreshDisplay:true,result:()=>structuredClone(settings)};});}
  };

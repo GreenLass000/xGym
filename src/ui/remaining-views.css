@@ -120,3 +120,21 @@
  #body-view { background-image:url('../assets/xgym/fondos/fondo-alivio-movil.svg'); background-size:100% auto; }
 }
 #stats-view .progress-activity { border: 0; background: transparent; padding: 0 0 12px; }
+
+#stats-view .exercise-history {
+  background:var(--paper); border:1px solid var(--line); border-radius:17px;
+  padding:clamp(1rem,3vw,1.5rem); margin-block:0 1.5rem;
+}
+.exercise-history-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.exercise-history-controls .form-label { min-width:0; margin:0; }
+.exercise-history-controls input,.exercise-history-controls select { width:100%; min-width:0; }
+.exercise-history-count { color:var(--muted); font-size:.875rem; }
+.exercise-history-detail { max-height:28rem; overflow:auto; overscroll-behavior:contain; padding-inline-end:.4rem; }
+.exercise-history-session { padding:.85rem 0; border-top:1px solid var(--line); }
+.exercise-history-session h3 { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:.3rem; margin:0 0 .5rem; font-size:1rem; }
+.exercise-history-session h3 small { font-size:.8rem; color:var(--muted); font-weight:normal; }
+.exercise-history-session ul { list-style:none; padding:0; margin:0; }
+.exercise-history-session li { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.2fr); gap:.45rem; align-items:baseline; padding:.45rem 0; font-size:.875rem; overflow-wrap:anywhere; }
+.exercise-history-session li small { grid-column:2 / -1; color:var(--muted); }
+.exercise-history-detail:focus-visible { outline:3px solid var(--focus-ring); outline-offset:3px; }
+@media(max-width:650px){ .exercise-history-controls { grid-template-columns:1fr; gap:.65rem; } .exercise-history-session li { font-size:.8rem; } }
