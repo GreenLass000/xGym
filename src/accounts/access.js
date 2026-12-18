@@ -4,7 +4,7 @@ import {mountAccessView} from '../views/access.js';
 const emptyLegacyStorage = {getItem: () => null};
 
 /** Each workspace owns a disposable DOM root as well as its persistence lifecycle. */
-export function mountLocalAccess(root, {accounts, offline, secure = true, mountWorkspace = mountPersistentApp}) {
+export function mountLocalAccess(root, {accounts, offline, serverHistory, secure = true, mountWorkspace = mountPersistentApp}) {
  const window = root.ownerDocument.defaultView;
  let generation = 0;
  let destroyed = false;
@@ -87,6 +87,7 @@ export function mountLocalAccess(root, {accounts, offline, secure = true, mountW
   try {
    const handle = mountWorkspace(workspaceRoot, {
     offline,
+    serverHistory,
     localAccess: {protected: protectedWorkspace, name: session?.account.name},
     ...(protectedWorkspace && {db: session.db, legacyStorage: emptyLegacyStorage, requirePersistence: true}),
    });

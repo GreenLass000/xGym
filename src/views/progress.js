@@ -1,3 +1,4 @@
+import {mergeServerHistory,serverHistoryStatus} from '../history/server.js';
 import {computeMetrics,groupActivity,groupMuscles,exerciseHistory} from '../stats/metrics.js';
 import {computeAchievements} from '../stats/gamification.js';
 import {buildReport} from '../stats/reports.js';
@@ -70,8 +71,8 @@ function historyMarkup(groups,selected,query){
  const filtered=matchingHistory(groups,query),group=filtered.find(item=>item.id===selected);
  return `<section class="exercise-history" aria-label="Historial de ejercicios"><h2>Historial de ejercicios</h2><p>Consulta todas tus series realizadas.</p><div class="exercise-history-controls"><label class="form-label">Buscar ejercicio <input type="search" data-exercise-history-search value="${esc(query)}" placeholder="Nombre del ejercicio"></label><label class="form-label">Ejercicio <select data-exercise-history-select ${filtered.length?'':'disabled'}>${historyOptions(filtered,selected)}</select></label></div><p class="exercise-history-count" role="status" data-exercise-history-count>${group?`${group.sessions.length} ${group.sessions.length===1?'sesión':'sesiones'}`:''}</p><div class="exercise-history-detail" data-exercise-history-detail tabindex="0" role="region" aria-label="Series por fecha">${historyDetail(group)}</div></section>`;
 }
-export function mountProgress(root,{stats,ownerId,fetcher,onSaved}){
- let alive=true,data,settings,metrics,selectedExercise,historyQuery='',histories=[];const window=root.ownerDocument.defaultView,activeUrls=new Map();
+export function mountProgress(root,{stats,ownerId,fetcher,onSaved,serverHistory}){
+ let alive=true,data,settings,metrics,selectedExercise,historyQuery='',histories=[],serverResult=serverHistory?{status:'loading'}:null;const window=root.ownerDocument.defaultView,activeUrls=new Map();
  const revoke=url=>{const timer=activeUrls.get(url);if(timer===undefined)return;activeUrls.delete(url);window.clearTimeout(timer);window.URL.revokeObjectURL(url);};
  const draw=(preserve=false,update='')=>{
   const active=root.ownerDocument.activeElement;
@@ -92,7 +93,7 @@ export function mountProgress(root,{stats,ownerId,fetcher,onSaved}){
   const matching=matchingHistory(histories,historyQuery);
   const selectedGroup=matching.find(g=>g.id===selectedExercise)??matching.find(g=>oldHistory?.setIds.some(id=>g.setIds.includes(id)));
   selectedExercise=selectedGroup?.id??matching[0]?.id;
-  root.innerHTML=historyMarkup(histories,selectedExercise,historyQuery)+(data.catalogueUnavailable?'<p role="status">Catálogo no disponible: se usan los datos de ejercicios guardados cuando existen; las demás atribuciones quedan sin identificar.</p>':'')+progressMarkup({metrics,settings,group:settings.group??'week'});
+  root.innerHTML=serverHistoryStatus(serverResult)+historyMarkup(histories,selectedExercise,historyQuery)+(data.catalogueUnavailable?'<p role="status">Catálogo no disponible: se usan los datos de ejercicios guardados cuando existen; las demás atribuciones quedan sin identificar.</p>':'')+progressMarkup({metrics,settings,group:settings.group??'week'});
   if(!preserve)return;
   root.querySelector('[data-stats-status]').textContent=[announcement,update].filter(Boolean).join(' ');
   const inputs=[...root.querySelectorAll('form input, form select, form button')];
@@ -113,7 +114,7 @@ export function mountProgress(root,{stats,ownerId,fetcher,onSaved}){
   else if(focusedExport)root.querySelector(`[data-stats-export="${focusedExport}"]`)?.focus();
  };
  const submit=async e=>{if(!e.target.matches('[data-stats-form]'))return;e.preventDefault();e.stopPropagation();const f=new window.FormData(e.target),start=f.get('start')||firstDate,end=f.get('end')||lastDate;if(start>end){root.querySelector('[data-stats-status]').textContent='El inicio debe preceder al final.';return;}const next={start,end,origin:f.get('origin'),group:f.get('group'),widgets:f.getAll('widget'),motivation:Object.fromEntries(options.map(([v])=>[v,f.has(v)]))};try{settings=await stats.save(ownerId,next);onSaved?.();if(alive){draw();root.querySelector('[data-stats-status]').textContent='Preferencias guardadas en este dispositivo.';root.querySelector('[data-stats-form] button')?.focus();}}catch(error){root.querySelector('[data-stats-status]').textContent=`No se pudieron guardar las preferencias: ${error.message}`;}};
- const click=async e=>{const button=e.target.closest('[data-stats-export]');if(!button)return;let blob;try{blob=stats.buildReport?await stats.buildReport(ownerId,{...metrics.range,origin:settings.origin??'all',group:settings.group??'week'},button.dataset.statsExport):buildReport(ownerId,metrics.range,button.dataset.statsExport,metrics,settings.group??'week');}catch(error){if(alive)root.querySelector('[data-stats-status]').textContent=`No se pudo generar el informe: ${error.message}`;return;}if(!alive)return;const url=window.URL.createObjectURL(blob),a=root.ownerDocument.createElement('a');activeUrls.set(url,window.setTimeout(()=>revoke(url),1000));a.href=url;a.download=`xgym-informe.${button.dataset.statsExport}`;a.click();};
+ const click=async e=>{const button=e.target.closest('[data-stats-export]');if(!button)return;let blob;try{blob=stats.buildReport&&serverResult?.status!=='ready'?await stats.buildReport(ownerId,{...metrics.range,origin:settings.origin??'all',group:settings.group??'week'},button.dataset.statsExport):buildReport(ownerId,metrics.range,button.dataset.statsExport,metrics,settings.group??'week');}catch(error){if(alive)root.querySelector('[data-stats-status]').textContent=`No se pudo generar el informe: ${error.message}`;return;}if(!alive)return;const url=window.URL.createObjectURL(blob),a=root.ownerDocument.createElement('a');activeUrls.set(url,window.setTimeout(()=>revoke(url),1000));a.href=url;a.download=`xgym-informe.${button.dataset.statsExport}`;a.click();};
  const updateHistory=(updateOptions=false)=>{
   const filtered=matchingHistory(histories,historyQuery);
   const group=filtered.find(item=>item.id===selectedExercise)??filtered[0];
@@ -131,6 +132,16 @@ export function mountProgress(root,{stats,ownerId,fetcher,onSaved}){
  const change=event=>{if(event.target.matches('[data-exercise-history-select]')){selectedExercise=event.target.value;updateHistory();}};
  const input=event=>{if(event.target.matches('[data-exercise-history-search]')){historyQuery=event.target.value;updateHistory(true);}};
  root.addEventListener('input',input);root.addEventListener('change',change);root.addEventListener('submit',submit);root.addEventListener('click',click);root.textContent='Cargando estadísticas locales…';
- (async()=>{try{data=await stats.load();if(!alive)return;settings=data.settings;draw();if(fetcher){try{const response=await fetcher('/exercise-library.json');if(!response.ok)throw new Error('Catálogo no disponible');const loaded=await stats.loadCatalogue?.(await response.json());if(!alive)return;data.catalogue=loaded?.exercises??data.catalogue;data.catalogueUnavailable=false;draw(true,'Catálogo actualizado.');}catch{if(!alive)return;data.catalogueUnavailable=true;draw(true,'Catálogo no disponible.');}}}catch(error){if(alive)root.textContent=`No se pudieron cargar las estadísticas: ${error.message}`;}})();
+ (async()=>{try{data=await stats.load();if(!alive)return;settings=data.settings;draw();if(serverHistory){
+    serverHistory.load().then(async result=>{
+     if(!alive)return;
+     if(result.status==='ready'){
+      const merged=await mergeServerHistory(data,result.data);
+      if(!alive)return;
+      data={...data,sessions:merged.sessions,sets:merged.sets,sources:merged.sources};
+     }
+     serverResult=result;draw(true);
+    }).catch(()=>{if(alive){serverResult={status:'unavailable'};draw(true);}});
+   }if(fetcher){try{const response=await fetcher('/exercise-library.json');if(!response.ok)throw new Error('Catálogo no disponible');const loaded=await stats.loadCatalogue?.(await response.json());if(!alive)return;data.catalogue=loaded?.exercises??data.catalogue;data.catalogueUnavailable=false;draw(true,'Catálogo actualizado.');}catch{if(!alive)return;data.catalogueUnavailable=true;draw(true,'Catálogo no disponible.');}}}catch(error){if(alive)root.textContent=`No se pudieron cargar las estadísticas: ${error.message}`;}})();
  return {destroy(){alive=false;root.removeEventListener('input',input);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('click',click);for(const url of activeUrls.keys())revoke(url);}};
 }
