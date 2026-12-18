@@ -51,7 +51,7 @@ export function progressMarkup({metrics:m,settings={},group='week'}){
 const foldHistory=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function matchingHistory(groups,query){
  const term=foldHistory(query.trim());
- return groups.filter(group=>foldHistory(group.name).includes(term));
+ return groups.filter(group=>[group.name,...group.names].some(name=>foldHistory(name).includes(term)));
 }
 function historyOptions(groups,selected){
  const counts=new Map();
@@ -73,7 +73,45 @@ function historyMarkup(groups,selected,query){
 export function mountProgress(root,{stats,ownerId,fetcher,onSaved}){
  let alive=true,data,settings,metrics,selectedExercise,historyQuery='',histories=[];const window=root.ownerDocument.defaultView,activeUrls=new Map();
  const revoke=url=>{const timer=activeUrls.get(url);if(timer===undefined)return;activeUrls.delete(url);window.clearTimeout(timer);window.URL.revokeObjectURL(url);};
- const draw=(preserve=false,update='')=>{const active=root.ownerDocument.activeElement;const historyFocused=preserve&&active?.matches('[data-exercise-history-select],[data-exercise-history-search]')?active.hasAttribute('data-exercise-history-search')?'search':'select':null;const caret=historyFocused==='search'?[active.selectionStart,active.selectionEnd]:null;const focusedExport=preserve?root.ownerDocument.activeElement?.dataset.statsExport:null;const announcement=preserve?root.querySelector('[data-stats-status]')?.textContent:'';const old=[...root.querySelectorAll('form input, form select, form button')],saved=preserve?old.map(e=>({name:e.name,value:e.value,checked:e.checked,type:e.type})):[],focused=preserve?old.indexOf(root.ownerDocument.activeElement):-1;const range={start:settings.start??firstDate,end:settings.end??lastDate},sessions=data.sessions.filter(s=>settings.origin==='harbiz'?s.origin==='harbiz':settings.origin==='own'?s.origin!=='harbiz':true);metrics=computeMetrics(sessions,{sets:data.sets,catalogue:data.catalogue,mappings:data.mappings??[]},range);histories=exerciseHistory(data.sessions,{sets:data.sets,catalogue:data.catalogue,mappings:data.mappings??[],sources:data.sources??[]});const matching=matchingHistory(histories,historyQuery);selectedExercise=matching.some(g=>g.id===selectedExercise)?selectedExercise:matching[0]?.id;root.innerHTML=historyMarkup(histories,selectedExercise,historyQuery)+(data.catalogueUnavailable?'<p role="status">Catálogo no disponible: se usan los datos de ejercicios guardados cuando existen; las demás atribuciones quedan sin identificar.</p>':'')+progressMarkup({metrics,settings,group:settings.group??'week'});if(preserve){root.querySelector('[data-stats-status]').textContent=[announcement,update].filter(Boolean).join(' ');const inputs=[...root.querySelectorAll('form input, form select, form button')];for(let i=0;i<inputs.length;i++){const before=saved[i],input=inputs[i];if(!before||before.name!==input.name||before.type!==input.type)continue;if(input.type==='checkbox')input.checked=before.checked;else input.value=before.value;}if(historyFocused){const control=root.querySelector(`[data-exercise-history-${historyFocused}]`);control?.focus();if(caret)control?.setSelectionRange(...caret);}else if(focused>=0)inputs[focused]?.focus();else if(focusedExport)root.querySelector(`[data-stats-export="${focusedExport}"]`)?.focus();}};
+ const draw=(preserve=false,update='')=>{
+  const active=root.ownerDocument.activeElement;
+  const historyFocused=preserve?['search','select','detail'].find(type=>active?.hasAttribute(`data-exercise-history-${type}`)):null;
+  const caret=historyFocused==='search'?[active.selectionStart,active.selectionEnd]:null;
+  const oldHistory=histories.find(item=>item.id===selectedExercise);
+  const priorHistoryScroll=preserve?root.querySelector('[data-exercise-history-detail]')?.scrollTop??0:0;
+  const focusedExport=preserve?active?.dataset.statsExport:null;
+  const announcement=preserve?root.querySelector('[data-stats-status]')?.textContent:'';
+  const old=[...root.querySelectorAll('form input, form select, form button')];
+  const saved=preserve?old.map(e=>({name:e.name,value:e.value,checked:e.checked,type:e.type})):[];
+  const focused=preserve?old.indexOf(active):-1;
+  const range={start:settings.start??firstDate,end:settings.end??lastDate};
+  const sessions=data.sessions.filter(s=>settings.origin==='harbiz'?s.origin==='harbiz':settings.origin==='own'?s.origin!=='harbiz':true);
+  const evidence={sets:data.sets,catalogue:data.catalogue,mappings:data.mappings??[]};
+  metrics=computeMetrics(sessions,evidence,range);
+  histories=exerciseHistory(data.sessions,{...evidence,sources:data.sources??[]});
+  const matching=matchingHistory(histories,historyQuery);
+  const selectedGroup=matching.find(g=>g.id===selectedExercise)??matching.find(g=>oldHistory?.setIds.some(id=>g.setIds.includes(id)));
+  selectedExercise=selectedGroup?.id??matching[0]?.id;
+  root.innerHTML=historyMarkup(histories,selectedExercise,historyQuery)+(data.catalogueUnavailable?'<p role="status">Catálogo no disponible: se usan los datos de ejercicios guardados cuando existen; las demás atribuciones quedan sin identificar.</p>':'')+progressMarkup({metrics,settings,group:settings.group??'week'});
+  if(!preserve)return;
+  root.querySelector('[data-stats-status]').textContent=[announcement,update].filter(Boolean).join(' ');
+  const inputs=[...root.querySelectorAll('form input, form select, form button')];
+  for(let i=0;i<inputs.length;i++){
+   const before=saved[i],input=inputs[i];
+   if(!before||before.name!==input.name||before.type!==input.type)continue;
+   if(input.type==='checkbox')input.checked=before.checked;else input.value=before.value;
+  }
+  if(selectedGroup&&oldHistory){
+   const detail=root.querySelector('[data-exercise-history-detail]');
+   if(detail)detail.scrollTop=priorHistoryScroll;
+  }
+  if(historyFocused){
+   const control=root.querySelector(`[data-exercise-history-${historyFocused}]`);
+   control?.focus({preventScroll:true});
+   if(caret)control?.setSelectionRange(...caret);
+  }else if(focused>=0)inputs[focused]?.focus();
+  else if(focusedExport)root.querySelector(`[data-stats-export="${focusedExport}"]`)?.focus();
+ };
  const submit=async e=>{if(!e.target.matches('[data-stats-form]'))return;e.preventDefault();e.stopPropagation();const f=new window.FormData(e.target),start=f.get('start')||firstDate,end=f.get('end')||lastDate;if(start>end){root.querySelector('[data-stats-status]').textContent='El inicio debe preceder al final.';return;}const next={start,end,origin:f.get('origin'),group:f.get('group'),widgets:f.getAll('widget'),motivation:Object.fromEntries(options.map(([v])=>[v,f.has(v)]))};try{settings=await stats.save(ownerId,next);onSaved?.();if(alive){draw();root.querySelector('[data-stats-status]').textContent='Preferencias guardadas en este dispositivo.';root.querySelector('[data-stats-form] button')?.focus();}}catch(error){root.querySelector('[data-stats-status]').textContent=`No se pudieron guardar las preferencias: ${error.message}`;}};
  const click=async e=>{const button=e.target.closest('[data-stats-export]');if(!button)return;let blob;try{blob=stats.buildReport?await stats.buildReport(ownerId,{...metrics.range,origin:settings.origin??'all',group:settings.group??'week'},button.dataset.statsExport):buildReport(ownerId,metrics.range,button.dataset.statsExport,metrics,settings.group??'week');}catch(error){if(alive)root.querySelector('[data-stats-status]').textContent=`No se pudo generar el informe: ${error.message}`;return;}if(!alive)return;const url=window.URL.createObjectURL(blob),a=root.ownerDocument.createElement('a');activeUrls.set(url,window.setTimeout(()=>revoke(url),1000));a.href=url;a.download=`xgym-informe.${button.dataset.statsExport}`;a.click();};
  const updateHistory=(updateOptions=false)=>{

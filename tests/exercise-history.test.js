@@ -33,3 +33,35 @@ test('search narrows separate exercise identities without redrawing statistics a
 test('history excludes non workout statuses and invalid actuals while preserving variant and machine',async()=>{
  const {exerciseHistory}=await import('../src/stats/metrics.js');const sessions=[{id:'a',date:'2026-01-01',status:'completed',origin:'local',setIds:['a'],legacyDay:{exercises:[{id:'x',name:'Press',variant:'Inclinado',machine:'Polea'}]}},{id:'b',date:'2026-01-02',status:'scheduled',origin:'local',setIds:['b']}];const sets=[{id:'a',sessionId:'a',exerciseId:'x',exerciseIndex:0,completed:true,actual:{reps:-1,kg:NaN}},{id:'b',sessionId:'b',exerciseId:'x',completed:true,actual:{reps:8,kg:10}}];const result=exerciseHistory(sessions,{sets});assert.equal(result[0].sessions.length,1);assert.deepEqual(result[0].sessions[0].sets[0],{reps:null,kg:null,variant:'Inclinado',machine:'Polea'});
 });
+
+test('catalogue renaming keeps a selected exercise and its historical search match',async()=>{
+ const dom=new JSDOM('<div id="root"></div>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('#root');let resolveFetch;
+ const sessions=[{id:'a',date:'2026-01-01',origin:'local',setIds:['a'],legacyDay:{exercises:[{id:'x',name:'Sentadilla'}]}}];
+ const sets=[{id:'a',sessionId:'a',exerciseId:'x',completed:true,actual:{reps:8,kg:20}}];
+ const stats={load:async()=>({sessions,sets,catalogue:[],settings:{}}),loadCatalogue:async()=>({exercises:[{id:'x',name:'Squat',canonical:true}]})};
+ const view=mountProgress(root,{stats,ownerId:'o',fetcher:()=>new Promise(r=>resolveFetch=r)});await new Promise(r=>setTimeout(r,0));
+ const search=root.querySelector('[data-exercise-history-search]');search.value='sentadilla';search.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
+ resolveFetch({ok:true,json:async()=>[]});await new Promise(r=>setTimeout(r,0));
+ assert.equal(root.querySelector('[data-exercise-history-select]').value,'x');assert.match(root.querySelector('[data-exercise-history-detail]').textContent,/20 kg/);view.destroy();dom.window.close();
+});
+
+test('linked unresolved Harbiz source IDs join a confirmed canonical exercise',async()=>{
+ const {exerciseHistory}=await import('../src/stats/metrics.js');
+ const sessions=['a','b'].map((id,i)=>({id,date:`2026-01-0${i+1}`,origin:'harbiz',sourceRecordId:`source-${id}`,revision:1,setIds:[id],legacyDay:{exercises:[{id:i?'x':`harbiz-unresolved:${id}:0`,name:'Press'}]}}));
+ const sets=sessions.map(s=>({id:s.id,sessionId:s.id,exerciseId:s.legacyDay.exercises[0].id,exerciseIndex:0,completed:true,actual:{reps:8,kg:null}}));
+ const sources=sessions.map(s=>({id:s.sourceRecordId,sessionId:s.id,sourceSessionRevision:1,sourceSystem:'harbiz',exerciseIds:['x']}));
+ const result=exerciseHistory(sessions,{sets,sources,catalogue:[{id:'x',name:'Press',canonical:true}]});assert.equal(result.length,1);assert.equal(result[0].sessions.length,2);
+});
+
+test('enrichment retains selected imported history and focused scroll region when identity becomes canonical',async()=>{
+ const dom=new JSDOM('<div id="root"></div>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('#root');let resolveFetch;
+ const raw='harbiz-unresolved:a:0';
+ const sessions=[{id:'a',date:'2026-01-01',origin:'harbiz',sourceRecordId:'source-a',revision:1,setIds:['a'],legacyDay:{exercises:[{id:raw,name:'Press antiguo'}]}}];
+ const sets=[{id:'a',sessionId:'a',exerciseId:raw,exerciseIndex:0,completed:true,actual:{reps:8,kg:20}}];
+ const sources=[{id:'source-a',sessionId:'a',sourceSessionRevision:1,sourceSystem:'harbiz',exerciseIds:['x']}];
+ const stats={load:async()=>({sessions,sets,sources,catalogue:[],settings:{}}),loadCatalogue:async()=>({exercises:[{id:'x',name:'Press nuevo',canonical:true}]})};
+ const view=mountProgress(root,{stats,ownerId:'o',fetcher:()=>new Promise(r=>resolveFetch=r)});await new Promise(r=>setTimeout(r,0));
+ const detail=root.querySelector('[data-exercise-history-detail]');detail.scrollTop=42;detail.focus();
+ resolveFetch({ok:true,json:async()=>[]});await new Promise(r=>setTimeout(r,0));
+ assert.equal(root.querySelector('[data-exercise-history-select]').value,'x');assert.equal(root.querySelector('[data-exercise-history-detail]').scrollTop,42);assert.equal(dom.window.document.activeElement,root.querySelector('[data-exercise-history-detail]'));view.destroy();dom.window.close();
+});

@@ -32,12 +32,19 @@ export function exerciseHistory(sessions,{sets=[],catalogue=[],mappings=[],sourc
    const matches=snapshots.filter(exercise=>exercise?.id===raw);
    const candidate=set.exerciseIndex===undefined?(matches.length===1?matches[0]:null):snapshots[set.exerciseIndex];
    const snapshot=candidate?.id===raw?candidate:null;
-   const canonical=canonicalId(text(set.canonicalExerciseId)??raw,session);
+   let canonical=canonicalId(text(set.canonicalExerciseId)??raw,session);
    const sourceId=linkedSource&&snapshot?text(source.exerciseIds?.[set.exerciseIndex]):null;
+   if(raw.startsWith('harbiz-unresolved:')&&canonical===raw&&sourceId){
+    const resolved=canonicalId(sourceId,session);
+    if(resolved!==sourceId||catalogueById.get(sourceId)?.canonical||mappings.some(mapping=>!mapping.deletedAt&&mapping.exerciseId===sourceId))canonical=resolved;
+   }
    const identity=raw.startsWith('harbiz-unresolved:')&&canonical===raw&&sourceId
     ?`harbiz-source:${JSON.stringify([source.sourceSystem,sourceId])}`:canonical;
    const exercise=catalogueById.get(canonical);
-   const group=groups.get(identity)??{id:identity,name:text(exercise?.name)??text(snapshot?.name)??canonical,sessions:[]};
+   const group=groups.get(identity)??{id:identity,name:text(exercise?.name)??text(snapshot?.name)??canonical,names:[],setIds:[],sessions:[]};
+   const historicalName=text(snapshot?.name);
+   if(historicalName&&!group.names.includes(historicalName))group.names.push(historicalName);
+   group.setIds.push(id);
    let entry=group.sessions.at(-1);
    if(entry?.id!==session.id){
     entry={id:session.id,date:session.date,origin:session.origin,sets:[]};
