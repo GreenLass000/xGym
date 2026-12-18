@@ -414,16 +414,26 @@ test('proposal uses the caller profile captured before asynchronous calculation'
  const preview=await pending;assert.equal(preview.profile.days,profile.days);assert.deepEqual(preview.profile.equipment,profile.equipment);
 });
 
-test('library publication or historical alias changes during calculation reject the preview',async()=>{
- for(const change of ['publication','alias']){
+test('unchanged library republication does not invalidate a calculation, but historical aliases do',async()=>{
+ for(const change of ['unchanged','raw','canonical']){
   let release,started,version=0,alias=false;const ready=new Promise(resolve=>started=resolve);
   const calculate=async (...args)=>{started();await new Promise(resolve=>release=resolve);return proposeBlock(...args);};
   const catalogue=exercises().map(ex=>({...ex,places:['home','gym','outdoor']}));
-  const library={recommendable:()=>catalogue,publicationStamp:()=>version,resolveExerciseId:id=>alias&&id==='historical-only'?'squat':id};
+  const library={recommendable:()=>structuredClone(catalogue),publicationStamp:()=>version,resolveExerciseId:id=>alias&&id===(change==='raw'?'historical-raw':'historical-canonical')?'squat':id};
   const {service,read}=fixture(undefined,undefined,calculate,library);
-  read().entities.find(row=>row.collection==='workoutSets').value.exerciseId='historical-only';const before=structuredClone(read());
+  const set=read().entities.find(row=>row.collection==='workoutSets').value;set.exerciseId='historical-raw';set.canonicalExerciseId='historical-canonical';const before=structuredClone(read());
   const pending=service.proposeWeek(profile,'2026-11-09');await ready;
-  if(change==='publication')version++;else alias=true;
-  release();await assert.rejects(pending,/Biblioteca modificada/);assert.deepEqual(read(),before);
+  version++;alias=change!=='unchanged';release();
+  if(change==='unchanged')assert.ok((await pending).id);
+  else {await assert.rejects(pending,/Biblioteca modificada/);assert.deepEqual(read(),before);}
  }
+});
+
+test('canonical-only resolution changes after preview invalidate approval',async()=>{
+ let alias=false;const catalogue=exercises().map(ex=>({...ex,places:['home','gym','outdoor']}));
+ const library={recommendable:()=>catalogue,resolveExerciseId:id=>alias&&id==='historical-canonical'?'squat':id};
+ const {service,read}=fixture(undefined,undefined,undefined,library);const set=read().entities.find(row=>row.collection==='workoutSets').value;
+ set.exerciseId='historical-raw';set.canonicalExerciseId='historical-canonical';
+ const preview=await service.proposeWeek(profile,'2026-11-09');alias=true;
+ await assert.rejects(service.approveProposal('local:test',preview.id,0),/obsoleta|recalcular/i);
 });

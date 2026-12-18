@@ -18,8 +18,8 @@ import {validateRecord} from '../domain/model.js';
 export function createPlanningService({ownerId,transact,currentState,library,calculate=calculateBlock,newId=()=>crypto.randomUUID()}){
  const catalogueStamp=snapshot=>{
   const catalogue=library.recommendable();
-  const ids=[...new Set([...catalogue.map(e=>e.id),...rows(snapshot,'workoutSets').map(set=>set.exerciseId)])].sort();
-  return stableJSON({publication:library.publicationStamp?.()??null,catalogue,aliases:ids.map(id=>[id,library.resolveExerciseId(id)??null])});
+  const ids=[...new Set([...catalogue.map(e=>e.id),...rows(snapshot,'workoutSets').flatMap(set=>[set.exerciseId,set.canonicalExerciseId].filter(Boolean))])].sort();
+  return stableJSON({catalogue,aliases:ids.map(id=>[id,library.resolveExerciseId(id)??null])});
  };
  const checkOwner=owner=>{if(owner!==ownerId)throw new Error('Owner mismatch');};
  const rows=(snapshot,collection)=>snapshot.entities.filter(r=>r.collection===collection&&r.value.ownerId===ownerId&&!r.value.deletedAt).map(r=>r.value);
@@ -42,7 +42,7 @@ export function createPlanningService({ownerId,transact,currentState,library,cal
  const profileContext=profile=>Object.fromEntries(['days','minutes','place','goal','equipment','restrictions','dayContexts','preferredExerciseIds','excludedExerciseIds','availability','availableDates','blockedDates','preferredDays'].filter(k=>profile?.[k]!==undefined).map(k=>[k,objective(profile[k])]));
  const fingerprint=(snapshot,draft)=>{
   const catalogue=library.recommendable().map(e=>objective(e));
-  const aliases=[...new Set(rows(snapshot,'workoutSets').map(s=>s.exerciseId).concat(catalogue.map(e=>e.id)))].sort().map(id=>[id,library.resolveExerciseId(id)??null]);
+  const aliases=[...new Set(rows(snapshot,'workoutSets').flatMap(s=>[s.exerciseId,s.canonicalExerciseId].filter(Boolean)).concat(catalogue.map(e=>e.id)))].sort().map(id=>[id,library.resolveExerciseId(id)??null]);
   const sessions=rows(snapshot,'workoutSessions').map(s=>({id:s.id,date:s.date,status:s.status,place:s.place,elapsed:s.elapsed,sourceIdentity:s.sourceIdentity,sourceRecordId:s.sourceRecordId,sourceLinkedRevision:s.sourceRecordId?s.revision:undefined,blocked:s.blocked,protected:s.protected,explicitRest:s.explicitRest,setIds:s.setIds,origin:s.origin,legacyDay:objective(s.legacyDay)})).sort((a,b)=>a.id.localeCompare(b.id));
   const sets=rows(snapshot,'workoutSets').map(s=>({id:s.id,sessionId:s.sessionId,exerciseId:s.exerciseId,canonicalExerciseId:s.canonicalExerciseId,exerciseIndex:s.exerciseIndex,variant:s.variant,variantId:s.variantId,machine:s.machine,equipment:s.equipment,unit:s.unit,loadUnit:s.loadUnit,loadMeaning:s.loadMeaning,planned:s.planned,actual:s.actual,completed:s.completed})).sort((a,b)=>a.id.localeCompare(b.id));
   const sources=rows(snapshot,'sourceRecords').map(s=>({id:s.id,sessionId:s.sessionId,identity:s.identity,revision:s.revision,sourceSessionRevision:s.sourceSessionRevision})).sort((a,b)=>a.id.localeCompare(b.id));
