@@ -1,3 +1,4 @@
+import {calculateBlock} from './calculator.js';
 import {resolveExerciseId as resolveCatalogueId} from '../exercises/catalogue.js';
 import {buildTrainingHistory} from './history.js';
 import {eligibleExercises} from './candidates.js';
@@ -5,7 +6,7 @@ import {createDurationEstimator,summarizeDuration} from './duration.js';
 import {plannedCandidate} from './ranking.js';
 import {videoIdentity} from '../exercises/videos.js';
 import {proposeSpecialMode,contextualVideo} from '../body/wildcards.js';
-import {proposeWeek,proposeBlock,proposeReschedule,proposal,addDays,emptyDay,compatible,validateProfile,RULE_LIMITS} from './planner.js';
+import {proposeReschedule,proposal,addDays,emptyDay,compatible,validateProfile,RULE_LIMITS} from './planner.js';
 import {suggestProgression} from './progression.js';
 import {duplicateRoutine} from './routines.js';
 import {envelope,projectDay,stableJSON} from '../data/migration.js';
@@ -14,7 +15,8 @@ import {validateRecord} from '../domain/model.js';
 /** transact(builder) shares app-persistence's queue and displayed baseline.
  * Builder gets a detached snapshot, returns {changes,result}; commits atomically.
  * No separate repository writer, network, or IndexedDB access lives here. */
-export function createPlanningService({ownerId,transact,currentState,library,newId=()=>crypto.randomUUID()}){
+export function createPlanningService({ownerId,transact,currentState,library,calculate=calculateBlock,newId=()=>crypto.randomUUID()}){
+ const catalogueStamp=()=>stableJSON(library.recommendable().map(e=>[e,library.resolveExerciseId(e.id)??null]));
  const checkOwner=owner=>{if(owner!==ownerId)throw new Error('Owner mismatch');};
  const rows=(snapshot,collection)=>snapshot.entities.filter(r=>r.collection===collection&&r.value.ownerId===ownerId&&!r.value.deletedAt).map(r=>r.value);
  const get=(snapshot,collection,id)=>rows(snapshot,collection).find(r=>r.id===id);
@@ -110,13 +112,13 @@ export function createPlanningService({ownerId,transact,currentState,library,new
   ownerId,currentState,
   trainingHistory(asOfDate,source){return transact(snapshot=>({changes:[],result:()=>{const catalogue=source?.exercises??library.recommendable();const resolveExerciseId=source?id=>resolveCatalogueId(id,catalogue,source.mappings??[]):id=>library.resolveExerciseId(id);const history=buildTrainingHistory({...snapshot,catalogue},{ownerId,asOfDate,resolveExerciseId});const duplicates=new Set(history.warnings.filter(w=>w.code==='DUPLICATE_SOURCE').flatMap(w=>[w.sessionId,w.otherSessionId]));return history.exposures.map(e=>duplicates.has(e.sessionId)?{...e,duplicateUnresolved:true}:e);}}));},
   load(){return transact(snapshot=>({changes:[],result:()=>({plan:planFor(snapshot),sessions:sessionsFor(snapshot).filter(s=>!s.displayPlaceholder).map(s=>({...s,presentation:presentation(snapshot,s)})),routines:rows(snapshot,'routines'),proposals:rows(snapshot,'planProposals')})}));},
-  proposeWeek(profile,startDate,weeks=1){return transact(snapshot=>{
+  proposeWeek(profile,startDate,weeks=1){profile=structuredClone(profile);return transact(async snapshot=>{
    const catalogue=library.recommendable();
    const evidence=buildTrainingHistory({...snapshot,catalogue},{ownerId,asOfDate:startDate,resolveExerciseId:id=>library.resolveExerciseId(id)});
    const end=addDays(startDate,weeks*7-1);
    const fixed=sessionsFor(snapshot).filter(s=>!s.displayPlaceholder&&s.date>=startDate&&s.date<=end&&isFixed(s));
    const context=[...new Map([...contextForRange(snapshot,startDate,weeks),...fixed].map(s=>[s.id,s])).values()];
-   const draft=proposeBlock(profile,catalogue,context,startDate,weeks,evidence);const options=draft.alternatives??[];delete draft.alternatives;
+   const stamp=catalogueStamp();const draft=await calculate(profile,catalogue,context,startDate,weeks,evidence);if(stamp!==catalogueStamp())throw new Error('Biblioteca modificada: recalcular');const options=draft.alternatives??[];delete draft.alternatives;
    const groupId=newId();const previews=[draft,...options.map(option=>({...structuredClone(draft),changes:[{...draft.changes[0],days:option.days}],reasons:option.reasons,unfilled:option.unfilled}))].map(option=>{
     for(const change of option.changes)for(const day of change.days??[]){if(day.preserved)continue;const daily=profile.dayContexts?.[day.date]??{};const context={...profile,...daily,restrictions:[...new Set([...(profile.restrictions??[]),...(daily.restrictions??[])])]};const eligible=eligibleExercises(catalogue,profile,{date:day.date,...daily},{deferDuration:true}).eligible;day.place=context.place;
      for(const ex of day.exercises){const video=eligible.find(e=>e.id===ex.id)?.videos.find(v=>v.id===ex.video?.id);if(!video)throw new Error('Vídeo contextual no disponible');ex.video={...ex.video,assetIdentity:videoIdentity(video),context:{place:context.place,equipment:[...(context.equipment??[])],restrictions:context.restrictions}};}
@@ -137,7 +139,7 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    const drafts=options.map(d=>savePreview(snapshot,d));
    return {changes:drafts.flatMap(d=>d.changes),result:r=>r};
   });},
-  proposeSpecialModes(mode){return transact(snapshot=>{
+  proposeSpecialModes(mode){mode=structuredClone(mode);return transact(async snapshot=>{
    const plan={...planFor(snapshot),sessions:sessionsFor(snapshot)};
    const resting=proposeSpecialMode(plan,mode); // validates dates and context
    const originalProfile=get(snapshot,'appStates','current')?.profile??{};
@@ -145,9 +147,10 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    validateProfile(profile);
    const weeks=Math.ceil((Date.parse(mode.end+'T12:00:00Z')-Date.parse(mode.start+'T12:00:00Z')+86400000)/604800000);
    if(weeks>12)throw new Error('Máximo 12 semanas');
-   const drafts=[];
+   const drafts=[];const stamp=catalogueStamp();
    for(const days of [...new Set([profile.days,Math.max(1,profile.days-1)])]){
-    const p={...profile,days,specialModeRecovery:true,dayContexts:Object.fromEntries(Array.from({length:weeks*7},(_,i)=>[addDays(mode.start,i),{place:mode.place}]))};const outside=sessionsFor(snapshot).filter(s=>s.date<mode.start||s.date>mode.end);const context=[...new Map([...outside,...historyFor(snapshot)].map(s=>[s.id,s])).values()];const available=library.recommendable().flatMap(e=>{const video=contextualVideo(e,mode.place,null,null,p);return video?[{...e,videos:[video]}]:[];});const evidence=buildTrainingHistory({...snapshot,catalogue:available},{ownerId,asOfDate:mode.start,resolveExerciseId:id=>library.resolveExerciseId(id)});const candidate=bindContextualVideos(proposeBlock(p,available,context,mode.start,weeks,evidence),available,mode.place,p);
+    const p={...profile,days,specialModeRecovery:true,dayContexts:Object.fromEntries(Array.from({length:weeks*7},(_,i)=>[addDays(mode.start,i),{place:mode.place}]))};const outside=sessionsFor(snapshot).filter(s=>s.date<mode.start||s.date>mode.end);const context=[...new Map([...outside,...historyFor(snapshot)].map(s=>[s.id,s])).values()];const available=library.recommendable().flatMap(e=>{const video=contextualVideo(e,mode.place,null,null,p);return video?[{...e,videos:[video]}]:[];});const evidence=buildTrainingHistory({...snapshot,catalogue:available},{ownerId,asOfDate:mode.start,resolveExerciseId:id=>library.resolveExerciseId(id)});const candidate=bindContextualVideos(await calculate(p,available,context,mode.start,weeks,evidence),available,mode.place,p);
+    if(stamp!==catalogueStamp())throw new Error('Biblioteca modificada: recalcular');
     if(candidate.changes.length){candidate.changes[0].days=candidate.changes[0].days.filter(d=>d.date<=mode.end);candidate.changes[0].place=mode.place;drafts.push(savePreview(snapshot,candidate,{profile:p,specialMode:structuredClone(mode),originalSessionIds:[...(plan.specialMode?.originalSessionIds??plan.sessionIds)]}));}
    }
    if(!resting.changes.length&&!drafts.length)resting.changes=[{type:'replace-days',days:Array.from({length:Math.round((Date.parse(mode.end+'T12:00:00Z')-Date.parse(mode.start+'T12:00:00Z'))/86400000)+1},(_,i)=>emptyDay(addDays(mode.start,i))),place:mode.place}];
@@ -155,13 +158,14 @@ export function createPlanningService({ownerId,transact,currentState,library,new
    const unique=[...new Map(drafts.map(d=>[stableJSON(d.changes[0].record.changes),d])).values()];
    return {changes:unique.flatMap(d=>d.changes),result:r=>r};
   });},
-  proposeModeReturn(start){return transact(snapshot=>{
+  proposeModeReturn(start){return transact(async snapshot=>{
    const plan=planFor(snapshot);if(!plan.specialMode)throw new Error('No hay modo activo');
    const current=get(snapshot,'appStates','current')?.profile??{};
    const profile={...current,days:Math.min(current.days,2),equipment:current.equipment??[],restrictions:current.restrictions??[]};
    const owned=new Set(plan.specialMode.sessionIds??[]),sessions=sessionsFor(snapshot),end=addDays(start,6);
    const context=[...new Map([...sessions.filter(s=>s.date<start||s.date>end||(!owned.has(s.id)&&!s.displayPlaceholder)),...historyFor(snapshot)].map(s=>[s.id,s])).values()];
-   const available=library.recommendable();const evidence=buildTrainingHistory({...snapshot,catalogue:available},{ownerId,asOfDate:start,resolveExerciseId:id=>library.resolveExerciseId(id)});const draft=bindContextualVideos(proposeWeek(profile,available,context,start,evidence),available,profile.place,profile);
+   const stamp=catalogueStamp();const available=library.recommendable();const evidence=buildTrainingHistory({...snapshot,catalogue:available},{ownerId,asOfDate:start,resolveExerciseId:id=>library.resolveExerciseId(id)});const draft=bindContextualVideos(await calculate(profile,available,context,start,1,evidence),available,profile.place,profile);
+   if(stamp!==catalogueStamp())throw new Error('Biblioteca modificada: recalcular');
    if(!draft.changes.length)draft.changes=[{type:'replace-days',days:Array.from({length:7},(_,i)=>emptyDay(addDays(start,i))),place:profile.place}];
    draft.changes[0].days=draft.changes[0].days.filter(day=>!sessions.some(s=>s.date===day.date&&!owned.has(s.id)&&!s.displayPlaceholder));
    if(!draft.changes[0].days.length)draft.changes=[];

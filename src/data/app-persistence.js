@@ -69,7 +69,10 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
   if(closed)return Promise.reject(new Error('Persistence is closed'));
   const execute=async()=>{
    if(!repository||!baseline||initialError)throw initialError??new Error('Storage unavailable');
-   const transaction=builder(structuredClone(baseline));
+   const built=builder(structuredClone(baseline));
+   const asynchronous=!!built&&typeof built.then==='function';
+   const transaction=asynchronous?await built:built;
+   if(asynchronous&&closed)throw new Error('Persistence is closed');
    if(transaction.verifyVersion&&(await repository.capture(ownerId)).storeVersion!==baseline.storeVersion)throw new Error('Store revision changed');
    let results=[];
    if(transaction.changes.length){
