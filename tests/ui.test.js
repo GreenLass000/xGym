@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import * as engine from '../src/engine.js';
 import {createWeek as legacyWeek} from './fixtures/legacy-engine.js';
 import { mountApp } from '../src/app.js';
-function app(saved, setup = () => {}) {
+function app(saved, setup = () => {}, services = {}) {
  const dom = new JSDOM('<div id="app"></div>', { url:'https://xgym.test', runScripts:'outside-only' });
  const w=dom.window;
  w.scrollTo=()=>{};
@@ -12,7 +12,7 @@ function app(saved, setup = () => {}) {
  if(saved)w.localStorage.setItem('xgym-prototype-v1',typeof saved==='string'?saved:JSON.stringify(saved));
  setup(w);
  let mounted;
- try { mounted = mountApp(w.document.querySelector('#app'),{engine:{...engine,createWeek:legacyWeek}}); } catch(error) { w.close(); throw error; }
+ try { mounted = mountApp(w.document.querySelector('#app'),{engine:{...engine,createWeek:legacyWeek},...services}); } catch(error) { w.close(); throw error; }
  const close = w.close.bind(w);
  w.close = () => { mounted.destroy(); close(); };
  const q=s=>w.document.querySelector(s);
@@ -58,7 +58,7 @@ test('malformed saved records recover before rendering and retain the original b
    assert.equal(a.w.localStorage.getItem(BACKUP_KEY),raw);
    assert.ok(a.state().week[0].exercises.length);
    a.click('[data-view="session"]');a.click('[data-action="detail"]');a.click('[data-action="close"]');
-   a.click('[data-view="profile"]');assert.equal(a.q('[name="name"]').value,'Alex');
+   a.click('[data-view="profile"]');assert.equal(a.q('[name="name"]').value,'Patri');
   }finally{a.w.close();}
  }
 });
@@ -374,4 +374,36 @@ test('daily list is default and protagonist controls preserve values, date conte
   a.click('[data-action="workout-view"][data-mode="list"]');assert.equal(a.q('.exercise-list').children.length,count);
   a.click('[data-action="workout-back"]');assert.ok(a.q('.week-days'));assert.equal(a.q('.week-days button[aria-pressed="true"]').dataset.index,'2');
  }finally{a.w.close();}
+});
+
+test('week row selection preserves focus on the row, not its calendar tile',()=>{
+ const a=app(savedState());try{
+  const row=a.q('.week-rows [data-index="2"]');row.focus();row.click();
+  assert.equal(a.w.document.activeElement,a.q('.week-rows [data-index="2"]'));
+  assert.equal(a.q('.week-days [data-index="2"]').getAttribute('aria-pressed'),'true');
+ }finally{a.w.close();}
+});
+
+test('an unplanned calendar day does not claim recovery',()=>{
+ const state=savedState();state.week[1].displayPlaceholder=true;state.week[1].exercises=[];
+ const a=app(state);try{
+  const row=a.q('.week-rows [data-index="1"]');
+  assert.match(row.textContent,/Sin planificación/);
+  assert.match(row.textContent,/Sin datos/);
+  assert.doesNotMatch(row.textContent,/Recuperación|Descanso/);
+ }finally{a.w.close();}
+});
+
+test('Patri is the default and replaces the old anonymous placeholder without renaming named accounts',()=>{
+ const oldState=savedState();
+ for(const [saved,access,expected] of [
+  [null,{protected:false},'Patri'],
+  [oldState,{protected:false},'Patri'],
+  [{...oldState,profile:{...oldState.profile,name:'Carmen'}},{protected:false},'Carmen'],
+  [oldState,{protected:true,name:'Alex'},'Alex'],
+ ]){
+  const a=app(saved,undefined,{localAccess:access});
+  try {a.click('[data-view="profile"]');assert.equal(a.q('[name="name"]').value,expected);}
+  finally {a.w.close();}
+ }
 });

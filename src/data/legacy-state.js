@@ -1,5 +1,6 @@
 // Pure compatibility parser. Never reads or writes storage.
-const defaults = { name: 'Alex', days: 3, minutes: 45, place: 'gym', goal: 'strength' };
+export const DEFAULT_PROFILE_NAME = 'Patri';
+const defaults = { name: DEFAULT_PROFILE_NAME, days: 3, minutes: 45, place: 'gym', goal: 'strength' };
   const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const finite = (value, min = 0, max = Infinity) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
   const strings = value => Array.isArray(value) && value.every(v => typeof v === 'string');

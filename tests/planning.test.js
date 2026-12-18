@@ -43,9 +43,77 @@ test('legacy projection accepts new valid profiles without rejecting old copies 
 });
 
 test('seven available days preserve recovery and tiny durations return an explained empty proposal',()=>{
- const p=planner.proposeWeek({...profile,days:7},exercises(),[],'2026-10-26');
+ const p=planner.proposeWeek({...profile,days:7},exercises().slice(0,1),[],'2026-10-26');
  const active=p.changes[0].days.filter(d=>d.exercises.length);assert.equal(active.length,4);
  for(let i=1;i<active.length;i++)assert.ok(planner.distance(active[i].date,active[i-1].date)>=2);
  assert.deepEqual(planner.proposeWeek({...profile,minutes:.001},exercises(),[],'2026-10-26').changes,[]);
  assert.ok(planner.proposeReschedule({revision:1,sessions:[{id:'x',date:'2026-10-24',status:'scheduled',muscles:['leg']}]},{sessionId:'x',fromDate:'2026-10-25',toDate:'2026-11-02'},[]).some(p=>p.changes[0].date==='2026-10-25'));
+});
+
+test('candidate eligibility respects day context, restrictions, exclusions and available time',async()=>{
+ const {eligibleExercises}=await import('../src/planning/candidates.js');
+ const catalogue=exercises(),before=structuredClone(catalogue);
+ assert.deepEqual(eligibleExercises([],profile,{date:'2026-10-26'}),{eligible:[],excluded:[]});
+ const result=eligibleExercises(catalogue,{...profile,preferredExerciseIds:['squat'],excludedExerciseIds:['squat'],restrictions:['press']},{date:'2026-10-26',equipment:[],minutes:5});
+ assert.deepEqual(result.eligible,[]);
+ assert.deepEqual(result.excluded,[
+  {id:'squat',reasons:['EQUIPMENT','EXCLUDED','TIME']},
+  {id:'press',reasons:['EQUIPMENT','RESTRICTION','TIME']},
+  {id:'row',reasons:['EQUIPMENT','TIME']},
+ ]);
+ assert.deepEqual(catalogue,before);
+ const other=eligibleExercises(catalogue,profile,{date:'2026-10-27',place:'home',equipment:['rack'],minutes:10,restrictions:['row']});
+ assert.deepEqual(other.eligible.map(e=>e.id),['squat','press']);
+ assert.deepEqual(other.excluded,[{id:'row',reasons:['RESTRICTION']}]);
+ assert.deepEqual(eligibleExercises(catalogue,profile,{}).eligible.map(e=>e.id),['squat','press','row']);
+});
+
+test('candidate availability applies explicit dates without inferring a calendar',async()=>{
+ const {eligibleExercises}=await import('../src/planning/candidates.js');
+ const catalogue=exercises().slice(0,1);
+ assert.deepEqual(eligibleExercises(catalogue,{...profile,availability:{availableDates:['2026-10-27'],blockedDates:['2026-10-28']}},{date:'2026-10-26'}).excluded,[{id:'squat',reasons:['DATE_UNAVAILABLE']}]);
+ assert.deepEqual(eligibleExercises(catalogue,{...profile,availability:{blockedDates:['2026-10-28']}},{date:'2026-10-28'}).excluded,[{id:'squat',reasons:['DATE_UNAVAILABLE']}]);
+ assert.equal(eligibleExercises(catalogue,profile,{date:'2026-10-26'}).eligible.length,1);
+});
+
+test('direct day calendar restrictions are honored',async()=>{
+ const {eligibleExercises}=await import('../src/planning/candidates.js');
+ assert.deepEqual(eligibleExercises(exercises().slice(0,1),profile,{date:'2026-10-26',blockedDates:['2026-10-26']}).excluded,[{id:'squat',reasons:['DATE_UNAVAILABLE']}]);
+});
+
+
+test('seven days may cover distinct muscle groups while respecting each group recovery',()=>{
+ const p=planner.proposeWeek({...profile,days:7},exercises(),[],'2026-10-26');
+ const active=p.changes[0].days.filter(d=>d.exercises.length);
+ assert.equal(active.length,7);
+ for(let i=0;i<active.length;i++)for(let j=i+1;j<active.length;j++){
+  const shared=active[i].exercises.some(a=>active[j].exercises.some(b=>a.muscles.some(m=>b.muscles.includes(m))));
+  if(shared)assert.ok(planner.distance(active[j].date,active[i].date)>=2);
+ }
+});
+
+test('deferred time filtering preserves other eligibility restrictions',async()=>{
+ const {eligibleExercises}=await import('../src/planning/candidates.js');
+ const result=eligibleExercises(exercises(),{...profile,restrictions:['press']},{date:'2026-10-26',minutes:5},{deferDuration:true});
+ assert.deepEqual(result.eligible.map(e=>e.id),['squat','row']);
+ assert.deepEqual(result.excluded,[{id:'press',reasons:['RESTRICTION']}]);
+});
+
+test('weekly and block planning use place-specific durations below ten minutes',()=>{
+ const catalogue=exercises().slice(0,1);
+ const evidence={durationSamples:[{date:'2026-10-01',place:'home',seconds:360,exercises:[{exerciseId:'squat',setCount:3,equipment:['rack']}]}]};
+ const requested={...profile,days:1,minutes:8,place:'home'};
+ const week=planner.proposeWeek(requested,catalogue,[],'2026-10-26',evidence);
+ const day=week.changes[0].days.find(d=>d.exercises.length);
+ assert.equal(day.plannedMinutes,6);assert.match(day.reasons.join(' '),/historial/i);
+ const block=planner.proposeBlock(requested,catalogue,[],'2026-10-26',2,evidence);
+ assert.equal(block.changes[0].days.filter(d=>d.exercises.length).length,2);
+ for(const option of [{days:block.changes[0].days},...block.alternatives])assert.ok(option.days.every(d=>d.plannedMinutes<=8));
+ assert.deepEqual(planner.proposeWeek({...requested,place:'gym'},catalogue,[],'2026-10-26',evidence).changes,[]);
+});
+
+test('an entirely time-blocked week explains why no exercise fits',()=>{
+ const result=planner.proposeWeek({...profile,days:1,minutes:8},exercises().slice(0,1),[],'2026-10-26');
+ assert.deepEqual(result.changes,[]);
+ assert.match(result.reasons.join(' '),/ningún movimiento cabe en el tiempo disponible/i);
 });

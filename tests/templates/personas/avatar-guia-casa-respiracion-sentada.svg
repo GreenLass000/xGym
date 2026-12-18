@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 176" role="img" aria-label="Patri sentada respirando">
+  <g stroke="#493638" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <g id="piernas">
+      <path fill="#343137" stroke="none" d="M83 112h34l9 23-26 13-26-13z" />
+      <path id="muslo-izquierdo" fill="#333036" d="M88 111c-9 1-17 4-22 10-5 6-4 12 2 15 6 2 13 1 19-3l19-11-4-10z" />
+      <path id="muslo-derecho" fill="#3b373d" d="M112 111c9 1 17 4 22 10 5 6 4 12-2 15-6 2-13 1-19-3l-19-11 4-10z" />
+      <path fill="#4a444a" stroke="none" d="M68 123q7-7 17-8l-4 5q-9 1-15 9zM132 123q-7-7-17-8l4 5q9 1 15 9z" />
+      <path id="espinilla-izquierda" fill="#302d32" d="M68 130c3-3 8-3 12-1l25 12 14 2 1 9-18 0c-5 0-9-1-13-3l-21-10c-4-2-4-6 0-9z" />
+      <path id="pie-izquierdo" fill="#f5f0ed" d="M117 142c4-1 8 0 10 3l2 4c1 2-1 4-4 4h-12l-4-3 1-5z" />
+      <path id="espinilla-derecha" fill="#39353a" d="M132 130c-3-3-8-3-12-1l-22 10-17 4-1 9 18 0c5 0 9-1 13-3l21-10c4-2 4-6 0-9z" />
+      <path id="pie-derecho" fill="#f5f0ed" d="M83 142c-4-1-8 0-10 3l-2 4c-1 2 1 4 4 4h12l4-3-1-5z" />
+      <path fill="none" stroke="#a7908c" stroke-width=".65" d="M75 149h9m-6-3 7 1m29 2h12m-12-3 7 1" />
+      <path fill="none" stroke="#5d5258" stroke-width=".7" d="M71 134q3 1 6 0m52 0q-3 1-6 0m-24 6 5 3" />
+    </g>
+    <path id="brazo-izquierdo" fill="#f7ba97" d="M79 75c-5 7-7 17-8 27l-3 18-3 6c-1 2-1 4 1 4l4-2 2 1 2-3 3-2 6-19 7-22z" />
+    <path id="brazo-derecho" fill="#f7ba97" d="M121 75c5 7 7 17 8 27l3 18 3 6c1 2 1 4-1 4l-4-2-2 1-2-3-3-2-6-19-7-22z" />
+    <path id="camiseta" fill="#f5f0ed" d="M89 68c-7 0-12 2-15 8l-5 10 11 5 3-5c1 9 0 17-2 26 10 7 28 8 38 0-2-9-3-17-2-26l3 5 11-5-5-10c-3-6-8-8-15-8l-4-3H93z" />
+    <path fill="#e4dcda" stroke="none" d="M82 91q3 11-1 21 5 3 10 4-5-6-5-18zm36 0q-3 11 1 21l-7 3q3-8 2-15z" />
+    <path fill="none" stroke="#b5a5a0" stroke-width=".8" d="M91 68q9 7 18 0m-18 40q9 3 18 0" />
+    <path fill="#f7ba97" d="M66 123c-2 2-3 4-2 5 1 1 3 0 4-1l-1 2c1 1 2 0 3-1l1 1c1 0 2-1 3-3l2-3-4-3zM134 123c2 2 3 4 2 5-1 1-3 0-4-1l1 2c-1 1-2 0-3-1l-1 1c-1 0-2-1-3-3l-2-3 4-3z" />
+    <path fill="none" stroke="#aa7768" stroke-width=".6" d="M66 126l5-3m63 3-5-3" />
+    <g transform="translate(100 49) scale(.85)">
+      <g id="cabello-posterior">
+        <path fill="#473033" d="M-15 0c-1-12 4-20 15-20S16-12 16 0c0 11 2 19 4 25 2 6-1 11-7 11-4 0-7-2-9-5H-5c-2 4-6 6-11 5-5-1-6-5-4-10C-17 17-15 9-15 0z" />
+        <path fill="#77305c" stroke="none" d="M-15 5c0 11-2 19-4 25 1 4 5 5 9 2 3-2 3-8 3-13l-2-13zm28-1c0 10 2 18 5 25 0 4-4 6-8 4-4-3-4-9-4-15l2-13z" />
+        <path fill="none" stroke="#b0528b" stroke-width=".8" d="M-13 6c1 10-1 20-4 25m6-17c0 10-1 16-3 19M12 5c-1 11 2 20 4 26m-7-16c0 7 1 14 4 18" />
+      </g>
+      <path fill="#eca98b" d="M-6 10v10c0 3-3 4-6 5 6 5 18 5 24 0-3-1-6-2-6-5V10z" />
+      <path fill="#d79479" stroke="none" d="M-6 13c4 4 8 5 12 1v5c-4 3-8 3-12 0z" />
+      <path fill="#f2ae8e" d="M-12-3c-3-2-4 0-3 3 0 3 1 5 4 5M12-3c3-2 4 0 3 3 0 3-1 5-4 5" />
+      <path fill="#f8bc99" d="M-12-5c0-9 5-14 12-14S12-14 12-5v7c0 5-2 9-5 12-2 2-4 3-7 3s-5-1-7-3c-3-3-5-7-5-12z" />
+      <path fill="#efaa8d" stroke="none" d="M-11 1c1 7 3 11 7 14-4-1-7-5-8-10zM9-2c2 6 0 12-3 16 4-2 6-7 6-12v-4z" />
+      <path fill="#4c3034" d="M-12-2c-2-10 2-18 12-18 9 0 14 7 12 17-2-1-4-4-5-8-5 4-12 5-19 5z" />
+      <path fill="none" stroke="#76504c" stroke-width=".75" d="M-11-9c2-6 7-8 12-8m2 0c4 1 7 4 8 9" />
+      <path fill="none" stroke="#654349" stroke-width=".8" d="M-10-6q3-2 6 0m7 0q3-2 6-1" />
+      <g id="ojos" opacity="0">
+        <path fill="#fffaf7" stroke="none" d="M-10-1q3-3 6 0-3 3-6 0m14 0q3-3 6 0-3 3-6 0" />
+        <path fill="#493638" stroke="none" d="M-7.5-2a1.6 1.8 0 1 0 0 3.6 1.6 1.8 0 0 0 0-3.6m14 0a1.6 1.8 0 1 0 0 3.6 1.6 1.8 0 0 0 0-3.6" />
+        <path fill="#fff" stroke="none" d="M-7.2-1.6h.7v.7h-.7zm14 0h.7v.7h-.7z" />
+      </g>
+      <path fill="none" stroke="#654349" stroke-width=".8" d="M-10 0q3 2 6 0m8 0q3 2 6 0" />
+      <path fill="none" stroke="#543b4b" stroke-width="1.3" d="M-11-4q4-2 9 0v4q-1 4-5 4t-4-4zm13 0q5-2 9 0v4q-1 4-5 4T2 0zM-2-3h4" />
+      <path fill="none" stroke="#a65f54" stroke-width=".7" d="M0 1l-1 5 2 .3M-4 10q4 2.8 8 0" />
+      <path fill="none" stroke="#dea18b" stroke-width=".6" d="M-3 11.6q3 1 6 0" />
+    </g>
+  </g>
+</svg>

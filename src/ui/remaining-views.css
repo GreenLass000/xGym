@@ -1,0 +1,122 @@
+/* Shared surfaces for private records, reports and secondary destinations. */
+#stats-view, #personal-view, #health-view { color:var(--ink); min-width:0; }
+#stats-view > section > h2, #personal-view h1 { font-size:clamp(1.8rem,4vw,2.7rem); line-height:1.15; letter-spacing:-.035em; margin:0 0 .6rem; }
+#stats-view > section > p, #personal-view p, #health-view p, .settings-panel p { line-height:1.6; }
+#stats-view .stat-grid article { background:var(--primary-soft); border-color:var(--line); border-radius:18px; }
+#stats-view .stat-grid h3 { margin:0; font-size:.9rem; }
+#stats-view .stat-grid strong { font-size:clamp(1.8rem,4vw,3rem); overflow-wrap:anywhere; }
+#stats-view .stat-grid p { color:var(--muted); font-size:.8rem; line-height:1.5; }
+#stats-view form, #stats-view section section { background:var(--paper); border:1px solid var(--line); border-radius:18px; padding:clamp(1rem,3vw,1.5rem); }
+#stats-view section section { overflow:hidden; }
+#stats-view fieldset { border-color:var(--line); }
+#stats-view th, #stats-view td { border-color:var(--line); }
+#stats-view table { width:100%; font-size:.875rem; }
+#stats-view [data-stats-export] { border:1px solid var(--control-border); background:var(--paper); color:var(--ink); border-radius:8px; padding:.7rem 1rem; }
+.activity-chart { display:grid; gap:.9rem; max-height:24rem; overflow:auto; padding:.5rem 0 1rem; }
+.activity-chart-label { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem 1rem; font-size:.85rem; }
+.activity-track { height:10px; background:var(--primary-soft); border-radius:1rem; margin-top:.4rem; overflow:hidden; }
+.activity-track span { display:block; height:100%; background:var(--primary); border-radius:inherit; }
+[data-chart-value="zero"] .activity-track { border:1px solid var(--primary); }
+[data-chart-value="missing"] .activity-track { background:transparent; border:1px dashed var(--control-border); }
+.activity-empty { padding:1rem; background:var(--primary-soft); border-radius:12px; }
+#personal-view section { max-width:1000px; }
+#personal-view nav button { background:var(--paper); border-color:var(--control-border); color:var(--ink); }
+#personal-view button[aria-current=page], #personal-view .button-dark { background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
+#personal-view input:not([type=checkbox]), #personal-view textarea, #personal-view select { background:var(--paper); border-color:var(--control-border); color:var(--ink); }
+#personal-view form, #personal-view article { background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:1.25rem; }
+#personal-view article { margin:.75rem 0; }
+#personal-view button { background:var(--paper); border-color:var(--control-border); color:var(--ink); }
+#health-view .settings-panel, .settings-panel, .access-card { box-shadow:var(--shadow-soft); }
+:is(#stats-view,#personal-view,#health-view,.settings-panel,.access-page) :is(button,input,select,textarea,summary):focus-visible { outline:3px solid var(--focus-ring); outline-offset:3px; }
+@media(max-width:650px){ #stats-view form, #stats-view section section { padding:1rem; } #personal-view nav { gap:.4rem; } #personal-view nav button { flex:1 1 auto; } }
+.activity-gap { border-left:2px dashed var(--control-border); color:var(--muted); font-size:.8rem; line-height:1.5; padding:.2rem .75rem; }
+
+.activity-chart:focus-visible { outline:3px solid var(--focus-ring); outline-offset:3px; }
+
+.activity-chart { display:flex; align-items:stretch; gap:.75rem; overflow:auto; max-height:none; padding:1rem 0; }
+.activity-chart-row { flex:0 0 7rem; display:flex; flex-direction:column-reverse; gap:.5rem; }
+.activity-chart-label { display:flex; flex-direction:column; font-size:.75rem; }
+.activity-track { height:8rem; width:2rem; margin:0 auto; display:flex; align-items:end; }
+.activity-track span { width:100%; }
+.activity-gap { flex:0 0 7rem; align-self:end; font-size:.75rem; }
+
+/* Secondary screens: proportions and surfaces from xGym-kit screen preview. */
+.body-page { background:transparent; padding:0; border-radius:0; }
+.body-intro span { display:none; }
+.body-intro h1, #personal-view h1, #stats-view > section > h2 { font-size:1.62rem; letter-spacing:-.05em; line-height:1.15; margin:5px 0 11px; }
+.body-intro p { font-size:.83rem; line-height:1.42; color:var(--muted); }
+.body-shortcuts { gap:7px; margin:10px 0; max-width:540px; }
+.body-shortcut { padding:0; border:1px solid transparent; border-radius:16px; }
+.body-shortcut span { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.body-shortcut:hover { background:#f7edf9; border-color:#9c79b6; }
+.body-support { max-width:540px; padding:13px 15px; border-radius:17px; background:#e6f0ea; }
+.body-support img { max-width:100%; }
+/* Keep the same viewBox for the artwork, highlighting and touch targets. */
+.body-maps {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:clamp(8px,2vw,16px);
+  max-width:540px;
+}
+.body-map-card {
+  margin:0;
+  padding:12px 0;
+  text-align:center;
+  border:1px solid var(--line);
+  border-radius:var(--radius-card);
+  background:var(--paper);
+  color:var(--muted);
+}
+.body-map-card:has([aria-pressed=true]) { border-color:var(--violeta); color:var(--ciruela); }
+.body-map-card figcaption { margin-top:6px; font-size:.875rem; font-weight:600; }
+.body-map-card .body-map {
+  display:block;
+  margin:auto;
+  width:min(100%,190px);
+  height:auto;
+  border:0;
+  background:transparent;
+}
+.body-map [data-body-zone] path {
+  fill:var(--violeta);
+  fill-opacity:0;
+  stroke:transparent;
+  stroke-width:7;
+  stroke-linejoin:round;
+  pointer-events:all;
+}
+@media (hover:hover) {
+  .body-map [data-body-zone]:hover path { fill-opacity:.28; }
+}
+.body-map [data-body-zone][aria-pressed=true] path { fill-opacity:.58; }
+.body-page .body-map [data-body-zone]:focus-visible { outline:none; }
+.body-map [data-body-zone]:focus-visible path { stroke:var(--ciruela); stroke-width:1.75; }
+.body-page form { border-radius:17px; }
+#personal-view nav { gap:5px; }
+#personal-view nav button { border:0; border-radius:99px; padding:6px 12px; min-height:44px; background:var(--primary-soft); font-size:.76rem; font-weight:400; }
+#personal-view button[aria-current=page] { background:var(--primary); color:var(--on-primary); }
+#personal-view form, #personal-view article { border-radius:17px; }
+#stats-view .stat-grid article, #stats-view form, #stats-view section section { border-radius:17px; }
+.settings-panel:has([data-layout-form]) .settings-choice { border-radius:17px; }
+@media (max-width:650px) {
+ .body-shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+ #personal-view nav button { flex:0 1 auto; }
+}
+
+/* The organic paths and violet gradient follow grafico-columnas-nube-semanal.svg. */
+.activity-chart { align-items:end; gap:7px; }
+.activity-chart-row { flex:0 0 7rem; }
+.activity-track { height:118px; width:22px; background:none; overflow:visible; }
+.activity-track svg { display:block; width:100%; height:100%; overflow:visible; }
+[data-chart-value="zero"] .activity-track { border:0; }
+[data-chart-value="zero"] .activity-track path { fill:#eee6f2; }
+[data-chart-value="missing"] .activity-track { border:0; }
+[data-chart-value="missing"] .activity-track path { fill:none; stroke:var(--control-border); stroke-dasharray:2 2; }
+.activity-empty { background:none; padding:0; }
+.activity-empty img { display:block; width:min(100%,320px); height:auto; }
+.activity-empty p { font-size:.83rem; color:var(--muted); }
+#body-view { background: url('../assets/xgym/fondos/fondo-alivio-escritorio.svg') center top / cover no-repeat; }
+@media (max-width:650px) {
+ #body-view { background-image:url('../assets/xgym/fondos/fondo-alivio-movil.svg'); background-size:100% auto; }
+}
+#stats-view .progress-activity { border: 0; background: transparent; padding: 0 0 12px; }

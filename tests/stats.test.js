@@ -179,3 +179,7 @@ test('progress revokes generated download URLs immediately when the view is dest
  dom.window.URL.createObjectURL=()=> 'blob:progress-export';dom.window.URL.revokeObjectURL=url=>revoked.push(url);dom.window.setTimeout=fn=>{timer=fn;return 1;};dom.window.clearTimeout=()=>{};
  const view=mountProgress(root,{ownerId:'o',stats:{load:async()=>({sessions:[],sets:[],catalogue:[],settings:{}})}});await new Promise(resolve=>setTimeout(resolve,0));root.querySelector('[data-stats-export=json]').click();assert.deepEqual(revoked,[]);view.destroy();assert.deepEqual(revoked,['blob:progress-export']);dom.window.close();
 });
+
+test('activity chart uses vertical bars and retains zero, unknown and missing interval markers',async()=>{
+ const {activityChart}=await import('../src/views/progress.js');const html=activityChart([{interval:'2026-01-01',origin:'local',volumeKg:20},{interval:'2026-01-03',origin:'local',volumeKg:0},{interval:'2026-01-04',origin:'local',volumeKg:null}]);assert.match(html,/<svg viewBox="0 0 22 118"/);assert.match(html,/data-chart-value="zero"/);assert.match(html,/data-chart-value="missing"/);assert.match(html,/data-chart-gap/);assert.match(html,/2026-01-02/);assert.match(html,/Sin datos/);assert.match(html,/tabindex="0"/);
+});

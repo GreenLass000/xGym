@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Selector de emociones</title>
+    <link rel="stylesheet" href="emociones.css" />
+    <script>
+      if (window.self !== window.top) document.documentElement.classList.add("embedded");
+    </script>
+    <script defer src="emociones-rueda.js"></script>
+    <script defer src="emociones.js"></script>
+  </head>
+  <body>
+    <main id="app">
+      <svg class="waves" viewBox="0 0 941 246" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="lilac" x2=".95" y2=".6">
+            <stop stop-color="#f4dff1" />
+            <stop offset=".46" stop-color="#e7ceef" stop-opacity=".5" />
+            <stop offset="1" stop-color="#ddc3ea" stop-opacity=".15" />
+          </linearGradient>
+          <linearGradient id="peach" x2="1" y2=".45">
+            <stop stop-color="#f8d3e4" stop-opacity=".15" />
+            <stop offset=".64" stop-color="#ffdad5" stop-opacity=".52" />
+            <stop offset="1" stop-color="#ebc6f7" stop-opacity=".4" />
+          </linearGradient>
+        </defs>
+        <path d="M302 262 C590 104 732 24 941 96 V260 Z" fill="url(#peach)" />
+        <path d="M0 14 C146 64 262 169 417 254 H0 Z" fill="url(#lilac)" />
+      </svg>
+      <div class="scene">
+        <p id="instructions" class="visually-hidden">
+          Gira cada anillo o toca una palabra. Con el teclado, usa las flechas
+          para cambiar de opción e Intro para elegirla.
+        </p>
+        <div class="wheel-corner">
+          <svg class="surface" viewBox="-104 0 1564 1116" aria-hidden="true">
+            <defs>
+              <!-- Four offset curves define both the illuminated rims and the touch regions. -->
+              <path id="core" d="M520 -90 Q510 -40 509 0 C505 94 550 186 618 250 C705 330 825 366 941 365 Q1340 352 1390 -90 Z" />
+              <path id="families" d="M306 -90 Q293 -39 290 0 C277 147 336 294 436 400 C561 539 754 616 941 590 Q1430 531 1480 -90 Z" />
+              <path id="branches" d="M191 -90 Q164 -45 146 0 C79 163 88 364 210 500 C387 705 672 815 941 782 Q1540 705 1580 -90 Z" />
+              <path id="nuances" d="M127 -90 Q11 88 10 275 C5 449 74 622 190 750 C373 956 674 1046 941 984 Q1580 842 1680 -90 Z" />
+
+              <filter id="halo" filterUnits="userSpaceOnUse" x="-80" y="-28" width="1470" height="1148">
+                <feGaussianBlur stdDeviation="11" />
+              </filter>
+              <filter id="soft" filterUnits="userSpaceOnUse" x="-80" y="-28" width="1470" height="1148">
+                <feGaussianBlur stdDeviation="3" />
+              </filter>
+              <filter id="shadow" filterUnits="userSpaceOnUse" x="-80" y="-28" width="1470" height="1148">
+                <feGaussianBlur stdDeviation="28" />
+              </filter>
+
+              <linearGradient id="outer-glass" gradientUnits="userSpaceOnUse" x1="47" x2="931" y1="580" y2="886">
+                <stop stop-color="#ecd1f4" />
+                <stop offset=".28" stop-color="#d7bbe9" />
+                <stop offset=".47" stop-color="#d9beea" />
+                <stop offset=".64" stop-color="#d8d1e9" />
+                <stop offset=".84" stop-color="#d1e1dc" />
+                <stop offset="1" stop-color="#bfdcd2" />
+              </linearGradient>
+              <linearGradient id="outer-sheen" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="18" y2="1009">
+                <stop stop-color="#fcf0eb" />
+                <stop offset=".28" stop-color="#fcf0eb" stop-opacity=".42" />
+                <stop offset=".65" stop-color="#eacaf4" stop-opacity="0" />
+                <stop offset=".86" stop-color="#f3e5fb" stop-opacity=".06" />
+                <stop offset=".97" stop-color="#ffeae6" stop-opacity=".32" />
+                <stop offset="1" stop-color="#fff5ea" stop-opacity=".88" />
+              </linearGradient>
+              <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="230" y2="1010">
+                <stop stop-color="#fffaf9" stop-opacity="0" />
+                <stop offset=".12" stop-color="#fffefd" />
+                <stop offset=".74" stop-color="#fff3ff" />
+                <stop offset="1" stop-color="#fffef0" />
+              </linearGradient>
+              <linearGradient id="haze" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="375">
+                <stop stop-color="#fff" stop-opacity="0" />
+                <stop offset=".45" stop-color="#fff" stop-opacity=".4" />
+                <stop offset="1" stop-color="#fff" />
+              </linearGradient>
+              <mask id="arrival" maskUnits="userSpaceOnUse" x="-94" y="0" width="1564" height="1140">
+                <rect x="-94" width="1564" height="1140" fill="url(#haze)" />
+              </mask>
+              <linearGradient id="cast" gradientUnits="userSpaceOnUse" x1="0" x2="922">
+                <stop stop-color="#cf99c6" />
+                <stop offset=".55" stop-color="#b677be" />
+                <stop offset="1" stop-color="#a8ad9e" />
+              </linearGradient>
+
+              <linearGradient id="middle-glass" gradientUnits="userSpaceOnUse" x1="121" x2="944" y1="230" y2="650">
+                <stop stop-color="#e1cbef" />
+                <stop offset=".38" stop-color="#e0c6ef" />
+                <stop offset=".64" stop-color="#d7c6ed" />
+                <stop offset=".85" stop-color="#d3e1df" />
+                <stop offset="1" stop-color="#cae8dc" />
+              </linearGradient>
+              <radialGradient id="blush" gradientUnits="userSpaceOnUse" cx="374" cy="143" r="302">
+                <stop stop-color="#e8b8c2" />
+                <stop offset="1" stop-color="#eac3d7" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="middle-sheen" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="776">
+                <stop stop-color="#fff3ed" stop-opacity=".4" />
+                <stop offset=".31" stop-color="#fff3ff" stop-opacity="0" />
+                <stop offset=".72" stop-color="#ffcfff" stop-opacity="0" />
+                <stop offset="1" stop-color="#edfff8" stop-opacity=".16" />
+              </linearGradient>
+              <linearGradient id="inner-glass" gradientUnits="userSpaceOnUse" x1="322" x2="925" y1="118" y2="427">
+                <stop stop-color="#f9d8d8" />
+                <stop offset=".39" stop-color="#fed5ce" />
+                <stop offset=".73" stop-color="#eee1e3" />
+                <stop offset="1" stop-color="#d1eadf" />
+              </linearGradient>
+              <radialGradient id="bloom" gradientUnits="userSpaceOnUse" cx="611" cy="303" r="356">
+                <stop stop-color="#d2afef" />
+                <stop offset=".5" stop-color="#ddbaf2" />
+                <stop offset=".78" stop-color="#ecc8f8" />
+                <stop offset="1" stop-color="#ffdcfa" />
+              </radialGradient>
+              <linearGradient id="iris" gradientUnits="userSpaceOnUse" x1="434" x2="560" y1="409" y2="732">
+                <stop stop-color="#d9b5ed" />
+                <stop offset=".57" stop-color="#dcbcef" />
+                <stop offset="1" stop-color="#e9c9f8" />
+              </linearGradient>
+
+              <linearGradient id="core-glass" gradientUnits="userSpaceOnUse" x1="530" x2="931" y1="20" y2="155">
+                <stop stop-color="#ffd1c6" />
+                <stop offset=".23" stop-color="#fed1c8" />
+                <stop offset=".67" stop-color="#f2ccde" />
+                <stop offset="1" stop-color="#e2c8f0" />
+              </linearGradient>
+              <radialGradient id="dusk" gradientUnits="userSpaceOnUse" cx="864" cy="0" r="190"
+                gradientTransform="scale(1 .77)">
+                <stop stop-color="#efcde5" />
+                <stop offset=".4" stop-color="#eccce8" stop-opacity=".8" />
+                <stop offset="1" stop-color="#e7c8f0" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="reflection" gradientUnits="userSpaceOnUse" x1="632" x2="801" y1="3" y2="254">
+                <stop stop-color="#ffe7cc" stop-opacity="0" />
+                <stop offset=".29" stop-color="#ffe9d6" stop-opacity=".71" />
+                <stop offset=".49" stop-color="#fff6f1" stop-opacity=".94" />
+                <stop offset=".494" stop-color="#ffebe4" stop-opacity=".94" />
+                <stop offset="1" stop-color="#ffe7de" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <g class="glass" aria-hidden="true">
+              <g mask="url(#arrival)">
+                <use href="#nuances" fill="url(#cast)" opacity=".27" filter="url(#shadow)" y="27" />
+                <use href="#nuances" fill="none" stroke="url(#cast)" stroke-width="5" opacity=".49" filter="url(#soft)" y="3" />
+                <use href="#nuances" fill="url(#outer-glass)" />
+                <use href="#nuances" fill="url(#outer-sheen)" />
+                <use href="#nuances" stroke="url(#edge)" stroke-width="59" opacity=".23"
+                  fill="none" filter="url(#shadow)" />
+              </g>
+              <use href="#branches" fill="url(#middle-glass)" />
+              <use href="#branches" fill="url(#blush)" />
+              <use href="#branches" fill="url(#middle-sheen)" />
+              <use href="#families" fill="url(#inner-glass)" />
+              <use href="#core" fill="url(#core-glass)" />
+              <use href="#core" fill="url(#reflection)" />
+              <use href="#core" fill="url(#dusk)" />
+            </g>
+          </svg>
+          <svg id="wheel" viewBox="0 0 941 1116" role="group"
+            aria-label="Rueda de emociones" aria-describedby="instructions">
+            <defs>
+              <clipPath id="window"><rect width="1320" height="1116" /></clipPath>
+            </defs>
+            <g id="rings" clip-path="url(#window)"></g>
+          </svg>
+          <svg class="surface" viewBox="-104 0 1564 1116" aria-hidden="true">
+            <g class="rims">
+              <g filter="url(#halo)" stroke-width="25" opacity=".64">
+                <use href="#nuances" stroke="url(#edge)" />
+                <use href="#branches" opacity=".8" />
+                <use href="#families" />
+                <use href="#core" />
+              </g>
+              <g filter="url(#soft)" stroke-width="5" opacity=".56">
+                <use href="#nuances" stroke="url(#edge)" />
+                <use href="#branches" opacity=".8" />
+                <use href="#families" />
+                <use href="#core" />
+              </g>
+              <use href="#nuances" stroke="url(#edge)" />
+              <use href="#branches" />
+              <use href="#families" />
+              <use href="#core" />
+              <path class="ticks" d="M45 269 H65 M105 712 L122 700 M382 951 L392 932 M778 1023 V1045" />
+            </g>
+          </svg>
+        </div>
+        <h1>¿Cómo estás hoy?</h1>
+        <label for="intensity">Intensidad</label>
+        <input id="intensity" type="range" min="1" max="7" step="1" value="4" />
+        <div class="result">
+          <p data-result aria-live="polite" aria-atomic="true"></p>
+          <button type="button" id="clear">Restablecer</button>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

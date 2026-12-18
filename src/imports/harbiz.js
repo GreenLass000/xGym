@@ -1,5 +1,5 @@
 import {semanticNormalization} from './semantic.js';
-import {eligiblePilot,validEvidence,validApproval,nonSyntheticPilotSources} from './phase.js';
+import {MASTER_START,IMPORT_END,eligiblePilot,validEvidence,validApproval,nonSyntheticPilotSources} from './phase.js';
 import {normalizeSource} from './normalization.js';
 import {calculateCoverage} from './coverage.js';
 import {envelope,stableJSON,projectDay} from '../data/migration.js';
@@ -8,7 +8,7 @@ const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SH
 export function createHarbizImportService({ownerId,transact,library,newId=()=>crypto.randomUUID()}){
  const previews=new Map();const check=owner=>{if(owner!==ownerId)throw new Error('Owner mismatch');};
  return {
-  async previewImport(owner,input,range){check(owner);range=structuredClone(range);const source=normalizeSource(input);validateLocalDate(range.start);validateLocalDate(range.end);if(range.start<'2025-10-01'||range.end>'2026-10-31'||range.start>range.end||range.start<source.metadata.rangeStart||range.end>source.metadata.rangeEnd)throw new Error('Rango fuera de la fuente');
+  async previewImport(owner,input,range){check(owner);range=structuredClone(range);const source=normalizeSource(input);validateLocalDate(range.start);validateLocalDate(range.end);if(range.start<MASTER_START||range.end>IMPORT_END||range.start>range.end||range.start<source.metadata.rangeStart||range.end>source.metadata.rangeEnd)throw new Error('Rango fuera de la fuente');
    await library?.load();const identities=new Set(),records=[];for(const record of source.records){const identity=record.sourceRecordId?`id:${record.sourceRecordId}`:`locator:${source.metadata.sourceFormat}:${record.sourceLocator}`;if(identities.has(identity))throw new Error('Identidad de fuente duplicada: revisión requerida');identities.add(identity);const mappingDecisions=(record.exercises??[]).map(e=>{const candidate=e.canonicalExerciseId??e.rawExercise?.exerciseId??null;const input=typeof candidate==='string'?candidate:null;return {input,resolved:input?library?.resolveExerciseId(input)??null:null,videoStatus:e.videoUrl?'pending':'unavailable'};});records.push({...record,mappingDecisions,identity,contentHash:await hash(record.sourceSnapshot),normalizedHash:await hash(semanticNormalization({...record,mappingDecisions}))});}
    const existing=await transact(snapshot=>({changes:[],result:()=>snapshot.entities.filter(r=>r.collection==='sourceRecords'&&!r.value.deletedAt).map(r=>r.value)}));const expected={},decisions=[];let duplicates=0;
    for(const record of records){

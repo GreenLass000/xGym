@@ -78,3 +78,24 @@ test('JSON boundary rejects Symbol keys, decorated arrays, sparse arrays and hid
   assert.throws(()=>validateRecord('workoutSets',{...set(),extension}),TypeError);
  }
 });
+
+test('new proposal comparison rejects malformed entries while legacy proposals remain valid',()=>{
+ const old=fixtures.planProposals();assert.doesNotThrow(()=>validateRecord('planProposals',old));
+ assert.throws(()=>validateRecord('planProposals',{...old,inputFingerprint:'x',comparison:[{date:'2026-11-09',before:null,after:null,reasons:'bad',sourceIds:[],preserved:false}]}),TypeError);
+});
+
+test('fingerprinted proposals require a complete comparison aligned with their changes',()=>{
+ const p={...fixtures.planProposals(),inputFingerprint:'x',changes:[{type:'replace-days',days:[{date:'2026-11-09',exercises:[]}]}]};
+ assert.throws(()=>validateRecord('planProposals',p),TypeError);
+ assert.throws(()=>validateRecord('planProposals',{...p,comparison:[{date:'2026-11-09',before:null,after:null,reasons:[],sourceIds:[],preserved:false}]}),TypeError);
+});
+
+test('fingerprinted proposal rejects a comparison that describes different exercises',()=>{
+ const day={date:'2026-11-09',exercises:[{id:'squat'}]};const p={...fixtures.planProposals(),inputFingerprint:'x',changes:[{type:'replace-days',days:[day]}],comparison:[{date:day.date,before:null,after:{date:day.date,exercises:[{id:'press'}]},reasons:[],sourceIds:[],preserved:false}]};
+ assert.throws(()=>validateRecord('planProposals',p),TypeError);
+});
+
+test('progression comparison rejects a different prescribed change',()=>{
+ const before={date:'2026-11-09',exercises:[{id:'squat',sets:[{planned:{kg:40,reps:8}}]}]};const after=structuredClone(before);after.exercises[0].sets[0].planned.kg=99;
+ const p={...fixtures.planProposals(),inputFingerprint:'x',changes:[{type:'progression',exerciseId:'squat',planned:{kg:42,reps:8}}],comparison:[{date:before.date,before,after,reasons:[],sourceIds:['session','set'],preserved:false}]};const valid=structuredClone(p);valid.comparison[0].after.exercises[0].sets[0].planned.kg=42;assert.doesNotThrow(()=>validateRecord('planProposals',valid));assert.throws(()=>validateRecord('planProposals',{...valid,comparison:[]}),TypeError);assert.throws(()=>validateRecord('planProposals',p),TypeError);
+});

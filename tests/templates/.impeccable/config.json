@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-12T19:41:18.445Z",
+        "reason": "Revisión del panel de pruebas. Inter ya era la fuente del índice de Forma y coincide con los controles de nube. Conservarla mantiene la tipografía de la galería. El selector usa Avenir Next y Noto Sans en su propio documento."
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-12T19:41:18.455Z",
+        "reason": "Revisión del panel de pruebas. #FCF8F3 reproduce exactamente el color de papel --paper de design-refs/xGym-kit/index.html y el fondo de la galería original que sirve de referencia."
+      }
+    ]
+  }
+}

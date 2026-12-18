@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FCF8F3">
+  <title>Forma — Galería de animaciones</title>
+  <link rel="stylesheet" href="./nube-controles.css">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      background: #FCF8F3;
+      color: #2A2032;
+      font-synthesis: none;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-width: 280px;
+      background: #FCF8F3;
+    }
+    button {
+      font: inherit;
+    }
+    button:focus-visible {
+      outline: 2px solid #70529E;
+      outline-offset: 3px;
+    }
+    .masthead {
+      height: 80px;
+      border-bottom: 1px solid #e4dae7;
+    }
+    .bar {
+      height: 100%;
+      max-width: 1200px;
+      margin: auto;
+      padding: 0 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 21px;
+      font-weight: 720;
+      letter-spacing: -.8px;
+    }
+    .brand svg {
+      width: 34px;
+      height: 34px;
+      color: #70529E;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .nav button {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      border: 0;
+      background: transparent;
+      color: #65566d;
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav button:hover {
+      color: #523D65;
+    }
+    .nav button.active {
+      background: #EBDDF4;
+      color: #523D65;
+    }
+    .nav svg,.icon-button svg {
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .main {
+      max-width: 1200px;
+      margin: auto;
+      padding: 65px 40px 72px;
+    }
+    .heading {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      margin: 0 0 29px;
+    }
+    .heading h1 {
+      font-size: 32px;
+      line-height: 1.1;
+      letter-spacing: -1.3px;
+      font-weight: 650;
+      margin: 0;
+    }
+    .count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 25px;
+      height: 25px;
+      padding: 0 7px;
+      border: 1px solid #e4dae7;
+      border-radius: 7px;
+      color: #786b7e;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr));
+      gap: 22px;
+    }
+    .card {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid #e4dae7;
+      border-radius: 16px;
+      background: #fffdfb;
+      box-shadow: 0 12px 40px #79597f18;
+    }
+    .card-main.has-cloud-editor { display: grid; grid-template-columns: minmax(0, 1fr) 330px; }
+    .card-main.has-cloud-editor > .preview { grid-area: 1 / 1; }
+    .card-main.has-cloud-editor > .cloud-editor { grid-area: 1 / 2; }
+    .card-main.has-cloud-editor > .card-footer { grid-area: 2 / 1 / 3 / 3; }
+    .card.expanded .card-main.has-cloud-editor { grid-template-rows: minmax(0, 1fr) auto; }
+    .gallery.multiple .card-main.has-cloud-editor { display: block; }
+    .gallery.multiple .card-main > .cloud-editor { height: 410px; max-height: none; border-left: 0; border-top: 1px solid #e4dae7; }
+    .card-main > .cloud-editor { border-left: 1px solid #e4dae7; overflow: hidden; height: clamp(340px,56vh,590px); }
+    .preview {
+      height: clamp(340px,56vh,590px);
+      position: relative;
+      background: #f0eaf3;
+      overflow: hidden;
+    }
+    .gallery.multiple .preview {
+      height: clamp(260px,35vh,400px);
+    }
+    iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      pointer-events: none;
+    }
+    .icon-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      color: #786b7e;
+      background: transparent;
+      border: 0;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .icon-button:hover {
+      background: #f0eaf3;
+      color: #523D65;
+    }
+    .favorite {
+      position: absolute;
+      top: 17px;
+      right: 17px;
+      width: 38px;
+      height: 38px;
+      border: 1px solid #ffffffbb;
+      background: #fffafbd9;
+      color: #70529E;
+      backdrop-filter: blur(12px);
+      border-radius: 50%;
+    }
+    .favorite:hover {
+      background: #f4e9f8;
+    }
+    .favorite.is-favorite {
+      color: #70529E;
+    }
+    .favorite.is-favorite svg {
+      fill: currentColor;
+    }
+    .card-footer {
+      height: 73px;
+      padding: 0 21px 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      min-width: 0;
+    }
+    .card-info h2 {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.2;
+      font-weight: 650;
+      letter-spacing: -.2px;
+    }
+    .swatches {
+      display: flex;
+      padding-left: 1px;
+    }
+    .swatches span {
+      width: 13px;
+      height: 13px;
+      border: 2px solid #fffdfb;
+      border-radius: 50%;
+      margin-left: -3px;
+    }
+    .controls {
+      display: flex;
+      gap: 3px;
+    }
+    .empty {
+      min-height: 290px;
+      border: 1px dashed #d8cbdc;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 35px;
+      color: #65566d;
+    }
+    .empty svg {
+      width: 30px;
+      height: 30px;
+      fill: none;
+      stroke: #8C6ABD;
+      stroke-width: 1.4;
+      margin-bottom: 16px;
+    }
+    .empty h2 {
+      font-size: 16px;
+      margin: 0 0 8px;
+      color: #2A2032;
+    }
+    .empty p {
+      font-size: 14px;
+      line-height: 1.5;
+      margin: 0;
+      max-width: 300px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    body.has-expanded::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 9;
+      background: #2a20329c;
+    }
+    .card.expanded {
+      position: fixed;
+      inset: 16px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      box-shadow: 0 12px 40px #2a203233;
+    }
+    .card.expanded .card-main { flex: 1; min-height: 0; }
+    .card.expanded .card-main > .cloud-editor { height: auto; max-height: none; }
+    .card.expanded .preview {
+      height: auto;
+      flex: 1;
+      min-height: 0;
+    }
+    .card.expanded .card-footer {
+      flex: none;
+    }
+    .close {
+      display: none;
+      position: absolute;
+      top: 17px;
+      left: 17px;
+      background: #fffafbd9;
+      color: #70529E;
+      border: 1px solid #e4dae7;
+      border-radius: 50%;
+      backdrop-filter: blur(12px);
+    }
+    .expanded .close {
+      display: inline-flex;
+    }
+    body.has-expanded {
+      overflow: hidden;
+    }
+    @media (max-height: 800px) and (min-width: 701px) { .main { padding-top: 40px; } .heading { margin-bottom: 20px; } }
+    @media(max-width:700px) {
+      .card-main.has-cloud-editor { display: flex; flex-direction: column; }
+      .card-main.has-cloud-editor > .card-footer { flex: none; }
+      .card-main > .cloud-editor { border-left: 0; border-top: 1px solid #e4dae7; max-height: none; height: 410px; }
+      .card.expanded .card-main { display: flex; flex-direction: column; }
+      .card.expanded .card-main > .cloud-editor { display: none; }
+    }
+    @media(max-width:600px) {
+      .masthead {
+        height: 68px;
+      }
+      .bar {
+        padding: 0 20px;
+      }
+      .brand {
+        font-size: 19px;
+      }
+      .brand svg {
+        width: 30px;
+        height: 30px;
+      }
+      .nav button {
+        padding: 9px;
+        font-size: 12px;
+        gap: 6px;
+      }
+      .nav svg {
+        width: 16px;
+        height: 16px;
+      }
+      .main {
+        padding: 45px 20px 50px;
+      }
+      .heading {
+        margin-bottom: 24px;
+      }
+      .heading h1 {
+        font-size: 28px;
+      }
+      .preview {
+        height: clamp(220px,34vh,340px);
+      }
+      .card-footer {
+        height: 68px;
+        padding: 0 16px;
+      }
+      .card.expanded {
+        inset: 8px;
+      }
+    }
+    @media(max-width:360px) {
+      .bar {
+        padding: 0 12px;
+      }
+      .brand {
+        gap: 5px;
+        font-size: 17px;
+      }
+      .nav {
+        gap: 0;
+      }
+      .nav button {
+        padding: 8px 6px;
+        gap: 4px;
+      }
+    }
+    .section-links { display: flex; flex-wrap: wrap; gap: 18px; margin-left: auto; }
+    .personas-shortcut { display: inline-flex; align-items: center; gap: 6px; color: #60427e; font-weight: 650; font-size: 14px; white-space: nowrap; }
+    .personas-shortcut svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+    .personas-shortcut:focus-visible { outline: 2px solid #70529E; outline-offset: 3px; }
+    .emotion-section {
+      width: min(100%, clamp(280px, calc((100svh - 110px) * 941 / 1672 + 2px), 392px));
+      margin: 64px auto 0;
+      scroll-margin-top: 20px;
+    }
+    .emotion-heading {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 3px 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .emotion-heading h2 { margin: 0; font-size: 27px; letter-spacing: -.8px; }
+    .emotion-heading a, .personas-heading a { color: #60427e; font-weight: 650; font-size: 14px; }
+    .emotion-heading a { justify-self: start; }
+    .emotion-heading .favorite { position: static; grid-area: 1 / 2 / 3; border-color: #e4dae7; }
+    .emotion-card { overflow: hidden; border: 1px solid #e4dae7; border-radius: 16px; background: #fffdfb; box-shadow: 0 12px 40px #79597f18; }
+    .emotion-card iframe { height: auto; aspect-ratio: 941 / 1672; pointer-events: auto; }
+    @media (max-height: 610px) {
+      .emotion-section { scroll-margin-top: 6px; }
+      .emotion-heading { margin-bottom: 8px; line-height: 1.15; }
+    }
+    [hidden] { display: none !important; }
+    .personas-section { margin-top: 64px; scroll-margin-top: 20px; }
+    .personas-heading { margin-bottom: 24px; }
+    .personas-heading h2 { margin: 0 0 7px; font-size: 27px; letter-spacing: -.8px; }
+    .personas-heading p { margin: 0; color: #65566d; font-size: 14px; line-height: 1.5; }
+    .personas-grid { display: grid; align-items: start; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 22px; }
+    .person-card .preview { height: 245px; display: flex; align-items: center; justify-content: center; padding: 18px; }
+    .person-card .preview img { width: 100%; height: 100%; object-fit: contain; }
+    .person-card .card-footer { height: auto; min-height: 72px; padding: 16px 18px; align-items: flex-start; }
+    .person-card .card-info { display: block; }
+    .person-card .card-info h3 { margin: 0 0 10px; font-size: 15px; }
+    .person-card a { color: #60427e; font-size: 13px; font-weight: 650; }
+    .person-card .zone { padding: 0 18px 18px; }
+    .zone label { display: block; margin-bottom: 6px; color: #65566d; font-size: 12px; font-weight: 650; }
+    .zone select { width: 100%; padding: 9px; border: 1px solid #d8cbdc; border-radius: 8px; background: white; color: #2A2032; font: inherit; }
+    .person-card.expanded .preview { height: 100%; }
+    .person-card.expanded .card-main { display: flex; flex-direction: column; }
+    .person-card.expanded .preview img { min-height: 0; }
+    @media(min-width:1000px) { .person-card:has(.zone) { grid-column: span 2; } }
+    @media(max-height:500px) and (min-width:701px) { .person-card.expanded:has(.zone) { display: grid; grid-template-columns: minmax(0,1fr) 230px; grid-template-rows: 1fr auto; } .person-card.expanded:has(.zone) .card-main { grid-row: 1 / 3; } .person-card.expanded:has(.zone) .card-footer { align-self: end; } }
+    @media(max-width:999px) { .personas-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+    @media(max-width:500px) { .heading { flex-wrap: wrap; } .section-links { flex-basis: 100%; margin-left: 0; } .emotion-section { margin-top: 48px; } .personas-grid { grid-template-columns: 1fr; } .personas-section { margin-top: 48px; } }
+  </style>
+</head>
+<body>
+<header class="masthead">
+  <div class="bar">
+    <div class="brand" aria-label="Forma">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="1.15">
+          <ellipse cx="20" cy="20" rx="8" ry="17" />
+          <ellipse cx="20" cy="20" rx="8" ry="17" transform="rotate(60 20 20)" />
+          <ellipse cx="20" cy="20" rx="8" ry="17" transform="rotate(120 20 20)" />
+        </g>
+      </svg>
+      <span>Forma</span>
+    </div>
+    <nav class="nav" aria-label="Secciones">
+      <button class="active" type="button" data-view="all" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+        </svg>
+        Galería
+      </button>
+      <button type="button" data-view="favorites" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.8 4.9a5.4 5.4 0 0 0-7.6 0L12 6.1l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.5a5.4 5.4 0 0 0 0-7.6Z" />
+        </svg>
+        Favoritos
+      </button>
+    </nav>
+  </div>
+</header>
+<main class="main">
+  <div class="heading">
+    <h1>Animaciones</h1>
+    <span class="count" aria-label="Número de animaciones">1</span>
+    <nav class="section-links" aria-label="Ir a una sección"><a class="personas-shortcut" href="#emociones">Emociones</a><a class="personas-shortcut" href="#personas">Personas y mapas <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a></nav>
+  </div>
+  <div class="gallery" id="gallery"></div>
+  <section class="emotion-section" id="emociones" aria-labelledby="emociones-title">
+    <div class="emotion-heading">
+      <h2 id="emociones-title">Emociones</h2>
+      <a href="./emociones.html" aria-label="Abrir selector independiente">Abrir selector ↗</a>
+      <button type="button" class="icon-button favorite" id="emotion-favorite"></button>
+    </div>
+    <div class="emotion-card">
+      <iframe src="./emociones.html" title="Selector de emociones" scrolling="no"></iframe>
+    </div>
+  </section>
+  <section class="personas-section" id="personas" aria-labelledby="personas-title">
+    <div class="personas-heading"><h2 id="personas-title">Personas</h2><p>Guías de movimiento y mapas corporales para descargar en SVG.</p><a href="./personas-svg.zip" download>Descargar 21 SVG ↓</a></div>
+    <div class="personas-grid" id="personas-grid"></div>
+  </section>
+</main>
+  <script src="./nubes.js"></script>
+  <script src="./nube-controles.js"></script>
+  <script>
+    // Añade aquí nuevas piezas con un identificador, nombre y ruta local.
+    const pieces = [
+      { id: 'nube', name: 'Nube', src: './nube.html', swatches: ['#b7d4ee', '#a9b5e5', '#ad91d0'] }
+    ];
+    const people = [
+      { id: 'persona-pie', name: 'Guía · de pie', src: './personas/avatar-guia-casa-de-pie.svg' },
+      { id: 'persona-respiracion', name: 'Guía · respiración sentada', src: './personas/avatar-guia-casa-respiracion-sentada.svg' },
+      { id: 'persona-bird-dog', name: 'Guía · bird dog', src: './personas/avatar-guia-casa-bird-dog.svg' },
+      { id: 'persona-sentadilla', name: 'Guía · sentadilla', src: './personas/avatar-guia-gimnasio-sentadilla.svg' },
+      { id: 'persona-frente', name: 'Mapa corporal · frente', src: './personas/mapa-corporal-frente-base.svg', map: true },
+      { id: 'persona-espalda', name: 'Mapa corporal · espalda', src: './personas/mapa-corporal-espalda-base.svg', map: true }
+    ];
+    const icons = {
+      heart: '<path d="M20.8 4.9a5.4 5.4 0 0 0-7.6 0L12 6.1l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.5a5.4 5.4 0 0 0 0-7.6Z"/>',
+      pause: '<path d="M8 5v14M16 5v14"/>',
+      play: '<path d="m8 5 11 7-11 7z"/>',
+      expand: '<path d="M8 4H4v4M16 4h4v4M20 16v4h-4M4 16v4h4"/>',
+      collapse: '<path d="M4 8h4V4M20 8h-4V4M16 20v-4h4M8 20v-4H4"/>',
+      close: '<path d="M6 6l12 12M18 6 6 18"/>'
+    };
+    const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
+    const gallery = document.querySelector('#gallery');
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.innerHTML = `${svg('heart')}<h2>Todavía no hay favoritos</h2><p>Guarda los recursos que te gusten para encontrarlos aquí.</p>`;
+    let favorites = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem('forma-favorites') || '[]');
+      if (Array.isArray(saved)) favorites = new Set(saved);
+    } catch (_) {}
+    let view = 'all';
+    let expanded = null;
+    let returnFocus = null;
+    const playing = new Map(pieces.map(piece => [piece.id, true]));
+    const cards = new Map();
+    const emotion = { id: 'emociones', name: 'Emociones' };
+    const emotionSection = document.querySelector('#emociones');
+    const emotionFrame = emotionSection.querySelector('iframe');
+    const emotionFavorite = document.querySelector('#emotion-favorite');
+    emotionFavorite.innerHTML = svg('heart');
+    setFavoriteButton(emotionFavorite, emotion);
+    emotionFavorite.addEventListener('click', () => {
+      favorites.has(emotion.id) ? favorites.delete(emotion.id) : favorites.add(emotion.id);
+      saveFavorites();
+      setFavoriteButton(emotionFavorite, emotion);
+      if (view === 'favorites' && !favorites.has(emotion.id)) {
+        updateView();
+        document.querySelector('[data-view="favorites"]').focus();
+      }
+    });
+
+    function saveFavorites() {
+      try { localStorage.setItem('forma-favorites', JSON.stringify([...favorites])); } catch (_) {}
+    }
+
+    function setFavoriteButton(button, piece) {
+      const selected = favorites.has(piece.id);
+      button.classList.toggle('is-favorite', selected);
+      button.setAttribute('aria-pressed', String(selected));
+      button.setAttribute('aria-label', `${selected ? 'Quitar' : 'Añadir'} ${piece.name} ${selected ? 'de' : 'a'} favoritos`);
+      button.title = selected ? 'Quitar de favoritos' : 'Añadir a favoritos';
+    }
+
+    function setPlayButton(button, piece) {
+      const active = playing.get(piece.id);
+      button.innerHTML = svg(active ? 'pause' : 'play');
+      button.setAttribute('aria-label', `${active ? 'Pausar' : 'Reproducir'} ${piece.name}`);
+      button.title = active ? 'Pausar' : 'Reproducir';
+    }
+
+    function setExpandButton(button, piece, active) {
+      button.innerHTML = svg(active ? 'collapse' : 'expand');
+      button.setAttribute('aria-label', `${active ? 'Reducir' : 'Ampliar'} ${piece.name}`);
+      button.title = active ? 'Reducir' : 'Ampliar';
+    }
+
+    function closeExpanded() {
+      if (!expanded) return;
+      expanded.classList.remove('expanded');
+      expanded.removeAttribute('role');
+      expanded.removeAttribute('aria-modal');
+      expanded.removeAttribute('aria-label');
+      document.querySelector('.masthead').inert = false;
+      document.querySelector('.heading').inert = false;
+      emotionSection.inert = false;
+      document.querySelector('.personas-heading').inert = false;
+      for (const card of cards.values()) card.inert = false;
+      empty.inert = false;
+      setExpandButton(expanded._motion.expand, expanded._motion.piece, false);
+      expanded = null;
+      document.body.classList.remove('has-expanded');
+      if (returnFocus && returnFocus.isConnected && !returnFocus.closest('[hidden]')) returnFocus.focus();
+      returnFocus = null;
+    }
+
+    function updateView() {
+      closeExpanded();
+      let visible = 0;
+      let cloudVisible = 0;
+      let peopleVisible = 0;
+      for (const [piece, card] of cards) {
+        card.hidden = view === 'favorites' && !favorites.has(piece.id);
+        if (!card.hidden) { visible++; if (people.includes(piece)) peopleVisible++; else cloudVisible++; }
+      }
+      const emotionVisible = view !== 'favorites' || favorites.has(emotion.id);
+      emotionSection.hidden = !emotionVisible;
+      if (emotionVisible) visible++;
+      document.querySelector('.count').textContent = cloudVisible;
+      document.querySelector('.heading').hidden = view === 'favorites' && !cloudVisible;
+      document.querySelector('.section-links').hidden = view === 'favorites';
+      document.querySelector('#personas').hidden = view === 'favorites' && !peopleVisible;
+      gallery.classList.toggle('multiple', cloudVisible > 1);
+      empty.hidden = visible > 0;
+    }
+
+    function createCard(piece) {
+      const card = document.createElement('article');
+      card.className = 'card' + (people.includes(piece) ? ' person-card' : '');
+      const preview = document.createElement('div');
+      preview.className = 'preview';
+      const isPerson = people.includes(piece);
+      const frame = document.createElement(isPerson ? 'img' : 'iframe');
+      frame.src = piece.src;
+      if (isPerson) frame.alt = piece.name;
+      else { frame.title = `Animación ${piece.name}`; frame.tabIndex = -1; }
+
+      const favorite = document.createElement('button');
+      favorite.type = 'button';
+      favorite.className = 'icon-button favorite';
+      favorite.innerHTML = svg('heart');
+      setFavoriteButton(favorite, piece);
+      favorite.addEventListener('click', () => {
+        favorites.has(piece.id) ? favorites.delete(piece.id) : favorites.add(piece.id);
+        saveFavorites();
+        setFavoriteButton(favorite, piece);
+        if (view === 'favorites' && !favorites.has(piece.id)) {
+          updateView();
+          document.querySelector('[data-view="favorites"]').focus();
+        }
+      });
+
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'icon-button close';
+      close.setAttribute('aria-label', 'Cerrar vista ampliada');
+      close.title = 'Cerrar';
+      close.innerHTML = svg('close');
+      close.addEventListener('click', closeExpanded);
+      preview.append(frame, favorite, close);
+
+      const footer = document.createElement('div');
+      footer.className = 'card-footer';
+      const info = document.createElement('div');
+      info.className = 'card-info';
+      const title = document.createElement(isPerson ? 'h3' : 'h2');
+      title.textContent = isPerson && !piece.map ? piece.name.replace('Guía · ', '') : piece.name;
+      if (isPerson) title.setAttribute('aria-label', piece.name);
+      info.append(title);
+      if (isPerson) {
+        const download = document.createElement('a');
+        download.href = piece.src;
+        download.download = piece.src.split('/').pop();
+        download.textContent = piece.map ? 'Descargar mapa SVG' : 'Descargar SVG';
+        info.append(download);
+      }
+      if (Array.isArray(piece.swatches) && piece.swatches.length) {
+        const swatches = document.createElement('div');
+        swatches.className = 'swatches';
+        swatches.setAttribute('aria-hidden', 'true');
+        for (const color of piece.swatches) {
+          const swatch = document.createElement('span');
+          swatch.style.backgroundColor = color;
+          swatches.append(swatch);
+        }
+        info.append(swatches);
+      }
+
+      const controls = document.createElement('div');
+      controls.className = 'controls';
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'icon-button';
+      setPlayButton(play, piece);
+      play.addEventListener('click', () => {
+        const next = !playing.get(piece.id);
+        playing.set(piece.id, next);
+        setPlayButton(play, piece);
+        frame.contentWindow.postMessage({ type: 'motion', playing: next }, '*');
+      });
+
+      const expand = document.createElement('button');
+      expand.type = 'button';
+      expand.className = 'icon-button';
+      setExpandButton(expand, piece, false);
+      expand.addEventListener('click', () => {
+        if (expanded === card) {
+          closeExpanded();
+          return;
+        }
+        closeExpanded();
+        returnFocus = expand;
+        expanded = card;
+        card.classList.add('expanded');
+        card.setAttribute('role', 'dialog');
+        card.setAttribute('aria-modal', 'true');
+        card.setAttribute('aria-label', `Vista ampliada: ${piece.name}`);
+        document.querySelector('.masthead').inert = true;
+        document.querySelector('.heading').inert = true;
+        emotionSection.inert = true;
+        document.querySelector('.personas-heading').inert = true;
+        for (const other of cards.values()) other.inert = other !== card;
+        empty.inert = true;
+        document.body.classList.add('has-expanded');
+        setExpandButton(expand, piece, true);
+        close.focus();
+      });
+      if (!isPerson) controls.append(play);
+      controls.append(expand);
+      footer.append(info, controls);
+      const main = document.createElement('div');
+      main.className = 'card-main';
+      main.append(preview);
+      if (piece.id === 'nube') {
+        main.append(footer);
+        main.classList.add('has-cloud-editor');
+        window.mountCloudControls({ host: main, target: frame, standalone: false });
+      }
+      if (piece.id === 'nube') card.append(main);
+      else card.append(main, footer);
+      if (piece.map) {
+        const zone = document.createElement('div');
+        zone.className = 'zone';
+        const label = document.createElement('label');
+        label.htmlFor = `zona-${piece.id}`;
+        label.textContent = 'Zona a resaltar';
+        const select = document.createElement('select');
+        select.id = label.htmlFor;
+        select.setAttribute('aria-label', `Zona de ${piece.name}`);
+        for (const [value, name] of [['','Sin resaltar'],['cuello','Cuello'],['hombros','Hombros'],['espalda','Espalda'],['core','Core'],['cadera','Cadera'],['pelvis','Pelvis'],['piernas','Piernas']]) {
+          const option = document.createElement('option'); option.value = value; option.textContent = name; select.append(option);
+        }
+        select.addEventListener('change', () => { frame.src = piece.src + (select.value ? `#${select.value}` : ''); });
+        zone.append(label, select); card.append(zone);
+      }
+      card._motion = { piece, frame, play, expand };
+      return card;
+    }
+
+    for (const piece of pieces) {
+      const card = createCard(piece);
+      cards.set(piece, card);
+      gallery.append(card);
+    }
+    for (const piece of people) {
+      const card = createCard(piece); cards.set(piece, card); document.querySelector('#personas-grid').append(card);
+    }
+    gallery.append(empty);
+    let pendingAnchor = ['#personas', '#emociones'].includes(location.hash) ? location.hash : null;
+    let anchorTimer;
+    function showSection() {
+      if (!['#personas', '#emociones'].includes(location.hash)) return;
+      if (view !== 'all') document.querySelector('[data-view="all"]').click();
+      pendingAnchor = location.hash;
+      document.querySelector(location.hash).scrollIntoView();
+    }
+    window.addEventListener('hashchange', showSection);
+    document.querySelectorAll('.section-links a').forEach(link => link.addEventListener('click', () => {
+      if (view !== 'all') document.querySelector('[data-view="all"]').click();
+      pendingAnchor = link.hash;
+    }));
+    for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+      window.addEventListener(event, () => { pendingAnchor = null; }, { passive: true });
+    }
+    window.addEventListener('message', event => {
+      if (event.source !== emotionFrame.contentWindow || !event.data || event.data.type !== 'emotion-height') return;
+      const height = event.data.height;
+      if (!Number.isFinite(height) || height <= 0) return;
+      const pixels = Math.ceil(height);
+      if (emotionFrame.style.height !== `${pixels}px`) emotionFrame.style.height = `${pixels}px`;
+      if (pendingAnchor && location.hash === pendingAnchor) {
+        document.querySelector(pendingAnchor).scrollIntoView();
+        clearTimeout(anchorTimer);
+        anchorTimer = setTimeout(() => { pendingAnchor = null; }, 500);
+      }
+    });
+    document.querySelectorAll('[data-view]').forEach(button => {
+      button.addEventListener('click', () => {
+        view = button.dataset.view;
+        document.querySelectorAll('[data-view]').forEach(item => {
+          const active = item === button;
+          item.classList.toggle('active', active);
+          item.setAttribute('aria-pressed', String(active));
+        });
+        updateView();
+      });
+    });
+    window.addEventListener('message', event => {
+      if (!event.data || event.data.type !== 'state' || typeof event.data.playing !== 'boolean') return;
+      for (const card of cards.values()) {
+        const motion = card._motion;
+        if (motion.frame.tagName === 'IFRAME' && event.source === motion.frame.contentWindow) {
+          playing.set(motion.piece.id, event.data.playing);
+          setPlayButton(motion.play, motion.piece);
+          break;
+        }
+      }
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && expanded && expanded.classList.contains('person-card')) {
+        event.preventDefault(); event.stopImmediatePropagation(); closeExpanded();
+      }
+    }, true);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeExpanded();
+      if (event.key === 'Tab' && expanded) {
+        const items = [...expanded.querySelectorAll('button, input, summary, select, a[href]')].filter(item => item.getClientRects().length && !item.disabled && !item.closest('[hidden]'));
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
+    updateView();
+    if (pendingAnchor) document.querySelector(pendingAnchor).scrollIntoView();
+  </script>
+</body>
+</html>

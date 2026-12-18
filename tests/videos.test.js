@@ -137,3 +137,53 @@ test('a cancelled detail lookup cannot suppress a concurrent catalogue withdrawa
  gate=true;const withdrawal=service.load([]);const cancelled=service.inspect([input]);assert.equal(waiters.length,6);waiters.splice(0,3).forEach(resolve=>resolve());await withdrawal;waiters.splice(0).forEach(resolve=>resolve());await cancelled;
  assert.deepEqual(service.recommendable(),[]);const draft=proposeWeek({days:1,minutes:30,place:'home',equipment:[],restrictions:[]},service.recommendable(),[],'2026-11-16');assert.deepEqual(draft.changes,[]);
 });
+
+test('candidate eligibility rejects withdrawn media and requires video for the requested place',async()=>{
+ const {eligibleExercises}=await import('../src/planning/candidates.js');
+ const metadata={exerciseId:'squat',name:'Sentadilla',equipment:['bodyweight'],places:['gym']};
+ const [raw]=normalizeLibrary([entry(undefined,metadata)],[]),video=raw.videos[0];
+ const reviewed=reviewVideo(video.id,'validated',evidence(video));
+ const exercise={...raw,videos:[reviewed]};
+ const profile={place:'gym',equipment:[],restrictions:[],minutes:30};
+ assert.deepEqual(eligibleExercises([exercise],profile,{}).eligible.map(e=>e.id),['squat']);
+ assert.deepEqual(eligibleExercises([exercise],profile,{place:'home'}).excluded,[{id:'squat',reasons:['PLACE']}]);
+ const retired={...exercise,videos:[reviewVideo(video.id,'unavailable',evidence(video))]};
+ assert.deepEqual(eligibleExercises([retired],{...profile,preferredExerciseIds:['squat']},{}).excluded,[{id:'squat',reasons:['VIDEO_UNAVAILABLE']}]);
+});
+
+test('offline candidate uses only a known locally available contextual video',async()=>{
+ const {eligibleExercises}=await import('../src/planning/candidates.js');
+ const [raw]=normalizeLibrary([entry(undefined,{exerciseId:'squat',name:'Sentadilla',equipment:['bodyweight'],places:['gym']})],[]),video=raw.videos[0];
+ const exercise={...raw,videos:[reviewVideo(video.id,'validated',evidence(video))]};
+ const profile={place:'gym',equipment:[],minutes:30};
+ assert.equal(eligibleExercises([exercise],profile,{offline:true,offlineVideoIds:[video.id]}).eligible.length,1);
+ assert.deepEqual(eligibleExercises([exercise],profile,{offline:true,offlineVideoIds:[]}).excluded,[{id:'squat',reasons:['VIDEO_UNAVAILABLE']}]);
+ assert.equal(eligibleExercises([exercise],profile,{}).eligible.length,1);
+});
+
+test('candidate metadata follows the validated contextual source regardless of catalogue order',async()=>{
+ const {eligibleExercises}=await import('../src/planning/candidates.js');
+ const gym=entry('/exercises/gym.mp4',{exerciseId:'squat',name:'Gym squat',equipment:['rack'],places:['gym'],pattern:'gym-squat',primaryMuscles:['gym-leg']});
+ const home=entry('/exercises/home.mp4',{exerciseId:'squat',name:'Home squat',equipment:['bodyweight'],places:['home'],pattern:'home-squat',primaryMuscles:['home-leg']});
+ for(const entries of [[gym,home],[home,gym]]){
+  const [raw]=normalizeLibrary(entries,[]);
+  const exercise={...raw,videos:raw.videos.map(v=>reviewVideo(v.id,'validated',evidence(v)))};
+  const result=eligibleExercises([exercise],{place:'home',equipment:[],minutes:30},{});
+  assert.deepEqual(result.excluded,[]);
+  assert.equal(result.eligible[0].videos[0].url,'/exercises/home.mp4');
+  assert.deepEqual(result.eligible[0].equipment,['bodyweight']);
+  assert.equal(result.eligible[0].pattern,'home-squat');
+  assert.deepEqual(result.eligible[0].primaryMuscles,['home-leg']);
+ }
+});
+
+test('offline availability checks the cache for the contextual video, not another place',async()=>{
+ const {eligibleExercises}=await import('../src/planning/candidates.js');
+ const gym=entry('/exercises/gym.mp4',{exerciseId:'squat',name:'Squat',equipment:['bodyweight'],places:['gym']});
+ const home=entry('/exercises/home.mp4',{exerciseId:'squat',name:'Squat',equipment:['bodyweight'],places:['home']});
+ const [raw]=normalizeLibrary([gym,home],[]);
+ const exercise={...raw,videos:raw.videos.map(v=>reviewVideo(v.id,'validated',evidence(v)))};
+ const profile={place:'home',equipment:[],minutes:30};
+ assert.equal(eligibleExercises([exercise],profile,{}).eligible.length,1);
+ assert.deepEqual(eligibleExercises([exercise],profile,{offline:true,offlineVideoIds:[exercise.videos[0].id]}).excluded,[{id:'squat',reasons:['VIDEO_UNAVAILABLE']}]);
+});

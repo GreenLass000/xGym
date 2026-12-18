@@ -3,6 +3,7 @@ import {stableJSON} from '../data/migration.js';
 import {calculateCoverage} from './coverage.js';
 export const MASTER_START='2025-10-01';
 export const MASTER_END='2026-10-31';
+export const IMPORT_END='2026-12-11';
 export function validEvidence(evidence){
  return Boolean(evidence&&evidence.ownerConfirmed===true&&evidence.sourceConfirmed===true&&evidence.zoneConfirmed===true&&Number.isSafeInteger(evidence.visibleCount)&&evidence.visibleCount>0&&Number.isSafeInteger(evidence.capturedCount)&&evidence.capturedCount>=0&&evidence.capturedCount<=evidence.visibleCount&&evidence.capturedCount/evidence.visibleCount>=0.95&&typeof evidence.notes==='string'&&evidence.notes.trim());
 }

@@ -138,3 +138,32 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 @container (width < 320px) {
   .week-days { grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: 8px; }
 }
+
+/* Shared shell: calm surfaces, rounded controls and theme-aware icon masks. */
+.icon-mask { display: inline-block; background: currentColor; mask: var(--icon-url) center / contain no-repeat; -webkit-mask: var(--icon-url) center / contain no-repeat; }
+.sidebar { background: var(--paper); padding-top: 32px; }
+.brand { color: var(--ink); font-weight: 800; }
+.brand-mark { border-radius: 10px; transform: none; }
+.sidebar-caption, .sidebar-explore-label { color: var(--muted); }
+.nav-item { border-radius: 14px; font-weight: 650; }
+.nav-item.active, .bottom-nav .nav-item.active { background: var(--primary-soft); color: var(--ink); }
+.nav-item:hover:not(.active) { background: var(--primary-soft); color: var(--ink); }
+.nav-item i { background: var(--primary); }
+.account { border-color: var(--line); }
+.page-heading h1 { font-weight: 750; letter-spacing: -.035em; }
+.home-widget, .settings-panel, .access-card { border-radius: 20px; box-shadow: var(--shadow-soft); }
+.home-widget[data-widget=today] { background: var(--surface-highlight); border: 1px solid var(--line); }
+.shell-toolbar { gap: 8px; }
+.shell-toolbar button, .settings-panel button, .shell-actions > button, .destination-grid button { border-radius: 14px; font-weight: 650; }
+.shell-toolbar button:hover, .destination-grid button:hover { background: var(--primary-soft); }
+.button { border-radius: 12px; }
+button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: var(--focus-ring); }
+@media (max-width: 800px) {
+  .bottom-nav { box-shadow: 0 -4px 20px rgb(42 32 50 / 6%); }
+  .bottom-nav .nav-item { border-radius: 12px; }
+}
+
+/* Form boundaries must remain distinguishable on both theme surfaces. */
+.form-label input, .form-label select, .form-label textarea, .set-row input, .set-row.set-done input,
+.planning-panel input, .planning-panel select, #video-library .library-toolbar input,
+#video-library .library-toolbar select, .widget-setting select { border-color: var(--control-border); }

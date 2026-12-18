@@ -1,3 +1,19 @@
+import {mountEmotions} from './views/emotions.js';
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import {xgymAssets} from './assets/xgym/manifest.js';
+const guidePoses = [
+  [/^sentadilla(?: sin carga)?$/i, 'avatar-guia-gimnasio-sentadilla'],
+  [/^bird[ -]dog$/i, 'avatar-guia-casa-bird-dog'],
+  [/^respiraci[oó]n sentada$/i, 'avatar-guia-casa-respiracion-sentada'],
+  [/^de pie$/i, 'avatar-guia-casa-de-pie'],
+];
+export function exerciseGuide(name) {
+ const label=String(name??'').trim();
+ const pose=guidePoses.find(([pattern])=>pattern.test(label))?.[1];
+ const src=xgymAssets['avatar-guia'].find(asset=>asset.name===pose)?.files.svg;
+ return src ? `<img class="exercise-guide" src="${src}" alt="Ilustración de ${esc(label)}">` : '';
+}
+export const navIconMarkup = url => `<span class="icon icon-mask" style="--icon-url:url('${esc(url.replaceAll("'", '%27'))}')" aria-hidden="true"></span>`;
 import {mountHealth} from './views/health.js';
 import {mountPersonal} from './views/personal.js';
 import {mountBody} from './views/body.js';
@@ -7,13 +23,13 @@ import {destinations} from './navigation.js';
 import {authorizedMediaUrl,validateReviewedVideo,videoIdentity} from './exercises/videos.js';
 import {contextualVideo} from './body/wildcards.js';
 import {resolveExerciseId as resolveLibraryExerciseId} from './exercises/catalogue.js';
-import {compatible} from './planning/planner.js';
+import {addDays} from './planning/planner.js';
 import {workoutControls,restModal,historicalEditor} from './views/workout.js';
 import {remainingRest,reviewRest} from './workouts/timers.js';
 import {mountPlan} from './views/plan.js';
 import {validateProfile} from './planning/planner.js';
 import { RETENTION_POLICY } from './data/backup.js';
-import { normalizeLegacyState as normalizeState } from './data/legacy-state.js';
+import { DEFAULT_PROFILE_NAME, normalizeLegacyState } from './data/legacy-state.js';
 import { mountLibrary } from './library.js';
 import * as legacyEngine from './engine.js';
 
@@ -60,6 +76,16 @@ export function mountApp(root, services = {}) {
   let statsView = null;
   let showPlan = false;
   const planningContext={};
+  let referenceCataloguePromise=null,referenceCatalogueStamp=null;
+  function referenceCatalogue(){
+    const stamp=persistence?.library?.publicationStamp?.();
+    if(referenceCataloguePromise&&stamp===referenceCatalogueStamp)return referenceCataloguePromise;
+    referenceCatalogueStamp=stamp;
+    const fetcher=services.fetch??window.fetch?.bind(window);
+    const request=Promise.resolve().then(()=>{if(!fetcher||!persistence?.library?.inspect)throw new Error('Biblioteca no disponible');return fetcher('/exercise-library.json');}).then(response=>{if(!response.ok)throw new Error('Biblioteca no disponible');return response.json();}).then(entries=>persistence.library.inspect(entries)).catch(()=>{if(referenceCataloguePromise===request)referenceCataloguePromise=null;return null;});
+    referenceCataloguePromise=request;
+    return request;
+  }
   let libraryExerciseId = null;
   let toastElement = null;
   function listen(target, type, handler, options) {
@@ -75,7 +101,14 @@ export function mountApp(root, services = {}) {
   function revokeUrl(url) { window.URL.revokeObjectURL(url); objectUrls.delete(url); }
   const KEY = 'xgym-prototype-v1';
   const RECOVERY_KEY = `${KEY}-recovery`;
-  const defaults = { name: services.localAccess?.name?.slice(0,40) || 'Alex', days: 3, minutes: 45, place: 'gym', goal: 'strength' };
+  const defaults = { name: services.localAccess?.name?.slice(0,40) || DEFAULT_PROFILE_NAME, days: 3, minutes: 45, place: 'gym', goal: 'strength' };
+  function normalizeState(saved) {
+    const restored = normalizeLegacyState(saved);
+    if (services.localAccess?.protected === false && restored.profile.name === 'Alex') {
+      restored.profile.name = DEFAULT_PROFILE_NAME;
+    }
+    return restored;
+  }
   const monday = (offset = 0) => { const d = new Date(now()); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + offset * 7); return dateISO(d); };
   const dateISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -149,8 +182,27 @@ export function mountApp(root, services = {}) {
     plus: '<path d="M12 5v14M5 12h14"/>',
     play: '<path d="m9 5 11 7-11 7z"/>',
   };
+  // Navigation icons use the original Uicons artwork as masks so they inherit the current theme.
+  const navIcons = {
+    home: new URL('./assets/xgym/iconos/icono-inicio.svg', import.meta.url).href,
+    week: new URL('./assets/xgym/iconos/icono-calendario.svg', import.meta.url).href,
+    session: new URL('./assets/xgym/iconos/icono-play.svg', import.meta.url).href,
+    library: new URL('./assets/xgym/iconos/icono-rutinas.svg', import.meta.url).href,
+    progress: new URL('./assets/xgym/iconos/icono-progreso.svg', import.meta.url).href,
+    profile: new URL('./assets/xgym/iconos/icono-perfil.svg', import.meta.url).href,
+    settings: new URL('./assets/xgym/iconos/icono-ajustes.svg', import.meta.url).href,
+    more: new URL('./assets/xgym/iconos/icono-menu.svg', import.meta.url).href,
+    personal: new URL('./assets/xgym/iconos/icono-nota.svg', import.meta.url).href,
+    health: new URL('./assets/xgym/iconos/icono-favorito.svg', import.meta.url).href,
+    emotions: new URL('./assets/xgym/iconos/icono-favorito.svg', import.meta.url).href,
+    modes: new URL('./assets/xgym/iconos/icono-comodines.svg', import.meta.url).href,
+  };
+  icons.comodines = '<path d="m12 2.8 2.8 5.7 6.3.9-4.5 4.4 1.1 6.2-5.7-3-5.7 3 1.1-6.2-4.5-4.4 6.3-.9z"/>';
   const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.session}</svg>`;
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const navIcon = name => navIcons[name]
+    ? navIconMarkup(navIcons[name])
+    : icon(name === 'body' ? 'comodines' : name);
+
   const num = (value, min, max) => Math.min(max, Math.max(min, Number(value) || 0));
   const day = () => state.week[state.selectedDay] || state.week[0];
   const trainingDays = () => state.week.filter(d => d.exercises.length&&!['rest','skipped'].includes(d.planStatus));
@@ -205,24 +257,28 @@ export function mountApp(root, services = {}) {
     const entries=explore
       ? destinations.filter(([id])=>!shell.tabs.includes(id))
       : shell.tabs.map(id=>destinations.find(destination=>destination[0]===id));
-    return entries.map(([key,label])=>`<button class="nav-item ${view===key?'active':''}" data-action="navigate" data-view="${key}" ${view===key?'aria-current="page"':''}>${icon(key)}<span>${label}</span>${view===key?'<i></i>':''}</button>`).join('');
+    return entries.map(([key,label])=>`<button class="nav-item ${view===key?'active':''}" data-action="navigate" data-view="${key}" ${view===key?'aria-current="page"':''}>${navIcon(key)}<span>${label}</span></button>`).join('');
   }
   function captureFocus() {
     const active=document.activeElement;
     if(!root.contains(active)||active.closest('dialog'))return null;
     const names=['id','name','data-action','data-view','data-theme','data-mode','data-index','data-field','data-exercise','data-set','data-widget-move','data-direction'];
     const attributes=names.filter(name=>active.hasAttribute(name)).map(name=>[name,active.getAttribute(name)]);
-    const region=['.sidebar','.bottom-nav','.shell-toolbar'].find(selector=>active.closest(selector));
-    return {tag:active.tagName.toLowerCase(),attributes,region,scrollTop:region?active.closest(region).scrollTop:0};
+    const region=['.sidebar','.bottom-nav','.shell-toolbar','.week-days','.week-rows'].find(selector=>active.closest(selector));
+    return {tag:active.tagName.toLowerCase(),attributes,region,scrollTop:region?active.closest(region).scrollTop:0, emotionElement:active.closest('#emotion-view')?active:null, selection:typeof active.selectionStart==='number'?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null};
   }
   function restoreFocus(saved) {
     if(!saved||modal)return;
+    if(saved.emotionElement && root.contains(saved.emotionElement)){saved.emotionElement.focus({preventScroll:true});if(saved.selection)saved.emotionElement.setSelectionRange(...saved.selection);return;}
     const container=saved.region?root.querySelector(saved.region):root;
     const candidate=saved.attributes.length?[...container?.querySelectorAll(saved.tag)??[]].find(element=>saved.attributes.every(([name,value])=>element.getAttribute(name)===value)):null;
     if(saved.region&&container)container.scrollTop=saved.scrollTop;
     candidate?.focus({preventScroll:true});
     if(!candidate||document.activeElement!==candidate)root.querySelector('#main-content')?.focus({preventScroll:true});
   }
+  let emotionView=null, emotionTarget=null;
+  const emotionDraftState={};
+  const clearEmotionDraft=()=>{emotionDraftState.version=(emotionDraftState.version??0)+1;emotionDraftState.dirty=false;emotionDraftState.draft=null;};
   function render() {
     const focused=captureFocus();
     library?.destroy(); library = null;
@@ -231,14 +287,32 @@ export function mountApp(root, services = {}) {
     healthView?.destroy({preserveDrafts: true}); healthView = null;
     personalView?.destroy(); personalView = null;
     statsView?.destroy(); statsView = null;
-    root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio"><span class="brand-mark">x</span>gym<span class="brand-dot">®</span></a><div class="sidebar-caption">TU RITMO. TU PROGRESO.</div><nav aria-label="Favoritos" data-favorite-tabs>${nav()}</nav><div class="sidebar-explore-label">EXPLORAR</div><nav aria-label="Otros destinos">${nav(true)}</nav><div class="sidebar-bottom"><div class="prototype-label"><span></span> PROTOTIPO / V.01</div><p>El hábito se construye<br>una sesión a la vez.</p><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small data-save-status="${saveStatus}">${saveLabel()}</small></div></div></div></aside><main class="main" id="main-content" tabindex="-1"><div class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">x</span>gym</a><span class="local-badge"><i></i> <span data-save-status="${saveStatus}">${saveLabel()}</span></span></div>${recoveryNotice()}${shell.toolbar()}${view === 'week' ? (showPlan && persistence?.planning ? '<section id="planning-view"></section>' : weekView()) : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `${heading('CADA MOVIMIENTO CUENTA', 'Tu biblioteca.<br><span>Todos tus ejercicios.</span>', 'Vídeos, descripciones y etiquetas en un mismo lugar.')}<section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : view === 'profile' ? profileView() : view === 'personal' ? '<section id="personal-view"></section>' : view === 'health' && persistence?.health ? '<div id="health-view"></div>' : ['body','modes'].includes(view) ? '<section id="body-view"></section>' : shell.view(view)}<footer class="footnote">XGYM · PLANIFICACIÓN LOCAL <span>${services.localAccess?.protected?'Cuenta local cifrada · Sin sincronización':'Datos locales · Sin cuenta ni sincronización'}${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
+    if(view==='emotions' && emotionTarget) {emotionView?.prepareDetach();emotionTarget.remove();}
+    else {emotionView?.destroy(); emotionView=null; emotionTarget=null;}
+    root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" data-action="home" aria-label="XGym inicio">xGym</a><nav aria-label="Favoritos" data-favorite-tabs>${nav()}</nav><div class="sidebar-explore-label">EXPLORAR</div><nav aria-label="Otros destinos">${nav(true)}</nav><div class="sidebar-bottom"><div class="account"><span class="avatar">${esc(state.profile.name?.slice(0, 1) || 'T')}</span><div><strong>${esc(state.profile.name || 'Tu perfil')}</strong><small data-save-status="${saveStatus}">${saveLabel()}</small></div></div></div></aside><main class="main" id="main-content" tabindex="-1" data-screen="${view}"><div class="app-chrome"><div class="mobile-header"><a href="#" class="brand" data-action="home">xGym</a>${shell.tabs.includes('body')?'':`<button class="mobile-comodines" data-action="navigate" data-view="body">${navIcon('body')} Comodines</button>`}<span class="local-badge"><i></i> <span data-save-status="${saveStatus}">${saveLabel()}</span></span></div>${view === 'emotions' ? '' : shell.toolbar()}</div>${recoveryNotice()}${view === 'week' ? (showPlan && persistence?.planning ? '<section id="planning-view"></section>' : weekView()) : view === 'session' ? sessionView() : view === 'progress' ? progressView() : view === 'library' ? `<div class="page-heading"><h1>Biblioteca de ejercicios</h1></div><section id="video-library" aria-label="Biblioteca de ejercicios"></section>` : view === 'profile' ? profileView() : view === 'emotions' ? (persistence?.emotions ? '<section id="emotion-view"></section>' : '<section class="empty-state"><h1>Emociones</h1><p>No se pueden cargar tus emociones porque el almacenamiento no está disponible.</p></section>') : view === 'personal' ? '<section id="personal-view"></section>' : view === 'health' && persistence?.health ? '<div id="health-view"></div>' : ['body','modes'].includes(view) ? '<section id="body-view"></section>' : shell.view(view)}${view === 'emotions' ? shell.toolbar() : ''}<footer class="footnote">XGYM · PLANIFICACIÓN LOCAL <span>${services.localAccess?.protected?'Cuenta local cifrada · Sin sincronización':'Datos locales · Sin cuenta ni sincronización'}${storageError ? ' · No se ha podido guardar' : ''}</span></footer></main><nav class="bottom-nav" aria-label="Navegación móvil">${nav()}</nav><div id="modal-root">${modalMarkup()}</div>`;
+    if (view === 'session' && modal?.type !== 'detail' && persistence?.planning?.trainingHistory && workouts && day()?.exercises.length) {
+      const selected=day(), cutoff=[selected.date,dateISO(new Date(now()))].sort()[0];
+      const selectedId=selected._sessionId, referenceSequence=saveSequence;
+      referenceCatalogue().then(source=>persistence.planning.trainingHistory(cutoff,source).then(exposures=>({source,exposures}))).then(({source,exposures})=>{
+        if(destroyed||saveSequence!==referenceSequence||view!=='session'||day()?._sessionId!==selectedId)return;
+        selected.exercises.forEach((exercise,index)=>{
+          const slot=root.querySelector(`[data-exercise-card="${index}"] [data-exercise-reference]`);
+          if(slot)slot.textContent=legacyEngine.recommend(exercise,{exposures,asOfDate:cutoff,exerciseId:source?resolveLibraryExerciseId(exercise.id,source.exercises,source.mappings??[]):persistence.library?.resolveExerciseId(exercise.id)??null}).message;
+        });
+      }).catch(()=>{if(!destroyed&&view==='session'&&day()?._sessionId===selectedId)root.querySelectorAll('[data-exercise-reference]').forEach(slot=>{slot.textContent='No se pudo consultar la referencia comparable.';});});
+    }
     if (toastElement) root.append(toastElement);
     if (view === 'week' && showPlan && persistence?.planning) planningView=mountPlan(root.querySelector('#planning-view'),{
       context:planningContext,planning:persistence.planning,library:persistence.library,fetch:services.fetch,state,
       onState:(updated,options={})=>{if(destroyed)return;state=normalizeState(updated);if(options.close)showPlan=false;saveStatus='confirmed';render();},
       onSession:updated=>{if(destroyed)return;sessionOrigin='plan';state=normalizeState(updated);view='session';showPlan=false;saveStatus='confirmed';render();},
     });
-    if (view === 'personal' && persistence?.personal) personalView=mountPersonal(root.querySelector('#personal-view'),{personal:persistence.personal,ownerId:persistence.ownerId,persistence,draftStore:personalDrafts,busyStore:personalBusy,draftVersions:personalDraftVersions,onDraftChange:(key,dirty)=>{if(!destroyed){if(dirty)personalUnsaved.add(key);else personalUnsaved.delete(key);}},onWriteSettled:result=>{if(!destroyed)personalView?.settle(result);},onRestore:async updated=>{if(destroyed)return;if(!updated){saveSequence++;recoveryOnly=true;saveStatus='error';storageError=true;view='profile';render();personalDrafts.clear();personalDraftVersions.clear();personalBusy.clear();personalUnsaved.clear();toast('La copia se restauró, pero no se pudo mostrar. Descarga la copia anterior desde Mi perfil para recuperarla. No sobrescribiremos los datos restaurados con esta vista.');return;}state=normalizeState(updated);recoveryOnly=false;saveStatus='confirmed';storageError=false;const refreshed=await shell.refresh({reset:true});if(destroyed)return;render();personalDrafts.clear();personalDraftVersions.clear();personalBusy.clear();personalUnsaved.clear();toast(refreshed?'Copia restaurada. Conservamos una copia anterior.':'Copia restaurada, pero no se pudo actualizar la navegación.');}});
+    if (view === 'emotions' && persistence?.emotions) {
+      const slot=root.querySelector('#emotion-view');
+      if(emotionTarget) slot.replaceWith(emotionTarget);
+      else {emotionTarget=slot;emotionView=mountEmotions(slot,{emotions:persistence.emotions,ownerId:persistence.ownerId,now,timeZone:services.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,draftState:emotionDraftState});}
+    }
+    if (view === 'personal' && persistence?.personal) personalView=mountPersonal(root.querySelector('#personal-view'),{personal:persistence.personal,ownerId:persistence.ownerId,persistence,draftStore:personalDrafts,busyStore:personalBusy,draftVersions:personalDraftVersions,onDraftChange:(key,dirty)=>{if(!destroyed){if(dirty)personalUnsaved.add(key);else personalUnsaved.delete(key);}},onWriteSettled:result=>{if(!destroyed)personalView?.settle(result);},onRestore:async updated=>{if(destroyed)return;clearEmotionDraft();if(!updated){saveSequence++;recoveryOnly=true;saveStatus='error';storageError=true;view='profile';render();personalDrafts.clear();personalDraftVersions.clear();personalBusy.clear();personalUnsaved.clear();toast('La copia se restauró, pero no se pudo mostrar. Descarga la copia anterior desde Mi perfil para recuperarla. No sobrescribiremos los datos restaurados con esta vista.');return;}state=normalizeState(updated);recoveryOnly=false;saveStatus='confirmed';storageError=false;const refreshed=await shell.refresh({reset:true});if(destroyed)return;render();personalDrafts.clear();personalDraftVersions.clear();personalBusy.clear();personalUnsaved.clear();toast(refreshed?'Copia restaurada. Conservamos una copia anterior.':'Copia restaurada, pero no se pudo actualizar la navegación.');}});
     if (view === 'health' && persistence?.health) healthView=mountHealth(root.querySelector('#health-view'),{health:persistence.health,ownerId:persistence.ownerId,now,timeZone:services.timeZone,draftState:healthDraftState});
     if (['body','modes'].includes(view)) bodyView=mountBody(root.querySelector('#body-view'),{body:persistence?.body,ownerId:persistence?.ownerId,profile:state.profile,library:persistence?.library,planning:persistence?.planning,mode:view==='modes',fetch:services.fetch??window.fetch?.bind(window),onState:updated=>{if(!destroyed&&updated){state=normalizeState(updated);saveStatus='confirmed';}}});
     if (view === 'progress' && persistence?.stats) statsView=mountProgress(root.querySelector('#stats-view'),{stats:persistence.stats,ownerId:persistence.ownerId,fetcher:services.fetch ?? window.fetch?.bind(window),onSaved:()=>{if(workouts)state=normalizeState(workouts.currentState());}});
@@ -250,24 +324,64 @@ export function mountApp(root, services = {}) {
     const completed = state.week.filter(d => d.status === 'completed').length;
     const selected = day();
     const days = state.week.map((d, i) => `<button data-action="select-day" data-index="${i}" class="day-tile ${i === state.selectedDay ? 'selected' : ''} ${d.status === 'completed' ? 'complete' : ''}" aria-pressed="${i === state.selectedDay}"><span>${fmtDate(d.date, { weekday: 'short' }).replace('.', '')}</span><strong>${fmtDate(d.date, { day: '2-digit' })}</strong><small>${d.status === 'completed' ? icon('check') : d.exercises.length ? `<i class="day-dot"></i>` : `<span class="rest-dash">—</span>`}</small></button>`).join('');
-    return `${heading('EL PLAN ES SEGUIR', `Vamos a por ello,<br><span>${esc(state.profile.name || 'equipo')}.</span>`, 'Un poco más fuerte. Un día a la vez.')}<div class="dashboard-grid"><section class="week-panel"><div class="section-title"><h2>Tu semana</h2>${persistence?.planning ? '<button class="button button-outline" data-action="plan-open">Planificar · calendario, bloques y rutinas</button>' : ''}<span class="week-range">${state.week[0] ? fmtDate(state.week[0].date, { day: 'numeric', month: 'short' }) : ''} — ${state.week.at(-1) ? fmtDate(state.week.at(-1).date, { day: 'numeric', month: 'short' }) : ''}</span></div><div class="week-days">${days}</div>${selected ? `<article class="featured-session"><div class="featured-top"><span class="pill">${selected.displayPlaceholder ? 'SIN PLANIFICACIÓN' : !selected.exercises.length ? 'RECUPERAR TAMBIÉN CUENTA' : selected.status === 'completed' ? 'SESIÓN COMPLETADA' : doneCount(selected) ? 'EN MARCHA' : 'TU PRÓXIMA SESIÓN'}</span><span class="session-number">0${state.selectedDay + 1}</span></div><div class="featured-body"><div class="eyebrow">${fmtDate(selected.date, { weekday: 'long' })}</div><h2>${esc(selected.title)}</h2><p>Un espacio para ti.<br>El resto puede esperar.</p><div class="session-meta"><span>${icon('clock')} ${selected.exercises.length ? `${selected.plannedMinutes ?? state.profile.minutes} min aprox.` : 'A tu ritmo'}</span><span>${icon('session')} ${selected.exercises.length} ejercicios</span></div><button class="button button-orange" data-action="navigate" data-view="session">${selected.displayPlaceholder ? 'Ver día sin planificación' : !selected.exercises.length ? 'Ver día de recuperación' : selected.status === 'completed' ? 'Ver mi sesión' : doneCount(selected) ? 'Continuar sesión' : 'Empezar a entrenar'} ${icon('arrow')}</button></div><div class="sport-art" aria-hidden="true"><div class="orbital orbital-one"></div><div class="orbital orbital-two"></div><div class="art-disc"></div><div class="art-small-disc"></div><span>MOVE<br>YOUR<br>WAY.</span></div></article>` : '<div class="empty-state">Configura tu perfil para crear una semana.</div>'}<div class="week-summary"><div><strong>${completed}<span> / ${trainingDays().length}</span></strong><p>sesiones completadas</p></div><div class="week-progress" aria-label="Progreso semanal"><div style="width:${trainingDays().length ? completed / trainingDays().length * 100 : 0}%"></div></div><span>${completed ? 'Cada sesión cuenta.' : 'Todo empieza con una.'}</span></div></section><aside class="right-column"><section class="adapt-card"><div class="card-icon">${icon('tune')}</div><div class="eyebrow">LA VIDA CAMBIA. TU PLAN TAMBIÉN.</div><h2>Hoy, a tu<br>manera.</h2><p>¿Menos tiempo? ¿Entrenas en casa? Ajusta la sesión a tu día.</p><button class="text-button" data-action="adapt">Adaptar mi sesión ${icon('arrow')}</button></section><section class="consistency-card"><div class="mini-label">PASO A PASO</div><div class="consistency-number">${state.history.length}<span>↗</span></div><h3>sesiones contigo</h3><p>Tu mejor comparación es<br>contigo mismo.</p><button class="text-button" data-action="navigate" data-view="progress">Ver mi progreso ${icon('arrow')}</button></section></aside></div><section class="catalogue-note"><span class="catalogue-symbol">✳</span><div><strong>Estamos construyendo tu próximo hábito.</strong><p>Solo se proponen ejercicios con vídeo revisado. El historial heredado conserva su procedencia; sin biblioteca válida, la propuesta queda vacía.</p></div><span class="demo-tag">LOCAL</span></section>`;
+    const dateOptions = {day: 'numeric', month: 'long'};
+    const range = selected ? `${fmtDate(state.week[0].date, dateOptions)} – ${fmtDate(state.week.at(-1).date, dateOptions)}` : '';
+    const status = d => d.displayPlaceholder ? 'Sin datos'
+      : d.status === 'completed' ? 'Completada'
+      : d.planStatus === 'rest' ? 'Descanso'
+      : d.planStatus === 'skipped' ? 'Omitida'
+      : d.exercises.length ? 'Entrenamiento' : 'Recuperación';
+    const rows = state.week.map((d, i) => `<button data-action="select-day" data-index="${i}" aria-pressed="${i === state.selectedDay}">
+      <span><strong>${fmtDate(d.date, {weekday: 'long'})}</strong><small>${fmtDate(d.date, {day: 'numeric', month: 'short'})}</small></span>
+      <span class="week-row-session"><strong>${esc(d.displayPlaceholder ? 'Sin planificación' : d.title)}</strong><small>${status(d)}</small></span>
+      ${icon('arrow')}</button>`).join('');
+    const action = !selected ? '' : selected.displayPlaceholder ? 'Ver día sin planificación'
+      : !selected.exercises.length ? 'Ver día de recuperación'
+      : selected.status === 'completed' ? 'Ver mi sesión'
+      : doneCount(selected) ? 'Continuar sesión' : 'Empezar a entrenar';
+    return `<section class="week-scene">
+      <header class="week-greeting"><p class="eyebrow">Mi agenda</p><h1>Programa tu semana</h1></header>
+      <div class="week-period">${selected && workouts && persistence?.planning ? '<button class="button button-light" data-action="week-shift" data-step="-1" aria-label="Semana anterior">‹</button>' : ''}
+      <strong class="week-range">${range}</strong>
+      ${selected && workouts && persistence?.planning ? '<button class="button button-light" data-action="week-shift" data-step="1" aria-label="Semana siguiente">›</button>' : ''}</div>
+      <div class="week-days">${days}</div>
+      <div class="week-rows" aria-label="Días de la semana">${rows}</div>
+      ${selected ? `<article class="featured-session">
+        <h2>${esc(selected.title)}</h2>
+        <p>${status(selected)}${selected.exercises.length ? ` · ${selected.plannedMinutes ?? state.profile.minutes} min · ${selected.exercises.length} ejercicios` : ''}</p>
+        <div class="week-actions">
+          <button class="button button-dark" data-action="navigate" data-view="session">${action}</button>
+          <button class="button button-outline" data-action="adapt">Adaptar mi sesión</button>
+        </div></article>` : '<div class="empty-state">Configura tu perfil para crear una semana.</div>'}
+      <div class="week-summary"><span>${completed} de ${trainingDays().length} sesiones completadas</span>
+      <div class="week-progress" aria-label="Progreso semanal"><div style="width:${trainingDays().length ? completed / trainingDays().length * 100 : 0}%"></div></div></div>
+      ${persistence?.planning ? '<button class="button button-outline" data-action="plan-open">Planificar · calendario, bloques y rutinas</button>' : ''}
+    </section>`;
   }
   function sessionView() {
     const d = day();
     if (!d) return heading('TU ESPACIO', 'Todavía no hay sesión.');
     if (d.displayPlaceholder) return `${heading('TU ESPACIO', 'Sin planificación.', fmtDate(d.date))}<section class="empty-state"><h2>No hay sesión planificada.</h2><p>Puedes revisar tu calendario para esta fecha.</p><button class="button button-dark" data-action="navigate" data-view="week">Ver mi semana ${icon('arrow')}</button></section>`;
     if (!d.exercises.length || ['rest','skipped'].includes(d.planStatus)) return `${heading('RECUPERAR TAMBIÉN CUENTA', 'Baja el ritmo.<br><span>Sigue sumando.</span>', fmtDate(d.date))}<section class="empty-state"><div class="empty-icon">${icon('clock')}</div><h2>${d.planStatus === 'skipped' ? 'Sesión omitida.' : 'Hoy toca recuperación.'}</h2><p>Reserva espacio para descansar. Vuelve a tu semana para elegir tu próxima sesión.</p><button class="button button-dark" data-action="navigate" data-view="week">Ver mi semana ${icon('arrow')}</button></section>`;
-    return `${heading('PRESENTE, SERIE A SERIE', esc(d.title), `${fmtDate(d.date)} · ${d.exercises.length} ejercicios · ${d.status === 'completed' ? 'Completada' : 'A tu ritmo'}`)}${workoutControls(d,state.selectedDay,state.week.length,{origin:sessionOrigin==='plan'?`calendario ${planningContext.mode==='month'?'mensual':'semanal'}`:sessionOrigin==='home'?'Inicio':'Mi semana',previousDate:state.week[state.selectedDay-1]?.date,nextDate:state.week[state.selectedDay+1]?.date})}<div class="session-toolbar"><div class="timer-display">${icon('clock')}<span data-timer>${clock(elapsed(d))}</span><small>TIEMPO DE SESIÓN</small></div>${d.status !== 'completed' ? `<button class="button button-small button-light" data-action="timer">${d.startedAt ? 'Pausar' : elapsed(d) ? 'Reanudar' : 'Iniciar tiempo'}</button><button class="button button-small button-outline" data-action="adapt">${icon('tune')} Adaptar</button>` : `<span class="completed-label" data-save-status="${saveStatus}">${saveLabel()}</span>`}</div><div class="session-progress"><span>${doneCount(d)} de ${totalSets(d)} series registradas</span><strong>${progress(d)}%</strong><div><i style="width:${progress(d)}%"></i></div></div><div class="exercise-list">${d.exercises.map((e, i) => (d.workoutView==='focus'&&i!==(d.exerciseIndex??0))?'':exerciseCard(e, i, d.status === 'completed')).join('')}</div><div class="session-bottom"><p ${d.status === 'completed' ? 'data-persisted-copy' : ''}>${d.status === 'completed' ? (saveStatus === 'confirmed' ? 'Tu trabajo queda guardado en este dispositivo.' : 'La sesión está en pantalla. ' + saveLabel()) : 'Escucha a tu cuerpo. Puedes registrar molestias y adaptar el plan.'}</p>${d.status !== 'completed' ? '<button class="button button-dark" data-action="finish">Terminar sesión '+icon('check')+'</button>' : '<button class="button button-dark" data-action="navigate" data-view="progress">Ver mi progreso '+icon('arrow')+'</button>'}</div>`;
+    const activeExercise = d.workoutView === 'focus' ? d.exerciseIndex ?? 0 : 0;
+    return `<h1 class="sr-only">${esc(d.title)}</h1><div class="session-toolbar">
+      <strong class="session-focus-name">${esc(d.exercises[activeExercise]?.name ?? '')} · ${activeExercise + 1} de ${d.exercises.length}</strong>
+      ${exerciseGuide(d.exercises[activeExercise]?.name)}
+      <div class="timer-display"><span data-timer>${clock(elapsed(d))}</span><small>Tiempo de sesión</small></div>
+      <div class="session-toolbar-actions">
+        ${d.restTimer ? '<button class="button button-small button-light" data-action="rest-open">Reabrir descanso</button>' : ''}
+        ${d.status !== 'completed' ? `<button class="button button-small button-light" data-action="timer">${d.startedAt ? 'Pausar' : elapsed(d) ? 'Reanudar' : 'Iniciar tiempo'}</button><button class="button button-small button-light" data-action="adapt">${icon('tune')} Adaptar</button>` : `<span class="completed-label" data-save-status="${saveStatus}">${saveLabel()}</span>`}
+      </div></div>${workoutControls(d,state.selectedDay,state.week.length,{origin:sessionOrigin==='plan'?`calendario ${planningContext.mode==='month'?'mensual':'semanal'}`:sessionOrigin==='home'?'Inicio':'Mi semana',previousDate:state.week[state.selectedDay-1]?.date,nextDate:state.week[state.selectedDay+1]?.date})}<div class="session-progress"><span>${doneCount(d)} de ${totalSets(d)} series registradas</span><strong>${progress(d)}%</strong><div><i style="width:${progress(d)}%"></i></div></div><div class="exercise-list">${d.exercises.map((e, i) => (d.workoutView==='focus'&&i!==(d.exerciseIndex??0))?'':exerciseCard(e, i, d.status === 'completed')).join('')}</div><div class="session-bottom"><p ${d.status === 'completed' ? 'data-persisted-copy' : ''}>${d.status === 'completed' ? (saveStatus === 'confirmed' ? 'Tu trabajo queda guardado en este dispositivo.' : 'La sesión está en pantalla. ' + saveLabel()) : 'Escucha a tu cuerpo. Puedes registrar molestias y adaptar el plan.'}</p>${d.status !== 'completed' ? '<button class="button button-dark" data-action="finish">Terminar sesión '+icon('check')+'</button>' : '<button class="button button-dark" data-action="navigate" data-view="progress">Ver mi progreso '+icon('arrow')+'</button>'}</div>`;
   }
   function exerciseCard(e, i, locked) {
-    const rec = recommend(e);
-    return `<article data-exercise-card="${i}" class="exercise-card ${e.blocked ? 'blocked' : ''}"><div class="exercise-heading"><span class="exercise-number">${String(i + 1).padStart(2, '0')}</span><div><div class="mini-label">${esc(e.group || 'FUERZA')} · ${e.rest} S DESCANSO</div><h2>${esc(e.name)}</h2></div><button class="exercise-detail" data-action="detail" data-index="${i}" aria-label="Ver detalles de ${esc(e.name)}">${icon('play')}<span>Ejercicio</span></button></div>${e.blocked ? '<div class="blocked-notice">Movimiento pausado por molestias. Conservamos las series ya registradas.</div>' : ''}<div class="sets-table"><div class="set-row set-header"><span>SERIE</span><span>REPETICIONES</span><span>PESO / KG</span><span>HECHA</span></div>${e.sets.map((s, j) => `${s.planned?`<div class="set-prescription" data-set-plan>Serie ${j+1} · Objetivo: ${s.planned.reps===null?'repeticiones sin prescribir':`${s.planned.reps} rep.`} · ${s.planned.kg===null?'carga sin prescribir':`${s.planned.kg} kg`}</div>`:''}<div class="set-row ${s.done ? 'set-done' : ''}"><span class="set-index">${j + 1}</span><label><span class="sr-only">Repeticiones, ${esc(e.name)}, serie ${j + 1}</span><input type="number" min="0" max="100" step="1" value="${s.reps === null ? '' : num(s.reps, 0, 100)}" data-field="reps" data-exercise="${i}" data-set="${j}" ${locked || e.blocked && !s.done ? 'disabled' : ''}></label><label><span class="sr-only">Peso en kg, ${esc(e.name)}, serie ${j + 1}</span><input type="number" min="0" max="500" step="0.5" value="${s.kg === null ? '' : num(s.kg, 0, 500)}" data-field="kg" data-exercise="${i}" data-set="${j}" ${locked || e.blocked && !s.done ? 'disabled' : ''}></label><button class="set-check ${s.done ? 'checked' : ''}" data-action="set-done" data-exercise="${i}" data-set="${j}" aria-label="Marcar serie ${j + 1} de ${esc(e.name)}" aria-pressed="${s.done}" ${locked || e.blocked && !s.done ? 'disabled' : ''}>${icon('check')}</button></div>`).join('')}</div><div class="exercise-footer"><span>${e.equipment === 'bodyweight' ? 'Peso corporal · 0 kg = sin carga añadida' : 'Registra tu carga · 0 kg = sin carga'}</span>${!locked && !e.blocked ? `<button data-action="add-set" data-index="${i}" class="text-button">${icon('plus')} Añadir serie</button>` : ''}</div>${locked && rec.message ? `<p class="recommendation">${esc(rec.message)}</p>` : ''}</article>`;
+    const rec = persistence?.planning?.trainingHistory && workouts ? {message:'Buscando ejecución comparable…'} : recommend(e);
+    return `<article data-exercise-card="${i}" class="exercise-card ${e.blocked ? 'blocked' : ''}"><div class="exercise-heading"><span class="exercise-number">${String(i + 1).padStart(2, '0')}</span><div><div class="mini-label">${esc(e.group || 'FUERZA')} · ${e.rest} S DESCANSO</div><h2>${esc(e.name)}</h2></div><button class="exercise-detail" data-action="detail" data-index="${i}" aria-label="Ver detalles de ${esc(e.name)}">${icon('play')}<span>Ejercicio</span></button></div>${e.blocked ? '<div class="blocked-notice">Movimiento pausado por molestias. Conservamos las series ya registradas.</div>' : ''}<div class="sets-table"><div class="set-row set-header"><span>SERIE</span><span>REPETICIONES</span><span>PESO / KG</span><span>HECHA</span></div>${e.sets.map((s, j) => `${s.planned?`<div class="set-prescription" data-set-plan>Serie ${j+1} · Objetivo: ${s.planned.reps===null?'repeticiones sin prescribir':`${s.planned.reps} rep.`} · ${s.planned.kg===null?'carga sin prescribir':`${s.planned.kg} kg`}</div>`:''}<div class="set-row ${s.done ? 'set-done' : ''}"><span class="set-index">${j + 1}</span><label><span class="sr-only">Repeticiones, ${esc(e.name)}, serie ${j + 1}</span><input type="number" min="0" max="100" step="1" value="${s.reps === null ? '' : num(s.reps, 0, 100)}" data-field="reps" data-exercise="${i}" data-set="${j}" ${locked || e.blocked && !s.done ? 'disabled' : ''}></label><label><span class="sr-only">Peso en kg, ${esc(e.name)}, serie ${j + 1}</span><input type="number" min="0" max="500" step="0.5" value="${s.kg === null ? '' : num(s.kg, 0, 500)}" data-field="kg" data-exercise="${i}" data-set="${j}" ${locked || e.blocked && !s.done ? 'disabled' : ''}></label><button class="set-check ${s.done ? 'checked' : ''}" data-action="set-done" data-exercise="${i}" data-set="${j}" aria-label="Marcar serie ${j + 1} de ${esc(e.name)}" aria-pressed="${s.done}" ${locked || e.blocked && !s.done ? 'disabled' : ''}>${icon('check')}</button></div>`).join('')}</div><div class="exercise-footer"><span>${e.equipment === 'bodyweight' ? 'Peso corporal · 0 kg = sin carga añadida' : 'Registra tu carga · 0 kg = sin carga'}</span>${!locked && !e.blocked ? `<button data-action="add-set" data-index="${i}" class="text-button">${icon('plus')} Añadir serie</button>` : ''}</div>${rec.message ? `<p class="recommendation" data-exercise-reference>${esc(rec.message)}</p>` : ''}</article>`;
   }
   function progressView() {
     const history = state.history;
     const series = history.reduce((n, d) => n + doneCount(d), 0);
     const minutes = Math.round(history.reduce((n, d) => n + (d.elapsed || 0), 0) / 60);
-    return `${heading('MIRA TODO LO QUE SUMA', 'Tu constancia<br><span>deja huella.</span>', 'Tu historial real, una sesión a la vez.')}${persistence?.stats ? '<div id="stats-view"></div>' : `<section class="stat-grid"><article><span class="mini-label">SESIONES COMPLETADAS</span><strong>${history.length}<i>↗</i></strong><p>Cada una cuenta.</p></article><article><span class="mini-label">SERIES REGISTRADAS</span><strong>${series}</strong><p>Trabajo que se queda contigo.</p></article><article><span class="mini-label">MINUTOS ENTRENANDO</span><strong>${minutes}</strong><p>Tiempo que te dedicas.${history.some(d=>d.origin==='harbiz')?' Hay sesiones importadas sin duración informada.':''}</p></article></section>`}<div class="section-title history-heading"><h2>Tu recorrido</h2><span class="demo-tag">GUARDADO LOCAL</span></div>${history.length ? `<section class="history-list">${[...history].reverse().map((d, i) => `<button class="history-row" data-action="history" data-index="${history.length - 1 - i}"><span class="history-check">${icon('check')}</span><div><strong>${esc(d.title)}</strong><small>${fmtDate(d.date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${esc(d.origin??'local')}</small></div><span>${doneCount(d)} series <small>${d.origin==='harbiz'?'duración sin informar':clock(d.elapsed || 0)+' min'}</small></span>${icon('arrow')}</button>`).join('')}</section>` : `<section class="empty-state"><div class="empty-icon">${icon('progress')}</div><h2>Tu primera marca está por llegar.</h2><p>Termina una sesión para empezar a ver tu recorrido aquí.</p><button class="button button-dark" data-action="navigate" data-view="week">Ir a mi semana ${icon('arrow')}</button></section>`}<div class="soft-note">Las sugerencias locales usan carga, repeticiones y frecuencia muscular objetivas. Requieren aprobación; no usan sueño, esfuerzo ni molestias y no cuentan con validación clínica.</div>`;
+    return `<div class="page-heading"><h1>Progreso</h1></div>${persistence?.stats ? '<div id="stats-view"></div>' : `<section class="stat-grid"><article><span class="mini-label">SESIONES COMPLETADAS</span><strong>${history.length}<i>↗</i></strong><p>Cada una cuenta.</p></article><article><span class="mini-label">SERIES REGISTRADAS</span><strong>${series}</strong><p>Trabajo que se queda contigo.</p></article><article><span class="mini-label">MINUTOS ENTRENANDO</span><strong>${minutes}</strong><p>Tiempo que te dedicas.${history.some(d=>d.origin==='harbiz')?' Hay sesiones importadas sin duración informada.':''}</p></article></section>`}<div class="section-title history-heading"><h2>Tu recorrido</h2></div>${history.length ? `<section class="history-list">${[...history].reverse().map((d, i) => `<button class="history-row" data-action="history" data-index="${history.length - 1 - i}"><span class="history-check">${icon('check')}</span><div><strong>${esc(d.title)}</strong><small>${fmtDate(d.date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${esc(d.origin??'local')}</small></div><span>${doneCount(d)} series <small>${d.origin==='harbiz'?'duración sin informar':clock(d.elapsed || 0)+' min'}</small></span>${icon('arrow')}</button>`).join('')}</section>` : `<section class="empty-state"><div class="empty-icon">${icon('progress')}</div><h2>Tu primera marca está por llegar.</h2><p>Termina una sesión para empezar a ver tu recorrido aquí.</p><button class="button button-dark" data-action="navigate" data-view="week">Ir a mi semana ${icon('arrow')}</button></section>`}<div class="soft-note">Las sugerencias locales usan carga, repeticiones y frecuencia muscular objetivas. Requieren aprobación; no usan sueño, esfuerzo ni molestias y no cuentan con validación clínica.</div>`;
   }
   function profileView() {
     const p = state.profile;
@@ -281,7 +395,7 @@ export function mountApp(root, services = {}) {
     const current=(source?source.exercises:persistence?.library?.recommendable())?.find(ex=>ex.id===canonicalId);
     const context=exercise.video?.context;
     const limits=context?{equipment:context.equipment??[],restrictions:[...new Set([...(context.restrictions??[]),...(state.profile.restrictions??[])])]}:null;
-    const exact=context&&current&&compatible(current,limits)?contextualVideo(current,context.place,null,exercise.video.id,limits):null;
+    const exact=context&&current?contextualVideo(current,context.place,null,exercise.video.id,limits):null;
     const playable=context?(exact&&videoIdentity(exact)===exercise.video.assetIdentity?exact:null):current?.videos.find(video=>{try{return video.reviewStatus==='validated'&&authorizedMediaUrl(video.url)&&!!validateReviewedVideo(video);}catch{return false;}});
     return playable?`<video data-session-video controls playsinline preload="none" src="${esc(playable.url)}" aria-label="${esc(exercise.name)}"></video><p data-session-video-error role="status" hidden></p><p>Vídeo validado manualmente · ${esc(playable.source)}</p>`:`<div class="video-placeholder">${icon('play')}<strong>Vídeo pendiente</strong><span>El registro sigue disponible. Consulta la revisión actual en la biblioteca.</span></div>`;
   }
@@ -332,6 +446,15 @@ export function mountApp(root, services = {}) {
     else if (action === 'workout-view') return updateWorkoutView({workoutView:button.dataset.mode,exerciseIndex:Math.min(d.exerciseIndex??0,d.exercises.length-1)});
     else if (action === 'exercise-prev'||action==='exercise-next') return updateWorkoutView({exerciseIndex:Math.max(0,Math.min(d.exercises.length-1,(d.exerciseIndex??0)+(action==='exercise-next'?1:-1)))});
     else if (action === 'workout-back') {view=sessionOrigin==='home'?'home':'week';showPlan=sessionOrigin==='plan';if(view==='home')shell.refresh();}
+    else if (action === 'week-shift' && workouts && persistence?.planning && state.week[0]) {
+      if (saveStatus === 'pending') return;
+      const start = addDays(state.week[0].date, Number(button.dataset.step) * 7);
+      return workoutRun(persistence.planning.selectWeek(start), () => {
+        planningContext.period = start;
+        planningContext.selected = start;
+        planningContext.mode = 'week';
+      });
+    }
     else if (action === 'day-prev'||action==='day-next') {state.selectedDay=Math.max(0,Math.min(state.week.length-1,state.selectedDay+(action==='day-next'?1:-1)));persist();}
     else if (action === 'history-edit'&&workouts) return workoutRun(workouts.load(button.dataset.sessionId).then(record=>{modal={type:'history-edit',record};}));
     else if (action === 'history-restore'&&workouts) {
@@ -373,12 +496,14 @@ export function mountApp(root, services = {}) {
       persistence.confirmRestore(restorePreview.token).then(restored => {
         if (destroyed) return;
         restoreCommitted = true;
+        clearEmotionDraft();
         if (!restored) throw new Error('Restored copy has no visible week');
         state = normalizeState(restored); recoveryOnly = false; saveStatus = 'confirmed'; storageError = false; restorePreview = null; closeModal();shell.refresh(); toast('Copia restaurada. Conservamos una copia anterior.');
       }).catch(error => {
         if (destroyed) return;
         restorePreview = null;
         if (restoreCommitted || error.restoreCommitted) {
+          clearEmotionDraft();
           recoveryOnly = true; saveStatus = 'error'; storageError = true; view = 'profile'; closeModal();
           toast('La copia se restauró, pero no se pudo mostrar. Descarga la copia anterior desde Mi perfil para recuperarla. No sobrescribiremos los datos restaurados con esta vista.');
         } else { closeModal(); toast('No se restauró: la copia o los datos han cambiado. Vuelve a revisar una vista previa.'); }
@@ -422,7 +547,7 @@ export function mountApp(root, services = {}) {
   listen(root, 'cancel', event => { if (event.target.matches('dialog')) { event.preventDefault(); closeModal(); } }, true);
   listen(root, 'click', event => { if (event.target.matches('dialog')) { const r = event.target.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeModal(); } });
   function repaintClock(){
-    if(destroyed)return;shell?.tick(view);const d=day();const el=root.querySelector('[data-timer]');if(el)el.textContent=clock(elapsed(d));
+    if(destroyed)return;shell?.tick(view);emotionView?.tick();const d=day();const el=root.querySelector('[data-timer]');if(el)el.textContent=clock(elapsed(d));
     if(d?.restTimer){
       const at=now(),canonical=d.restTimer,source=JSON.stringify(canonical);
       const previous=restObservations.get(canonical.sessionId);
@@ -460,6 +585,7 @@ export function mountApp(root, services = {}) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    emotionView?.destroy(); emotionView=null;
     shell?.destroy();
     statsView?.destroy(); statsView = null;
     library?.destroy(); library = null;
@@ -479,7 +605,7 @@ export function mountApp(root, services = {}) {
     root.replaceChildren();
     mounts.delete(root);
   }
-  const mounted = {destroy,hasUnsavedChanges:()=>storageError||personalUnsaved.size>0||Boolean(healthDraftState.dirtyDrafts?.size)||Boolean(healthView?.hasUnsavedChanges?.())};
+  const mounted = {destroy,hasUnsavedChanges:()=>storageError||personalUnsaved.size>0||Boolean(healthDraftState.dirtyDrafts?.size)||Boolean(healthView?.hasUnsavedChanges?.())||Boolean(emotionDraftState.dirty)};
   mounts.set(root, mounted);
   return mounted;
 }

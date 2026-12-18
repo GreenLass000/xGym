@@ -1,0 +1,6 @@
+.harbiz-token
+.harbiz-token-*
+__pycache__/
+/data/
+/history-originals-*/
+/.venv/

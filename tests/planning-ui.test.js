@@ -37,10 +37,11 @@ test('approved rest or omitted sessions cannot start training or count as missed
 import {addDays,emptyDay} from '../src/planning/planner.js';
 import {exercises as reviewedExercises} from './fixtures/planning.js';
 const dose=(id,name,reps,count,kg=null,rest=90)=>({id,name,equipment:'rack',zones:[],targetReps:reps,rest,muscles:[id],sets:Array.from({length:count},()=>({planned:{reps,kg},done:false,reps:null,kg:null}))});
-async function planningUI({sessions=[],routines=[],preview,readWeek}={}){
+async function planningUI({sessions=[],routines=[],preview,readWeek,overrides={}}={}){
  const dom=new JSDOM('<div id="plan"></div>',{url:'https://xgym.test'}),root=dom.window.document.querySelector('#plan'),saved=[],ranges=[];
  const state=legacyFixture();
  const planning={ownerId:'owner',load:async()=>({plan:{revision:0},sessions,routines,proposals:[]}),proposeWeek:async()=>preview,suggestProgression:async()=>preview,proposeReschedule:async()=>[preview],saveRoutine:async(_owner,routine)=>{saved.push(structuredClone(routine));return routine;},readWeek:async start=>{ranges.push(start);return readWeek?readWeek(start):Array.from({length:7},(_,i)=>emptyDay(addDays(start,i)));}};
+ Object.assign(planning,overrides);
  const mounted=view.mountPlan(root,{planning,library:{load:async()=>{},recommendable:reviewedExercises},fetch:async()=>({ok:true,json:async()=>[]}),state,onState:()=>{},onSession:()=>{}});
  await settle();
  return {root,dom,saved,ranges,click:async selector=>{root.querySelector(selector).click();await settle();},submit:async selector=>{root.querySelector(selector).dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await settle();},close:()=>{mounted.destroy();dom.window.close();}};
@@ -85,4 +86,63 @@ test('I3 rename preserves custom exercise order and unavailable references; expl
   await a.click('[data-plan-action="edit-routine"]');const form=a.root.querySelector('[data-routine-create]');form.querySelector('[name="reps"]').value='10';await a.submit('[data-routine-create]');
   assert.deepEqual(a.saved[1].days[1],original.days[1]);assert.deepEqual(a.saved[1].days[0].exercises.map(e=>[e.id,e.sets.length,e.rest,e.sets[0].planned.kg,e.targetReps]),[['row',2,75,15,10],['squat',5,120,25,10],['absent',4,30,10,10]]);
  }finally{a.close();}
+});
+
+
+test('R5b alternative comparison shows its prescriptions, reasons and gaps; rejection restores focus and preserves the plan',async()=>{
+ const old={date:'2026-10-26',title:'Anterior',exercises:[dose('squat','Sentadilla anterior',6,2,40)]};
+ const next={date:'2026-10-26',title:'Nueva',exercises:[dose('row','Remo alternativo',10,3,20)]};
+ const option={id:'alternative',baseRevision:0,changes:[{type:'replace-days',days:[next],place:'gym'}],reasons:['Recuperación suficiente'],unfilled:2,comparison:[{date:old.date,before:old,after:next,reasons:['Material disponible'],sourceIds:['source'],preserved:false}]};
+ const primary={id:'primary',baseRevision:0,changes:[{type:'replace-days',days:[old],place:'gym'}],reasons:[],comparison:[],alternatives:[option]};
+ const rejected=[],approved=[];const a=await planningUI({preview:primary,overrides:{rejectProposal:async(_owner,id)=>rejected.push(id),approveProposal:async(_owner,id)=>approved.push(id)}});
+ try{await a.submit('[data-plan-form]');const select=a.root.querySelector('[data-plan-option]');assert.ok(select);select.value='1';select.dispatchEvent(new a.dom.window.Event('change',{bubbles:true}));
+  assert.equal(a.dom.window.document.activeElement,a.root.querySelector('[data-plan-option]'));assert.match(a.root.textContent,/Sentadilla anterior/);assert.match(a.root.textContent,/Remo alternativo/);assert.match(a.root.textContent,/Material disponible/);assert.match(a.root.textContent,/Recuperación suficiente/);assert.match(a.root.textContent,/2.*huecos|huecos.*2/i);assert.deepEqual(approved,[]);
+  await a.click('[data-plan-action="cancel"]');assert.deepEqual(rejected.sort(),['alternative','primary']);assert.deepEqual(approved,[]);assert.equal(a.dom.window.document.activeElement,a.root.querySelector('[data-plan-form] button[type="submit"]'));assert.equal(a.root.querySelector('.planning-preview'),null);
+  await a.click('[data-plan-action="next"]');assert.ok(a.root.querySelector('[data-plan-date]'));
+ }finally{a.close();}
+});
+
+test('R5b approves the selected alternative and recalculates a stale week without approving it',async()=>{
+ const day={date:'2026-10-26',title:'Alternativa',exercises:[dose('row','Remo',8,2,10)]};
+ const make=(id)=>({id,baseRevision:0,changes:[{type:'replace-days',days:[day],place:'gym'}],reasons:[],comparison:[{date:day.date,before:null,after:day,reasons:[],sourceIds:[],preserved:false}]});
+ const first=make('primary');first.alternatives=[make('alternative')];const fresh=make('fresh');let generated=0;const attempted=[];
+ const a=await planningUI({overrides:{proposeWeek:async()=>++generated===1?first:fresh,approveProposal:async(_owner,id)=>{attempted.push(id);throw new Error('Propuesta obsoleta: recalcular');}}});
+ try{await a.submit('[data-plan-form]');const select=a.root.querySelector('[data-plan-option]');assert.ok(select);select.value='1';select.dispatchEvent(new a.dom.window.Event('change',{bubbles:true}));await a.click('[data-plan-action="approve"]');assert.deepEqual(attempted,['alternative']);assert.equal(generated,2);assert.ok(a.root.querySelector('.planning-preview'));assert.match(a.root.textContent,/revis/i);assert.deepEqual(attempted,['alternative']);
+ }finally{a.close();}
+});
+
+
+test('R5b confirmation applies only the selected alternative',async()=>{
+ const day={date:'2026-10-26',title:'Remo',exercises:[dose('row','Remo',8,2,10)]};
+ const make=id=>({id,baseRevision:4,changes:[{type:'replace-days',days:[day],place:'gym'}],reasons:[]});const primary=make('primary');primary.alternatives=[make('alternative')];const calls=[];
+ const a=await planningUI({preview:primary,overrides:{approveProposal:async(owner,id,revision)=>calls.push({owner,id,revision}),currentState:()=>legacyFixture()}});
+ try{await a.submit('[data-plan-form]');const select=a.root.querySelector('[data-plan-option]');select.value='1';select.dispatchEvent(new a.dom.window.Event('change',{bubbles:true}));await a.click('[data-plan-action="approve"]');assert.deepEqual(calls,[{owner:'owner',id:'alternative',revision:4}]);assert.equal(a.root.querySelector('.planning-preview'),null);}
+ finally{a.close();}
+});
+
+test('R5b presents common reasons once and dated sources safely inside a compact expandable breakdown',async()=>{
+ const day={date:'2026-10-26',title:'Día',exercises:[dose('row','Remo',8,2,10)]};
+ const preview={id:'p',baseRevision:0,changes:[{type:'replace-days',days:[day],place:'gym'}],unfilled:1,reasons:['Motivo común','Motivo común'],comparison:[{date:'2026-10-26',before:day,after:day,reasons:['Motivo común','Motivo lunes'],sourceIds:['<origen>'],preserved:true},{date:'2026-10-27',before:null,after:{...day,date:'2026-10-27'},reasons:['Motivo común'],sourceIds:['fuente-dos'],preserved:false}]};
+ const alternative={...preview,id:'alt',unfilled:0};preview.alternatives=[alternative];
+ const a=await planningUI({preview});try{await a.submit('[data-plan-form]');const panel=a.root.querySelector('.planning-preview'),details=panel.querySelector('details');assert.ok(details);assert.equal(details.open,false);assert.equal((panel.textContent.match(/Motivo común/g)||[]).length,1);assert.match(details.textContent,/2026-10-26[\s\S]*<origen>/);assert.match(details.textContent,/2026-10-27[\s\S]*fuente-dos/);assert.equal(details.querySelector('origen'),null);assert.match(details.textContent,/Motivo lunes/);const options=panel.querySelector('[data-plan-option]').textContent;assert.match(options,/Principal/);assert.match(options,/Alternativa/);assert.match(options,/Principal · 1 huecoAlternativa 1 · 0 huecos/);assert.doesNotMatch(options,/sin cubrir|Sin datos/);assert.ok(panel.querySelector('[data-plan-action="approve"]').compareDocumentPosition(details)&a.dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+ }finally{a.close();}
+});
+
+test('R5b locks alternative selection throughout an asynchronous approval',async()=>{
+ const day={date:'2026-10-26',title:'Día',exercises:[dose('row','Remo',8,2,10)]},make=id=>({id,baseRevision:0,changes:[{type:'replace-days',days:[day],place:'gym'}],reasons:[]});const preview=make('a');preview.alternatives=[make('b')];let resolveApproval;const attempted=[];
+ const a=await planningUI({preview,overrides:{approveProposal:async(_owner,id)=>{attempted.push(id);await new Promise(resolve=>{resolveApproval=resolve;});},currentState:()=>legacyFixture()}});
+ try{await a.submit('[data-plan-form]');a.root.querySelector('[data-plan-action="approve"]').click();await settle();const select=a.root.querySelector('[data-plan-option]');assert.equal(select.disabled,true);select.value='1';select.dispatchEvent(new a.dom.window.Event('change',{bubbles:true}));assert.equal(a.root.querySelector('[data-plan-option]').value,'0');assert.deepEqual(attempted,['a']);resolveApproval();await settle();assert.equal(a.root.querySelector('.planning-preview'),null);
+ }finally{a.close();}
+});
+
+test('move comparison shows the revised duration only in the proposed day and keeps legacy behavior',()=>{
+ const session={id:'move-me',date:'2026-10-26',status:'scheduled',plannedMinutes:60,title:'Sesión original',exercises:[]};
+ const preview={changes:[{type:'move',sessionId:session.id,date:'2026-10-28',plannedMinutes:45}]};
+ const compared=view.comparison(preview,[session]);
+ assert.equal(compared.before[0].date,session.date);
+ assert.equal(compared.before[0].plannedMinutes,60);
+ assert.equal(compared.after[0].date,'2026-10-28');
+ assert.equal(compared.after[0].plannedMinutes,45);
+ const legacy=view.comparison({changes:[{type:'move',sessionId:session.id,date:'2026-10-28'}]},[session]);
+ assert.equal(legacy.after[0].plannedMinutes,60);
 });

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="114" height="210" viewBox="0 0 114 210" role="img" aria-labelledby="title desc">
+  <title id="title">Mapa corporal: frente</title>
+  <desc id="desc">Figura adulta en vista de frente; las zonas se pueden resaltar individualmente con un fragmento de URL.</desc>
+  <style>
+    .region { display: none; fill: #8C6ABD; fill-opacity: .58; }
+    .region:target { display: inline; }
+  </style>
+  <defs>
+    <path id="cuerpo" d="M 49 31
+C 46 29 44 26 44 22
+C 42 21 42 17 44 16
+C 44 8 49 4 57 4 C 65 4 70 8 70 16
+C 72 17 72 21 70 22 C 70 26 68 29 65 31
+L 65 37 C 68 39 74 40 79 42
+C 84 44 87 48 89 54 L 94 72
+C 95 76 96 81 97 85 L 101 100
+C 101 102 101 103 102 105 L 104 111
+C 105 114 104 116 102 116 L 97 117 C 95 117 94 116 93 114
+L 92 110 C 91 111 90 111 89 109 L 89 106 C 89 104 90 102 90 101 L 85 88
+C 83 84 82 80 81 76 L 77 63
+C 76 70 76 77 77 83 C 78 89 79 94 80 99
+C 81 105 80 113 79 121 L 76 141
+C 75 146 74 149 74 153 C 75 158 76 165 75 170
+L 73 188 C 73 192 74 194 76 197 L 80 200
+C 82 202 81 204 78 204 L 68 204
+C 65 204 64 203 64 200 L 63 190
+C 62 183 61 175 60 169 C 59 164 59 158 59 153
+L 57 115 L 55 153 C 55 158 55 164 54 169
+C 53 175 52 183 51 190 L 50 200
+C 50 203 49 204 46 204 L 36 204 C 33 204 32 202 34 200
+L 38 197 C 40 194 41 192 41 188 L 39 170
+C 38 165 39 158 40 153 C 40 149 39 146 38 141
+L 35 121 C 34 113 33 105 34 99 C 35 94 36 89 37 83
+C 38 77 38 70 37 63 L 33 76 C 32 80 31 84 29 88
+L 24 101 C 24 102 25 104 25 106 L 25 109
+C 24 111 23 111 22 110 L 21 114 C 20 116 19 117 17 117
+L 12 116 C 10 116 9 114 10 111 L 12 105 C 13 103 13 102 13 100
+L 17 85 C 18 81 19 76 20 72 L 25 54
+C 27 48 30 44 35 42 C 40 40 46 39 49 37 Z"/>
+    <clipPath id="silueta"><use href="#cuerpo"/></clipPath>
+  </defs>
+  <use href="#cuerpo" fill="#F8F1F8"/>
+  <g clip-path="url(#silueta)">
+    <path d="M48 38 Q57 44 66 38 L76 42 L77 59 Q74 64 75 71 L77 88 Q57 92 37 88 L39 71 Q40 64 37 59 L38 42Z" fill="#DFCBF2" fill-opacity=".35"/>
+    <path d="M37 88 Q57 92 77 88 Q80 98 80 109 L78 117 Q68 119 58 115 L57 112 L56 115 Q46 119 36 117 L34 109 Q34 98 37 88Z" fill="#DFCBF2" fill-opacity=".55"/>
+    <g id="cuello" class="region"><path d="M49 31 Q57 35 65 31 L65 38 Q62 42 57 43 Q52 42 49 38Z"/></g>
+    <g id="hombros" class="region"><path d="M48 38 Q40 40 35 42 Q29 44 27 51 L26 56 Q31 59 37 57 L40 51 Q44 47 51 44Z M66 38 Q74 40 79 42 Q85 44 87 51 L88 56 Q83 59 77 57 L74 51 Q70 47 63 44Z"/></g>
+    <g id="espalda" class="region"><path d="M38 57 Q42 60 43 65 L43 85 Q41 89 36 91 Q38 76 37 66Z M76 57 Q72 60 71 65 L71 85 Q73 89 78 91 Q76 76 77 66Z"/></g>
+    <g id="core" class="region"><path d="M43 65 Q57 68 71 65 L73 94 Q57 98 41 94Z"/></g>
+    <g id="cadera" class="region"><path d="M35 90 Q41 89 45 93 L44 106 Q40 110 34 109 Q33 99 35 90Z M79 90 Q73 89 69 93 L70 106 Q74 110 80 109 Q81 99 79 90Z"/></g>
+    <g id="pelvis" class="region"><path d="M43 96 Q57 99 71 96 L74 110 Q66 117 57 119 Q48 117 40 110Z"/></g>
+    <g id="piernas" class="region"><path d="M34 111 Q43 117 57 115 L57 115 L55 153 L54 169 L51 190 L50 196 L40 196 L41 188 L39 170 L40 153 L38 141 L35 121Z M80 111 Q71 117 57 115 L57 115 L59 153 L60 169 L63 190 L64 196 L74 196 L73 188 L75 170 L74 153 L76 141 L79 121Z"/></g>
+  </g>
+  <use href="#cuerpo" fill="none" stroke="#523D65" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="none" stroke="#9D84AC" stroke-width=".75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M49 38 Q57 43 65 38 M45 47 Q50 49 54 48 M69 47 Q64 49 60 48 M38 46 Q42 52 43 59 M76 46 Q72 52 71 59 M44 63 Q57 66 70 63 M39 87 Q57 91 75 87 M35 111 Q44 114 54 112 M79 111 Q70 114 60 112 M40 150 Q44 152 48 151 M74 150 Q70 152 66 151 M40 158 Q42 162 42 166 M74 158 Q72 162 72 166"/>
+    <path d="M48 19 Q49 18 51 19 M63 19 Q65 18 66 19 M55 25 Q57 26 59 25"/>
+    <path d="M98 110 L99 115 M101 109 L102 114 M16 110 L15 115 M13 109 L12 114"/>
+  </g>
+</svg>

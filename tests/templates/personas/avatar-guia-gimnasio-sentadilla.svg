@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 176" role="img" aria-label="Patri haciendo una sentadilla">
+  <g stroke="#493638" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <g id="pierna-lejana" transform="translate(7 0)">
+      <path fill="#413b42" d="M110 93c-11 2-22 9-32 16l-9 6c-5 3-6 8-2 11l12 6 5 23 9 0 1-27c0-3-2-6-5-7l23-7c9-3 14-9 12-14-2-5-8-7-14-7z" />
+      <path fill="#f7f3f0" d="M84 153h9l2 8c0 3-2 4-5 4H72c-3 0-3-2-1-4l10-5z" />
+      <path fill="none" stroke="#a7908c" stroke-width=".7" d="M74 162h17m-11-4 7 1" />
+    </g>
+    <g id="pierna-cercana">
+      <path fill="#2d2b30" d="M105 94c-12 2-25 9-37 16l-9 6c-5 3-5 9 0 12l12 5 4 22h10l1-27c0-3-2-6-5-7l25-7c10-3 15-9 13-14-2-5-8-7-14-6z" />
+      <path fill="#4b444a" stroke="none" d="M104 98q-17 5-32 15l-9 5q-3 2-3 4 4-3 10-5l19-6q13-4 20-10z" />
+      <path fill="none" stroke="#5a4d54" stroke-width=".7" d="M63 125q5-2 10-1m6 11 1 15" />
+      <path fill="#f7f3f0" d="M75 153h10l2 8c0 3-2 4-5 4H64c-3 0-3-2-1-4l9-5z" />
+      <path fill="#e5d9d4" stroke="none" d="M65 162h20l1 2H63z" />
+      <path fill="none" stroke="#a7908c" stroke-width=".7" d="M65 162h19m-12-4 7 1m-8 1 9 1" />
+    </g>
+    <path id="brazo-lejano" fill="#e9a687" d="M87 59c-6-1-10 1-15 3l-20 1-13-1-5-3c-2-1-4-1-4 0l3 4-5 0c-2 0-3 1-2 2l8 3 6 1 14 2 22 3 16-6z" />
+    <path fill="none" stroke="#b87565" stroke-width=".6" d="M28 65l7 1m-4 1 5 1" />
+    <g id="torso-inclinado" transform="rotate(-12 105 98)">
+      <path id="camiseta" fill="#70529e" d="M93 49c-7 0-12 3-16 8l-7 9 8 8-5 16c8 7 20 11 34 10l9-3c-2-10-4-21-4-31 0-9-6-15-13-17z" />
+      <path fill="#523d65" stroke="none" d="M78 75q0 8-5 15 13 11 34 10l7-3-9 0q-19-1-26-10z" />
+      <path fill="none" stroke="#aa91c7" stroke-width=".8" d="M88 51q2 5 8 7m-13 27q6 4 14 5m-8 4q9 3 17 3" />
+      <g transform="translate(90 37) rotate(-12) scale(.9)">
+        <g id="cabello-posterior">
+          <path fill="#493035" d="M-10-11c3-7 12-10 19-6 7 4 8 12 7 20l5 22c1 6-1 10-6 10-5 0-8-3-9-8L1 20l-7-7z" />
+          <path fill="#833365" stroke="none" d="M12 3c1 11 5 19 7 27 0 3-3 5-6 3-4-2-5-7-6-14z" />
+          <path fill="none" stroke="#b3558d" stroke-width=".8" d="M12 9c1 9 5 17 4 22m-6-13q1 10 4 14" />
+        </g>
+        <path fill="#e9a687" d="M-3 11l1 10 10 3 1-13z" />
+        <path fill="#d8917b" stroke="none" d="M-3 13q5 5 11 1v5q-5 2-10-1z" />
+        <path fill="#f8bc99" d="M-11-6c1-8 6-12 13-11 6 1 9 6 9 13l-1 10c-1 4-3 8-7 10-2 2-5 2-8 0-3-1-5-4-6-7l-4-3 3-4z" />
+        <path fill="#edaa8d" stroke="none" d="M8-7q4 9 0 18-3 5-8 6 6 2 9-5 3-6 2-16z" />
+        <path fill="#4c3034" d="M-11-5c-1-8 5-13 13-12 6 1 9 4 10 11-3-1-6-4-7-7-5 4-10 6-16 5z" />
+        <path fill="none" stroke="#76504c" stroke-width=".75" d="M-9-10q4-5 10-5m2 0q5 1 7 6" />
+        <path fill="#f3b091" d="M7 0c1-3 4-3 4 0 0 3-2 5-4 5" />
+        <path fill="none" stroke="#bd7d6a" stroke-width=".65" d="M8 1q2-2 2 0L8 3M-11 4l-3 2 3 1m0 3q3 2 6 0" />
+        <path fill="none" stroke="#654349" stroke-width=".8" d="M-11-6q3-2 6-1" />
+        <path fill="#fffaf7" stroke="none" d="M-11-1q3-3 6 0-3 3-6 0" />
+        <path fill="#493638" stroke="none" d="M-8.5-2a1.5 1.7 0 1 0 0 3.4 1.5 1.7 0 0 0 0-3.4" />
+        <path fill="#fff" stroke="none" d="M-8-1.5h.7v.7H-8z" />
+        <path fill="none" stroke="#543b4b" stroke-width="1.3" d="M-12-4q4-2 9 0v4q-1 4-5 4t-4-4zm9 0 8-2" />
+      </g>
+    </g>
+    <path id="brazo-cercano" fill="#f7ba97" d="M80 61c-3-2-7-1-10 1L55 70l-18 0-12-1-5-3c-2-1-4-1-4 0l3 4-6 0c-2 0-3 1-1 2l8 3 6 1 12 1 21 2c3 0 5 0 7-1l17-8c4-2 3-7-3-9z" />
+    <path fill="#edaa8d" stroke="none" d="M37 74l20 1q4 0 8-2l14-7q-6 7-16 11l-25-1-13-1v-1z" />
+    <path fill="none" stroke="#a46c5e" stroke-width=".6" d="M15 72l7 1m-4 1 6 1" />
+  </g>
+</svg>

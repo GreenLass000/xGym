@@ -1,7 +1,11 @@
+import {eligibleExercises} from './candidates.js';
+import {rankWeeks,sourceMetadata} from './ranking.js';
+import {suggestProgression} from './progression.js';
+import {createDurationEstimator} from './duration.js';
 import {validateLocalDate} from '../domain/dates.js';
 import {canRecommend} from '../exercises/videos.js';
 import {envelope,stableJSON} from '../data/migration.js';
-export const RULE_LIMITS={version:1,minutesPerMovement:10,maxMovements:5,minRecoveryDays:2,maxMuscleSessions:4,maxBlockWeeks:12,notice:'Reglas locales orientativas y revisables; sin validación clínica. Sueño y sensaciones no modifican el plan.'};
+export const RULE_LIMITS={version:3,minutesPerMovement:10,maxMovements:5,minRecoveryDays:2,maxMuscleSessions:4,maxBlockWeeks:12,notice:'Reglas locales orientativas y revisables; sin validación clínica. Sueño y sensaciones no modifican el plan.'};
 export function addDays(date,offset){validateLocalDate(date);const d=new Date(`${date}T12:00:00Z`);d.setUTCDate(d.getUTCDate()+offset);return validateLocalDate(d.toISOString().slice(0,10));}
 export const distance=(a,b)=>Math.round((Date.parse(`${a}T12:00:00Z`)-Date.parse(`${b}T12:00:00Z`))/86400000);
 export function validateProfile(profile){
@@ -39,25 +43,39 @@ export function fits(date,muscles,sessions,limits=RULE_LIMITS){
  }
  return true;
 }
-export function proposeWeek(profile,exercises,history,startDate){return proposeBlock(profile,exercises,history,startDate,1);}
-export function proposeBlock(profile,exercises,history,startDate,weeks=1){
+export function proposeWeek(profile,exercises,history,startDate,evidence={}){return proposeBlock(profile,exercises,history,startDate,1,evidence);}
+export function proposeBlock(profile,exercises,history,startDate,weeks=1,evidence={}){
  validateProfile(profile);validateLocalDate(startDate);
+ evidence={exposures:[],dailyWork:[],warnings:[],...evidence};
  if(!Number.isInteger(weeks)||weeks<1||weeks>RULE_LIMITS.maxBlockWeeks)throw new TypeError('Bloque: 1–12 semanas');
- const available=exercises.filter(e=>canRecommend(e,e.videos)&&compatible(e,profile));
- if(!available.length)return proposal([],['No hay ejercicios compatibles con vídeo validado. Revisa la biblioteca, el material y las restricciones declaradas.']);
- const count=Math.min(RULE_LIMITS.maxMovements,Math.floor(profile.minutes/RULE_LIMITS.minutesPerMovement));
- if(count===0)return proposal([],['El tiempo disponible no permite un movimiento según la regla de 10 minutos. Descanso u omisión, sin acumular carga.']);
- const movements=available.slice(0,count).map(e=>plannedExercise(e,profile.goal));
- const muscles=sessionMuscles({exercises:movements});const days=[],occupied=history.map(s=>({...s,muscles:sessionMuscles(s)}));
- let rested=0;
- for(let i=0;i<weeks*7;i++){
-  const date=addDays(startDate,i),d={...emptyDay(date),plannedMinutes:profile.minutes};
-  if(Array.from({length:profile.days},(_,j)=>Math.floor(j*7/profile.days)).includes(i%7)){
-   if(fits(date,muscles,occupied)){d.title='Sesión · Cuerpo completo';d.exercises=structuredClone(movements);occupied.push({...d,muscles});}else rested++;
+ const estimateDuration=createDurationEstimator(evidence,startDate,RULE_LIMITS.minutesPerMovement);
+ let paths=[{days:[],occupied:[...history],reasons:[],unfilled:0}];
+ for(let week=0;week<weeks;week++){
+  const start=addDays(startDate,week*7);
+  const candidates=Array.from({length:7},(_,i)=>{const date=addDays(start,i);const day={date,...(profile.dayContexts?.[date]??{})};return {date,minutes:day.minutes??profile.minutes,place:day.place??profile.place,...eligibleExercises(exercises,profile,day,{deferDuration:true})};});
+  const branches=[];
+  for(const path of paths){
+   const result=rankWeeks(candidates,evidence,{profile,startDate:start,sessions:path.occupied,estimateDuration});
+   for(const option of [result.primary,...result.alternatives]){
+    const nextDays=structuredClone(option.days);
+    for(const day of nextDays)for(const exercise of day.exercises)if(!day.preserved){
+     const source=candidates.find(c=>c.date===day.date)?.eligible.find(e=>e.id===exercise.id);
+     const metadata=sourceMetadata(source??{});
+     const progression=suggestProgression(evidence,{historyFormat:'exposures',exerciseId:exercise.id,variant:exercise.variant,machine:exercise.machine,equipment:exercise.sourceEquipment??source?.equipment??null,unit:exercise.unit,loadMeaning:exercise.loadMeaning,asOfDate:startDate,targetReps:exercise.targetReps,loadIncrement:source?.loadIncrement??metadata.loadIncrement});
+     exercise.progression={action:progression.action,reference:progression.reference,comparedSessions:progression.comparedSessions,reasons:progression.reasons};
+     if(progression.candidateKg!==null)for(const set of exercise.sets)set.planned={kg:progression.candidateKg,reps:exercise.targetReps};
+    }
+    branches.push({days:[...path.days,...nextDays],occupied:[...path.occupied,...nextDays.filter(d=>!d.preserved&&d.exercises.length)],reasons:[...path.reasons,...result.reasons,...option.reasons],unfilled:path.unfilled+result.unfilled});
+   }
   }
-  days.push(d);
+  // Prefer paths that fill more requested sessions across the whole block.
+  // Stable sorting preserves the weekly ranking as the tie-break.
+  branches.sort((a,b)=>a.unfilled-b.unfilled);
+  const seen=new Set();paths=branches.filter(path=>{const key=path.days.filter(d=>d.exercises.length).map(d=>`${d.date}:${d.exercises.map(e=>`${e.id}|${e.variant??''}`).sort().join(',')}`).join(';');if(seen.has(key))return false;seen.add(key);return true;}).slice(0,3);
  }
- return proposal([{type:'replace-days',days,place:profile.place}],['Distribución por disponibilidad, material, restricciones declaradas y frecuencia muscular.',...(rested?[`${rested} huecos reservados para descanso para respetar recuperación y frecuencia.`]:[]),RULE_LIMITS.notice]);
+ const [primary,...alternatives]=paths;const days=primary.days;
+ if(!days.some(d=>d.exercises.length||d.preserved))return proposal([],['No hay ejercicios compatibles con vídeo validado, tiempo o recuperación. Revisa la biblioteca y las restricciones.',...primary.reasons],{alternatives:[],unfilled:primary.unfilled});
+ return proposal([{type:'replace-days',days,place:profile.place}],primary.reasons,{alternatives:alternatives.map(({days,reasons,unfilled})=>({days,reasons,unfilled})),unfilled:primary.unfilled});
 }
 export function proposeReschedule(plan,request,history=[]){
  const {sessionId,fromDate,toDate}=request;validateLocalDate(fromDate);validateLocalDate(toDate);

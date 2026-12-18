@@ -135,3 +135,98 @@ test('only an empty rest session may be marked as a display placeholder',async()
  const {validateRecord}=await import('../src/domain/model.js');const {envelope}=await import('../src/data/migration.js');
  const session={...envelope('owner','s'),date:'2026-01-01',place:'home',status:'scheduled',planRevision:1,setIds:['work'],displayPlaceholder:true};assert.throws(()=>validateRecord('workoutSessions',session),/placeholder/i);
 });
+
+test('shortcut cards select real form fields and maps remain operable by pointer and keyboard',async()=>{
+ const {JSDOM}=await import('jsdom');const {mountBody}=await import('../src/views/body.js');const dom=new JSDOM('<div></div>');const root=dom.window.document.querySelector('div');const view=mountBody(root,{body:null,profile:{minutes:30},fetch:null});
+ try{const form=root.querySelector('[data-body-form]');assert.equal(root.querySelectorAll('[data-body-shortcut]').length,6);root.querySelector('[data-body-shortcut="cuello"]').click();assert.equal(form.elements.zone.value,'cuello');root.querySelector('[data-body-shortcut="coche"]').click();assert.equal(form.elements.place.value,'coche');const map=root.querySelector('[data-body-zone="rodilla"][data-side="back"]');map.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:' ',bubbles:true}));assert.equal(form.elements.zone.value,'rodilla');assert.equal(form.elements.side.value,'back');root.querySelector('[data-body-zone="brazo"][data-side="front"]').dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));assert.equal(form.elements.zone.value,'brazo');assert.equal(form.elements.side.value,'front');}finally{view.destroy();dom.window.close();}
+});
+
+test('respiration shortcut preserves the note and is idempotent and bounded',async()=>{
+ const {JSDOM}=await import('jsdom');const {mountBody}=await import('../src/views/body.js');const dom=new JSDOM('<div></div>');const root=dom.window.document.querySelector('div');const view=mountBody(root,{body:null,profile:{minutes:30},fetch:null});
+ try{const context=root.querySelector('[name=context]'),button=root.querySelector('[data-body-shortcut=respirar]');context.value='  Mi nota  ';button.click();assert.equal(context.value,'  Mi nota   · Pausa y respiración');button.click();assert.equal(context.value,'  Mi nota   · Pausa y respiración');context.value='x'.repeat(499);button.click();assert.equal(context.value,'x'.repeat(499));assert.match(root.querySelector('[data-body-status]').textContent,/espacio/i);}finally{view.destroy();dom.window.close();}
+});
+
+test('the alarm displays the original warning cloud with the safety message immediately',async()=>{
+ const {JSDOM}=await import('jsdom');const {mountBody}=await import('../src/views/body.js');const dom=new JSDOM('<div></div>');const root=dom.window.document.querySelector('div');const view=mountBody(root,{body:null,profile:{minutes:30},fetch:null});
+ try{const alarm=root.querySelector('[name=alarm]');alarm.checked=true;alarm.dispatchEvent(new dom.window.Event('change',{bubbles:true}));const result=root.querySelector('[data-body-result]');assert.match(result.querySelector('img').src,/bocadillo-advertencia/);assert.match(result.textContent,/Busca evaluación profesional/);assert.equal(root.querySelector('[data-wildcard-exercise]'),null);}finally{view.destroy();dom.window.close();}
+});
+
+test('coche shortcut finds a reviewed exercise tagged for car',async()=>{
+ const {JSDOM}=await import('jsdom');const {mountBody}=await import('../src/views/body.js');const {exercises}=await import('./fixtures/planning.js');const [exercise]=exercises();exercise.places=['car'];exercise.sources[0].metadata.places=['car'];exercise.sources[0].metadata.wildcardZones=['cuello'];const dom=new JSDOM('<div></div>');const root=dom.window.document.querySelector('div');const body={list:async()=>[],recordIssue:async(_owner,issue)=>({...issue,id:'i1'})};const view=mountBody(root,{body,ownerId:'owner',profile:{minutes:30,restrictions:[]},library:{recommendable:()=>[exercise]},fetch:null});
+ try{root.querySelector('[data-body-shortcut=coche]').click();const form=root.querySelector('[data-body-form]');form.elements.zone.value='cuello';form.elements.subzone.value='anterior';form.elements.type.value='tensión';form.elements.equipment.value='rack';form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,0));assert.ok(root.querySelector('[data-wildcard-exercise]'));}finally{view.destroy();dom.window.close();}
+});
+
+
+test('coche shortcut retains support for reviewed coche-tagged sources',async()=>{
+ const {JSDOM}=await import('jsdom');const {mountBody}=await import('../src/views/body.js');const {exercises}=await import('./fixtures/planning.js');const [exercise]=exercises();exercise.places=['coche'];exercise.sources[0].metadata.places=['coche'];exercise.sources[0].metadata.wildcardZones=['cuello'];const dom=new JSDOM('<div></div>');const root=dom.window.document.querySelector('div');const view=mountBody(root,{body:{list:async()=>[],recordIssue:async(_owner,issue)=>({...issue,id:'i1'})},ownerId:'owner',profile:{minutes:30,restrictions:[]},library:{recommendable:()=>[exercise]},fetch:null});
+ try{root.querySelector('[data-body-shortcut=coche]').click();const form=root.querySelector('[data-body-form]');form.elements.zone.value='cuello';form.elements.subzone.value='anterior';form.elements.type.value='tensión';form.elements.equipment.value='rack';form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,0));assert.ok(root.querySelector('[data-wildcard-exercise]'));}finally{view.destroy();dom.window.close();}
+});
+
+test('body maps use kit silhouettes and align accessible hotspots to their viewBox', async()=>{
+ const {bodyView}=await import('../src/views/body.js');
+ const {JSDOM}=await import('jsdom');
+ const doc=new JSDOM(bodyView()).window.document;
+ const maps=[...doc.querySelectorAll('.body-map')];
+ assert.equal(maps.length,2);
+ for(const map of maps){
+  assert.equal(map.getAttribute('viewBox'),'0 0 114 210');
+  assert.equal(map.querySelectorAll('[data-body-zone]').length,8);
+  assert.match(map.querySelector('image').getAttribute('href'),/mapa-corporal-(frente|espalda)-base\.svg/);
+  for(const zone of ['cuello','hombro','espalda','brazo','cadera','pierna','rodilla','pie']){
+   const button=map.querySelector('[data-body-zone="'+zone+'"]');
+   assert.equal(button.getAttribute('role'),'button');
+   assert.equal(button.getAttribute('tabindex'),'0');
+   assert.match(button.getAttribute('aria-label'),new RegExp(zone));
+   assert.ok(button.hasAttribute('aria-pressed'));
+  }
+ }
+});
+
+test('the maps, shortcuts and list share a single selected side and zone through saving',async()=>{
+ const {JSDOM}=await import('jsdom');
+ const {mountBody}=await import('../src/views/body.js');
+ const dom=new JSDOM('<div></div>'),root=dom.window.document.querySelector('div');
+ const snapshot={entities:[]};
+ const transact=async build=>{
+  const tx=build(structuredClone(snapshot));
+  return tx.result(tx.changes.map(({collection,record})=>{
+   snapshot.entities.push({collection,value:record});
+   return record;
+  }));
+ };
+ const body=issues.createBodyService({ownerId:'owner',transact,newId:()=> 'map-issue'});
+ const view=mountBody(root,{body,ownerId:'owner',profile:{minutes:30},fetch:null});
+ try{
+  const form=root.querySelector('[data-body-form]');
+  const checkSelected=(side,zone)=>{
+   const pressed=[...root.querySelectorAll('[data-body-zone][aria-pressed="true"]')];
+   assert.deepEqual(pressed.map(button=>[button.dataset.side,button.dataset.bodyZone]),[[side,zone]]);
+   assert.equal(form.elements.zone.value,zone);
+   assert.equal(form.elements.side.value,side);
+  };
+  checkSelected('front','cuello');
+  const knee=root.querySelector('[data-body-zone="rodilla"][data-side="back"]');
+  knee.focus();
+  knee.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  checkSelected('back','rodilla');
+  assert.equal(dom.window.document.activeElement,knee,'choosing a zone keeps keyboard focus on the map');
+  root.querySelector('[data-body-shortcut=cadera]').click();
+  checkSelected('back','cadera');
+  form.elements.side.value='front';
+  form.elements.side.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+  checkSelected('front','cadera');
+  form.elements.zone.value='hombro';
+  form.elements.zone.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+  checkSelected('front','hombro');
+  root.querySelector('[data-body-zone="pie"][data-side="back"] path').dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));
+  checkSelected('back','pie');
+  form.elements.subzone.value='talón';
+  form.elements.type.value='presión';
+  form.requestSubmit();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const [record]=await body.list('owner');
+  assert.deepEqual([record.side,record.zone,record.subzone],['back','pie','talón']);
+  assert.match(root.querySelector('[data-body-history]').textContent,/Espalda · pie · talón/);
+  checkSelected('back','pie');
+ }finally{view.destroy();dom.window.close();}
+});

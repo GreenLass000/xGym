@@ -20,7 +20,7 @@ test('rest is a focusable recoverable modal over the same exercise and Escape re
   a.setNow(110000);a.click('[data-action="rest-pause"]');await settle(a.saved);a.click('[data-action="rest-adjust"][data-seconds="30"]');await settle(a.saved);
   const time=a.q('[data-rest-remaining]').textContent;
   a.q('dialog').dispatchEvent(new a.w.Event('cancel',{bubbles:false,cancelable:true}));assert.equal(a.q('dialog'),null);assert.equal(a.w.document.activeElement.dataset.action,'set-done');
-  a.click('[data-action="rest-open"]');assert.equal(a.q('[data-rest-remaining]').textContent,time);assert.ok(a.q('[data-exercise-card="0"]'));
+  assert.ok(a.q('.session-toolbar [data-action="rest-open"]'));assert.equal(a.root.querySelectorAll('[data-action="rest-open"]').length,1);a.click('[data-action="rest-open"]');assert.equal(a.q('[data-rest-remaining]').textContent,time);assert.ok(a.q('[data-exercise-card="0"]'));
  }finally{a.close();}
 });
 test('historical editor corrects the chosen completed session and restores its previous values without changing active session',async()=>{
@@ -122,4 +122,70 @@ test('imported historical details are read-only in progress and search presentat
 
 test('read-only imported history exposes its preserved source fields',async()=>{
  const {historicalEditor}=await import('../src/views/workout.js');const html=historicalEditor({session:{id:'import',origin:'harbiz',readOnlySource:true,date:'2025-10-01',revision:1,sourceRecordId:'source:one',legacyDay:{note:'',exercises:[]}},sets:[],source:{snapshot:{instructions:'Synthetic source instruction',weight:'12'}}});const text=new JSDOM(html).window.document.body.textContent;assert.match(text,/Synthetic source instruction/);assert.match(text,/12/);
+});
+
+test('week arrows browse adjacent dates while keeping the workout history', async () => {
+ const a = fixture();
+ try {
+  await settle(a.saved);
+  const oldHistory = a.p.workouts.currentState().history;
+  a.click('[data-action="week-shift"][data-step="1"]');
+  await settle(() => a.saved() && a.p.workouts.currentState().week[0].date === '2026-11-02');
+  assert.match(a.q('.week-range').textContent, /2 de noviembre/);
+  assert.deepEqual(a.p.workouts.currentState().history, oldHistory);
+  a.click('[data-action="week-shift"][data-step="-1"]');
+  await settle(() => a.saved() && a.p.workouts.currentState().week[0].date === '2026-10-26');
+ } finally { a.close(); }
+});
+test('direct entry into Entrenar loads a comparable historical reference before library publication',async()=>{
+ const {createPlanningService}=await import('../src/planning/proposals.js');
+ const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'}),w=dom.window;w.scrollTo=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+ const p=workoutUIFixture(()=>Date.parse('2026-11-02T12:00:00Z'));const current=p.workouts.currentState.bind(p.workouts);
+ p.workouts.currentState=()=>{const state=current();Object.assign(state.week[state.selectedDay].exercises[0],{id:'row',variant:'cable',equipment:'cable'});return state;};
+ const session={id:'old',ownerId:p.ownerId,date:'2026-10-20',status:'completed',setIds:['one']};const set={id:'one',ownerId:p.ownerId,sessionId:'old',exerciseId:'row',variant:'cable',equipment:'cable',completed:true,planned:{kg:20,reps:10},actual:{kg:20,reps:10}};
+ const snapshot={entities:[{collection:'workoutSessions',value:session},{collection:'workoutSets',value:set}]};const transact=async build=>build(snapshot).result([]);
+ let loads=0;const inspected={exercises:[{id:'row',canonical:true,primaryMuscles:['back']}],mappings:[]};p.library={resolveExerciseId:()=>null,recommendable:()=>[],publicationStamp:()=>0,inspect:async()=>inspected};p.planning=createPlanningService({ownerId:p.ownerId,transact,library:p.library});
+ const root=w.document.querySelector('#app');const mounted=mountApp(root,{persistence:p,now:()=>Date.parse('2026-11-02T12:00:00Z'),fetch:async()=>{loads++;return {ok:true,json:async()=>[]};},timers:{setInterval:()=>1,clearInterval:()=>{},setTimeout:w.setTimeout.bind(w),clearTimeout:w.clearTimeout.bind(w)}});
+ try{root.querySelector('.sidebar [data-view="session"]').click();await settle(()=>root.querySelector('[data-exercise-card="0"] [data-exercise-reference]')?.textContent.includes('20 kg'));assert.match(root.querySelector('[data-exercise-reference]').textContent,/2026-10-20/);assert.equal(loads,1);}
+ finally{mounted.destroy();w.close();}
+});
+test('returning to Entrenar retries a failed library inspection',async()=>{
+ const a=fixture();try{
+  let calls=0;a.p.library.publicationStamp=()=>0;a.p.library.inspect=async()=>{if(++calls===1)throw new Error('offline');return {exercises:[],mappings:[]};};
+  a.click('.sidebar [data-view="session"]');await settle(()=>calls===1&&a.q('[data-exercise-reference]')?.textContent!=='Buscando ejecución comparable…');
+  a.click('.sidebar [data-view="week"]');a.click('.sidebar [data-view="session"]');await settle(()=>calls===2);
+ }finally{a.close();}
+});
+test('an older failed inspection cannot evict a newer cached catalogue',async()=>{
+ const a=fixture();try{
+  let stamp=0,calls=0,rejectOld;a.p.library.publicationStamp=()=>stamp;a.p.library.inspect=()=>{calls++;return calls===1?new Promise((_,reject)=>{rejectOld=reject;}):Promise.resolve({exercises:[],mappings:[]});};
+  a.click('.sidebar [data-view="session"]');await settle(()=>calls===1);stamp=1;
+  a.click('.sidebar [data-view="week"]');a.click('.sidebar [data-view="session"]');await settle(()=>calls===2&&a.q('[data-exercise-reference]')?.textContent!=='Buscando ejecución comparable…');
+  rejectOld(new Error('old request failed'));await new Promise(r=>setTimeout(r,0));
+  a.click('.sidebar [data-view="week"]');a.click('.sidebar [data-view="session"]');await settle(()=>a.q('[data-exercise-reference]')?.textContent!=='Buscando ejecución comparable…');assert.equal(calls,2);
+ }finally{a.close();}
+});
+test('approved home video uses its own source equipment and current restrictions',async()=>{
+ const {normalizeLibrary}=await import('../src/exercises/catalogue.js');const {reviewVideo,videoIdentity}=await import('../src/exercises/videos.js');const {evidence}=await import('./fixtures/planning.js');
+ const entry=(id,equipment,place)=>({id,sourceKey:`local:/exercises/${id}.mp4`,url:`/exercises/${id}.mp4`,contentHash:id,metadata:{exerciseId:'row',name:'Row',pattern:'pull',primaryMuscles:['back'],equipment:[equipment],places:[place]}});
+ const [exercise]=normalizeLibrary([entry('gym-row','rack','gym'),entry('home-row','bodyweight','home')]);exercise.videos=exercise.videos.map(v=>reviewVideo(v.id,'validated',evidence(v)));const home=exercise.videos.find(v=>v.sourceKey.includes('home-row'));
+ for(const restricted of [false,true]){
+  const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'}),w=dom.window;w.scrollTo=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  const p=workoutUIFixture(()=>Date.parse('2026-11-02T12:00:00Z'));const current=p.workouts.currentState.bind(p.workouts);
+  p.workouts.currentState=()=>{const state=current();state.profile.restrictions=restricted?['back']:[];Object.assign(state.week[state.selectedDay].exercises[0],{id:'row',video:{id:home.id,url:null,assetIdentity:videoIdentity(home),context:{place:'home',equipment:[],restrictions:[]}}});return state;};
+  p.library.inspect=async()=>({exercises:[exercise],mappings:[]});p.library.publicationStamp=()=>0;
+  const root=w.document.querySelector('#app');const mounted=mountApp(root,{persistence:p,now:()=>Date.parse('2026-11-02T12:00:00Z'),fetch:async()=>({ok:true,json:async()=>[]}),timers:{setInterval:()=>1,clearInterval:()=>{},setTimeout:w.setTimeout.bind(w),clearTimeout:w.clearTimeout.bind(w)}});
+  try{root.querySelector('.sidebar [data-view="session"]').click();root.querySelector('[data-action="detail"]').click();await settle(()=>!root.querySelector('[data-detail-video-slot]')?.textContent.includes('Consultando'));const video=root.querySelector('[data-session-video]');if(restricted)assert.equal(video,null);else assert.equal(video?.getAttribute('src'),home.url);}
+  finally{mounted.destroy();w.close();}
+ }
+});
+test('opening exercise video does not start a competing reference catalogue read',async()=>{
+ const dom=new JSDOM('<div id="app"></div>',{url:'https://xgym.test'}),w=dom.window;w.scrollTo=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+ const p=workoutUIFixture(()=>Date.parse('2026-11-02T12:00:00Z'));const current=p.workouts.currentState.bind(p.workouts);
+ p.workouts.currentState=()=>{const state=current();Object.assign(state.week[state.selectedDay].exercises[0].video,{context:{place:'gym',equipment:[],restrictions:[]},assetIdentity:'synthetic'});return state;};
+ let stamp=0,calls=0;p.library.publicationStamp=()=>stamp;p.library.inspect=async()=>({exercises:[],mappings:[]});const root=w.document.querySelector('#app');
+ const mounted=mountApp(root,{persistence:p,now:()=>Date.parse('2026-11-02T12:00:00Z'),fetch:async()=>({ok:true,json:async()=>[]}),timers:{setInterval:()=>1,clearInterval:()=>{},setTimeout:w.setTimeout.bind(w),clearTimeout:w.clearTimeout.bind(w)}});
+ try{root.querySelector('.sidebar [data-view="session"]').click();await settle(()=>root.querySelector('[data-exercise-reference]')?.textContent!=='Buscando ejecución comparable…');
+  stamp=1;p.library.inspect=async()=>{calls++;return new Promise(()=>{});};root.querySelector('[data-action="detail"]').click();await settle(()=>calls>=1);await new Promise(r=>setTimeout(r,0));assert.equal(calls,1);
+ }finally{mounted.destroy();w.close();}
 });

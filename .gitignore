@@ -3,3 +3,8 @@ dist/
 playwright-report/
 test-results/
 package-lock.json
+
+/design-refs/
+
+# Local design review cache
+**/.impeccable/hook.cache.json

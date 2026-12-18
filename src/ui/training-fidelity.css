@@ -1,0 +1,161 @@
+/* Gallery plannerView, PAN-CALENDARIO and PAN-EJERCICIO. */
+.week-scene, .planning-panel {
+  background: linear-gradient(#fff9f9ca,#fff8f9cb), url('../assets/xgym/fondos/fondo-alivio-escritorio.svg') center / cover;
+  color: var(--tinta);
+  border-radius: var(--radius-panel);
+  padding: clamp(16px,4vw,32px);
+}
+.week-greeting .eyebrow { color: var(--ciruela); text-transform: uppercase; margin: 0 0 5px; }
+.week-greeting h1 { font-size: var(--type-h2); letter-spacing: -.05em; margin: 5px 0 11px; }
+.week-period, .week-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.week-period { justify-content: space-between; margin-bottom: 11px; }
+.week-period .week-range { color: var(--tinta); text-transform: none; font-weight: var(--weight-bold); }
+.week-days { gap: 5px; margin-bottom: 11px; }
+.week-days .day-tile {
+  min-width: 0;
+  min-height: var(--touch-size);
+  background: var(--chip-rest);
+  color: var(--tinta);
+  border: 0;
+  border-radius: var(--radius-field);
+}
+.week-days .day-tile.selected { background: var(--chip-picked); color: var(--tinta); }
+.week-days .day-tile :is(span, strong) { color: inherit; }
+.week-rows { gap: 7px; }
+.week-rows button {
+  grid-template-columns: minmax(68px,.62fr) minmax(0,1.38fr) auto;
+  min-height: var(--touch-size);
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid #ebdfee;
+  border-radius: 12px;
+  color: var(--tinta);
+  background: #faf5fa;
+}
+.week-rows button[aria-pressed=true] { border-color: var(--chip-picked); background: #f0e5f5; }
+.week-rows button :is(strong,small) { display: block; font-size: .73rem; }
+.week-rows button span { min-width: 0; overflow-wrap: anywhere; }
+.week-rows .week-row-session { padding: 6px 8px; border: 1px solid #dbcfdf; border-radius: 12px; background: #fffdfb; }
+.week-scene .featured-session {
+  min-height: 0;
+  padding: 13px 15px;
+  border: 0;
+  border-radius: 17px;
+  background: #e6f0ea;
+}
+.week-scene .featured-session h2 { font-size: var(--type-h3); margin: 0 0 5px; }
+.week-scene .featured-session p { margin: 4px 0 9px; font-size: .83rem; }
+.week-scene .week-summary { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; font-size: var(--type-note); }
+.week-scene .week-summary span { color: var(--ciruela); justify-self: start; font-size: inherit; }
+.week-scene .week-progress { background: var(--lavanda); margin: 0; }
+.week-scene .week-progress > div { background: var(--iris); }
+.planning-panel .planning-calendar button { background: #faf5fa; color: var(--tinta); border: 1px solid #ebdfee; }
+.planning-panel .planning-calendar button[aria-pressed=true] { background: var(--lavanda); border-color: var(--iris); }
+.planning-panel .planning-detail { background: #e6f0ea; border: 0; box-shadow: none; border-radius: 17px; }
+.planning-panel :is(details, .planning-preview) { background: var(--paper); border-radius: 17px; }
+.session-toolbar {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  background: var(--ciruela);
+  color: var(--blanco);
+  text-align: center;
+  padding: 16px;
+  border: 0;
+  border-radius: 21px;
+}
+.session-toolbar .session-focus-name { margin: 0; font-size: 1rem; }
+.session-toolbar .exercise-guide {
+  display: block;
+  width: 170px;
+  height: 138px;
+  max-width: 100%;
+  margin: 5px auto;
+  object-fit: contain;
+  background: #e6d2f3;
+  border-radius: 50%;
+}
+.session-toolbar .timer-display { display: grid; margin: 0; gap: 0; justify-items: center; }
+.session-toolbar .timer-display span { font-size: 2.6rem; letter-spacing: -.05em; font-weight: 730; line-height: 1.15; }
+.session-toolbar .timer-display small { display: block; font-size: .83rem; color: #f4e8f8; }
+.session-toolbar-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 9px; }
+.session-toolbar .button-light { color: var(--tinta); background: #f3eaf5; border-color: #e6d9eb; }
+.workout-controls :is(.workout-view-switch, .workout-day-nav) { gap: 5px; }
+.workout-view-switch .button[aria-pressed=true] { background: var(--chip-picked); color: var(--tinta); }
+.exercise-list .exercise-card { background: #f0e5f5; color: var(--tinta); border: 0; border-radius: 17px; box-shadow: none; }
+.exercise-list .exercise-card.blocked { background: #f8ead8; }
+.exercise-card .exercise-detail, .exercise-card .set-check { background: var(--blanco); color: var(--ciruela); }
+.exercise-card .set-check.checked { background: var(--iris); color: var(--blanco); }
+.exercise-card .set-row input { background: #fffaf6; border-color: #dbcfdf; color: var(--tinta); }
+@media (max-width:760px) {
+  .week-scene, .planning-panel {
+    background-image: linear-gradient(#fff9f9ca,#fff8f9cb), url('../assets/xgym/fondos/fondo-alivio-movil.svg');
+  }
+}
+/* Route headings follow the gallery viewport treatment, with access to account controls below Emociones. */
+.main[data-screen="emotions"] .mobile-header { display: none; }
+.main[data-screen="emotions"] > .shell-toolbar { margin: 20px 0 0; }
+@media (max-width:760px) {
+  .main[data-screen="emotions"] { padding-inline: 0; }
+  .main[data-screen="emotions"] > :is(.shell-toolbar,.footnote) { margin-inline: 17px; }
+  #emotion-view .emotion-page { border: 0; border-radius: 0; padding-inline: 0; }
+}
+.week-rows button small, .exercise-list .exercise-card :is(.set-header,.exercise-number,.exercise-footer,.set-prescription) { color: #65566d; }
+:root:not([data-theme=dark]) .app-chrome { background: var(--nav-surface); }
+.app-chrome .shell-toolbar { margin: 0 0 16px; gap: 5px; }
+.app-chrome .shell-toolbar button:has(.toolbar-icon) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+}
+.shell-toolbar button .toolbar-icon { display: block; width: 19px; height: 19px; }
+:root[data-theme="dark"] .shell-toolbar button .toolbar-icon { filter: invert(1); }
+.app-chrome .shell-toolbar button:hover { background: var(--primary-soft); }
+.app-chrome .shell-toolbar [data-offline-ready="true"] { position: absolute; width: 1px; min-width: 0; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app-chrome .shell-toolbar [data-offline-ready="false"] { order: 4; flex: 1 1 100%; }
+.sidebar .brand { margin: 0 0 18px; font-size: 1.55rem; font-weight: 770; letter-spacing: -.08em; }
+@media (max-width:800px) {
+  .app-chrome { display: flex; flex-wrap: wrap; align-items: start; gap: 4px; padding: 11px 0; }
+  .app-chrome .mobile-header { order: 0; flex: 1; min-height: 44px; padding: 0; gap: 4px; }
+  .app-chrome .mobile-header .brand { font-size: 1rem; letter-spacing: -.08em; }
+  .app-chrome .local-badge { display: inline-flex; align-items: center; gap: 4px; }
+  .app-chrome .shell-toolbar { order: 1; margin: 0; max-width: 100%; }
+  .main[data-screen="emotions"] .app-chrome { display: none; }
+}
+.planning-panel .planning-actions { display: flex; padding: 3px; gap: 2px; margin: 0 0 11px; border-radius: 14px; background: #f6eff6; width: fit-content; }
+.planning-panel .planning-actions .button { border: 0; background: transparent; color: var(--tinta); }
+.planning-panel .planning-actions .button[aria-pressed=true] { background: #e9daf2; color: #3c2450; }
+.planning-period { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 6px; margin-bottom: 11px; text-align: center; font-size: .78rem; }
+.planning-period .button { padding: 3px; font-size: 1.25rem; }
+.planning-calendar[data-calendar-mode=month] { grid-template-columns: repeat(7,minmax(44px,1fr)); gap: 3px; text-align: center; }
+.planning-calendar[data-calendar-mode=month] > span { font-size: .6875rem; font-weight: 600; }
+.planning-calendar[data-calendar-mode=month] button { place-items: center; min-height: 44px; border-radius: 8px; border-color: transparent; }
+.planning-calendar[data-calendar-mode=month] button[data-activity-level=unknown] { background: #F1EAF4; }
+.planning-calendar[data-calendar-mode=month] button[data-activity-level=short] { background: #DBC4EF; }
+.planning-calendar[data-calendar-mode=month] button[data-activity-level=medium] { background: #B08AD5; }
+.planning-calendar[data-calendar-mode=month] button[data-activity-level=long] { background: #7651A4; color: var(--blanco); }
+.planning-calendar[data-calendar-mode=month] button[aria-pressed=true] { border-color: var(--iris); outline: 1px solid var(--iris); outline-offset: -2px; }
+.planning-calendar[data-calendar-mode=month] button small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.planning-legend { font-size: .73rem; margin: 7px 0 11px; }
+:root:not([data-theme=dark]) .home-dashboard {
+  background: linear-gradient(#fff9f9ca,#fff8f9cb), url('../assets/xgym/fondos/fondo-bruma-escritorio.svg') center / cover;
+}
+@media (max-width:760px) {
+  :root:not([data-theme=dark]) .home-dashboard {
+    background-image: linear-gradient(#fff9f9ca,#fff8f9cb), url('../assets/xgym/fondos/fondo-bruma-movil.svg');
+  }
+}
+.exercise-list .exercise-card :is(.mini-label,.set-index) { color: #65566d; }
+.exercise-list .exercise-card :is(.text-button,.recommendation) { color: var(--ciruela); }
+@media (max-width:650px) {
+  .week-scene { container-type: inline-size; }
+  .week-days { gap: clamp(2px, calc((100cqw - 308px) / 6), 8px); }
+  @container (width < 320px) { .week-days { gap: 8px; } }
+}
+.week-period:has([data-action=week-shift]) { display: grid; grid-template-columns: 44px 1fr 44px; gap: 6px; text-align: center; }
+.week-period [data-action=week-shift] { padding: 3px; font-size: 1.25rem; color: var(--tinta); background: #f3eaf5; border-color: #e6d9eb; }

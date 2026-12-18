@@ -1,0 +1,342 @@
+.cloud-editor {
+  min-width: 0;
+  background: #fffdfb;
+  color: #2a2032;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+.cloud-editor * {
+  box-sizing: border-box;
+}
+.cloud-panel {
+  height: 100%;
+  padding: 14px 20px;
+}
+.cloud-adjustments {
+  height: 100%;
+  overflow: auto;
+}
+.cloud-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.cloud-panel h3 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.3px;
+}
+.cloud-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.cloud-selected-name {
+  color: #806b8e;
+  font-weight: 500;
+  text-align: right;
+}
+.cloud-shapes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.cloud-shape {
+  min-width: 0;
+  height: 38px;
+  padding: 6px;
+  border: 1px solid #e8dfeb;
+  border-radius: 9px;
+  background: #faf7fb;
+  color: #baa7cd;
+  cursor: pointer;
+}
+.cloud-shape:hover {
+  border-color: #bda7d2;
+  background: #f5eef9;
+}
+.cloud-shape.is-selected {
+  border: 2px solid #8c6abd;
+  background: #f0e9f8;
+  color: #8062aa;
+}
+.cloud-shape svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+.cloud-browse,
+.cloud-back {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: #70529e;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.cloud-browse svg,
+.cloud-back svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.cloud-back {
+  justify-content: flex-start;
+  gap: 5px;
+  flex: none;
+  padding: 3px 0 10px;
+}
+.cloud-catalog {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.cloud-all {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 4px 4px 0;
+}
+.cloud-all h4 {
+  margin: 12px 0 8px;
+  color: #786b7e;
+  font-size: 12px;
+}
+.cloud-all section:first-child h4 {
+  margin-top: 2px;
+}
+.cloud-shape--named {
+  height: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 3px;
+}
+.cloud-shape--named svg {
+  height: 38px;
+  flex: none;
+}
+.cloud-shape--named span {
+  color: #51425c;
+  font-size: 10px;
+  line-height: 1.15;
+}
+.cloud-sliders {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 12px;
+}
+.cloud-slider {
+  display: block;
+}
+.cloud-slider-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 650;
+}
+.cloud-slider-top > span:last-child {
+  color: #70529e;
+  font-variant-numeric: tabular-nums;
+}
+.cloud-slider input {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.cloud-slider input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 8px;
+  background: linear-gradient(
+    to right,
+    #8c6abd var(--fill),
+    #e9e1ec var(--fill)
+  );
+}
+.cloud-slider input::-moz-range-track {
+  height: 6px;
+  border-radius: 8px;
+  background: linear-gradient(
+    to right,
+    #8c6abd var(--fill),
+    #e9e1ec var(--fill)
+  );
+}
+.cloud-slider input::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -5.5px;
+  width: 17px;
+  height: 17px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #8060b0;
+  box-shadow: 0 1px 5px #65468480;
+}
+.cloud-slider input::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #8060b0;
+  box-shadow: 0 1px 5px #65468480;
+}
+.cloud-editor button:focus-visible,
+.cloud-editor input:focus-visible {
+  outline: 2px solid #70529e;
+  outline-offset: 3px;
+}
+.cloud-reset {
+  width: 100%;
+  margin-top: 5px;
+  padding: 7px;
+  border: 1px solid #e4d9e8;
+  border-radius: 9px;
+  background: white;
+  color: #70529e;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cloud-reset:hover {
+  background: #f7f1fa;
+}
+.cloud-toggle {
+  display: none;
+}
+.cloud-editor--standalone {
+  position: fixed;
+  z-index: 20;
+  right: 16px;
+  top: 16px;
+  width: min(320px, calc(100vw - 32px));
+  background: transparent;
+}
+.cloud-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cloud-editor--standalone .cloud-toggle,
+.cloud-editor--standalone .cloud-playback {
+  display: block;
+  padding: 10px 15px;
+  border: 1px solid #ffffffbb;
+  border-radius: 999px;
+  background: #fffafbe8;
+  color: #70529e;
+  box-shadow: 0 4px 18px #3c2b5040;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cloud-editor--standalone .cloud-playback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 10px;
+}
+.cloud-playback svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cloud-editor--standalone .cloud-panel {
+  height: min(410px, calc(100dvh - 78px));
+  margin-top: 8px;
+  background: #fffdfb;
+  border: 1px solid #e4dae7;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px #2a203244;
+}
+.cloud-close {
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border: 0;
+  border-radius: 50%;
+  background: #f3edf6;
+  color: #70529e;
+  cursor: pointer;
+}
+.cloud-close svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+[hidden] {
+  display: none !important;
+}
+body.cloud-settings-open .sky {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  right: 350px;
+}
+@media (max-width: 700px) {
+  .card-main > .cloud-editor {
+    height: 410px;
+  }
+  .cloud-editor--standalone {
+    top: auto;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .cloud-editor--standalone .cloud-panel {
+    height: min(410px, 48dvh);
+    margin: 0 0 8px;
+  }
+  body.cloud-settings-open .sky {
+    right: 0;
+    bottom: calc(48dvh + 60px);
+  }
+}
+@media (min-width: 501px) and (max-width: 700px) and (orientation: landscape) {
+  .cloud-editor--standalone {
+    top: 16px;
+    bottom: auto;
+    display: block;
+  }
+  .cloud-editor--standalone .cloud-panel {
+    height: min(410px, calc(100dvh - 78px));
+    margin: 8px 0 0;
+  }
+  body.cloud-settings-open .sky {
+    right: 350px;
+    bottom: 0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  body.cloud-standalone:not(.cloud-settings-open) .sky {
+    right: 180px;
+  }
+}

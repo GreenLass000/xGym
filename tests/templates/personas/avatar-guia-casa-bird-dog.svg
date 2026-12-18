@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 176" role="img" aria-label="Patri en bird dog">
+  <g stroke="#493638" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <path id="esterilla" fill="#dfcbf2" stroke="none" d="M55 142h110q3 0 3 2t-3 2H55q-3 0-3-2t3-2z" />
+    <path id="pierna-extendida" fill="#302e33" d="M118 77c9-1 15-2 23-1 5 1 8 1 12 0l18-1 2 9-18 2c-5 1-9 2-13 2-8 1-15 3-22 3l-8-4z" />
+    <path fill="#484147" stroke="none" d="M123 79q15-1 29 0l16-1v2l-20 3q-13 1-25 4z" />
+    <path fill="#f7f3f0" d="M171 75l7-1c3 0 5 1 7 3l4 4c1 2 0 4-3 4l-14-1z" />
+    <path fill="none" stroke="#ad9994" stroke-width=".7" d="M178 78l6 1m-6 1 7 1m-9 2h10" />
+    <path id="pierna-apoyada" fill="#39353a" d="M110 82c9-3 16 2 16 11l-3 36 20 2v8l-24 3c-6 0-9-4-9-9l-7-33z" />
+    <path fill="#4c454b" stroke="none" d="M115 96q3 7 2 17l-2 18q0 6 5 8-7 0-8-7l-6-31z" />
+    <path fill="#f7f3f0" d="M142 131l7-1 7 3c3 1 4 3 3 5-1 2-3 4-6 4h-11z" />
+    <path fill="none" stroke="#ad9994" stroke-width=".7" d="M147 134l8 1m-8 3h9" />
+    <path id="brazo-extendido" fill="#f7ba97" d="M77 72c-7 0-13 0-21 1l-24 0-8-3c-3-1-5 0-5 1l5 3-8 0c-2 0-2 2 0 2l10 2 8 1 25 3 18 4z" />
+    <path fill="none" stroke="#bd806a" stroke-width=".65" d="M20 75l8 1" />
+    <path id="brazo-apoyado" fill="#f7ba97" d="M79 78c-3 6-3 13-2 20l2 27-1 8-5 5-8 2c-2 1-2 2 0 2h10l6-3 4-5 1-9 2-25 5-13z" />
+    <path fill="none" stroke="#a46c5e" stroke-width=".65" d="M66 141h7m-1-1 6-2" />
+    <path id="camiseta" fill="#f5f0ed" d="M79 68c8-3 17-3 24 0l17 8c-2 6-3 12-1 18l-16 2-18-4-4 3-7-4 3-11-6-2 2-8z" />
+    <path fill="#e4dcda" stroke="none" d="M81 83q4 6 9 7l19 4-7 1-17-3-4 3-7-4z" />
+    <path fill="none" stroke="#b5a5a0" stroke-width=".8" d="M83 69q2 5 8 6m5 4q8 2 15 1m-19 8q7 3 14 3" />
+    <g transform="translate(70 56) rotate(-23) scale(.9)">
+      <g id="cabello-posterior">
+        <path fill="#493035" d="M-10-11c3-7 12-10 19-6 7 4 8 12 7 20l5 22c1 6-1 10-6 10-5 0-8-3-9-8L1 20l-7-7z" />
+        <path fill="#833365" stroke="none" d="M12 3c1 11 5 19 7 27 0 3-3 5-6 3-4-2-5-7-6-14z" />
+        <path fill="none" stroke="#b3558d" stroke-width=".8" d="M12 9c1 9 5 17 4 22m-6-13q1 10 4 14" />
+      </g>
+      <path fill="#e9a687" d="M-3 11l1 10 10 3 1-13z" />
+      <path fill="#d8917b" stroke="none" d="M-3 13q5 5 11 1v5q-5 2-10-1z" />
+      <path fill="#f8bc99" d="M-11-6c1-8 6-12 13-11 6 1 9 6 9 13l-1 10c-1 4-3 8-7 10-2 2-5 2-8 0-3-1-5-4-6-7l-4-3 3-4z" />
+      <path fill="#edaa8d" stroke="none" d="M8-7q4 9 0 18-3 5-8 6 6 2 9-5 3-6 2-16z" />
+      <path fill="#4c3034" d="M-11-5c-1-8 5-13 13-12 6 1 9 4 10 11-3-1-6-4-7-7-5 4-10 6-16 5z" />
+      <path fill="none" stroke="#76504c" stroke-width=".75" d="M-9-10q4-5 10-5m2 0q5 1 7 6" />
+      <path fill="#f3b091" d="M7 0c1-3 4-3 4 0 0 3-2 5-4 5" />
+      <path fill="none" stroke="#bd7d6a" stroke-width=".65" d="M8 1q2-2 2 0L8 3M-11 4l-3 2 3 1m0 3q3 2 6 0" />
+      <path fill="none" stroke="#654349" stroke-width=".8" d="M-11-6q3-2 6-1" />
+      <path fill="#fffaf7" stroke="none" d="M-11-1q3-3 6 0-3 3-6 0" />
+      <path fill="#493638" stroke="none" d="M-8.5-2a1.5 1.7 0 1 0 0 3.4 1.5 1.7 0 0 0 0-3.4" />
+      <path fill="#fff" stroke="none" d="M-8-1.5h.7v.7H-8z" />
+      <path fill="none" stroke="#543b4b" stroke-width="1.3" d="M-12-4q4-2 9 0v4q-1 4-5 4t-4-4zm9 0 8-2" />
+    </g>
+  </g>
+</svg>

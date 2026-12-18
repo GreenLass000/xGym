@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6eff6">
+  <title>Nube</title>
+  <link rel="stylesheet" href="nube-controles.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; min-height: 100%; margin: 0; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 45%, #faf6fb 0%, transparent 58%),
+        linear-gradient(135deg, #f6eff6, #eef0f8);
+    }
+    .sky {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      isolation: isolate;
+      container-type: size;
+    }
+    .sky::before {
+      content: "";
+      position: absolute;
+      width: min(78vmin, 840px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(190, 175, 221, .19), rgba(196, 197, 232, .09) 40%, transparent 72%);
+    }
+    .drift {
+      position: relative;
+      --scene-unit: 1vmin;
+      width: min(68vmin, 740px);
+      aspect-ratio: 1;
+      animation: drift 16s ease-in-out infinite;
+      will-change: transform;
+    }
+    @supports (width: 1cqmin) {
+      .drift { --scene-unit: 1cqmin; width: min(68cqmin, 740px); }
+      .sky::before { width: min(78cqmin, 840px); }
+    }
+    .cloud {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      animation: breathe 8s ease-in-out infinite;
+      will-change: transform;
+    }
+    .kit-shape .drift, .kit-shape .cloud { animation: none; }
+    @keyframes drift {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(calc(var(--scene-unit) * 1.3 * var(--drift-factor, 1)), calc(var(--scene-unit) * -1.6 * var(--drift-factor, 1))); }
+      50% { transform: translate(calc(var(--scene-unit) * -.5 * var(--drift-factor, 1)), calc(var(--scene-unit) * -2.4 * var(--drift-factor, 1))); }
+      75% { transform: translate(calc(var(--scene-unit) * -1.6 * var(--drift-factor, 1)), calc(var(--scene-unit) * -.5 * var(--drift-factor, 1))); }
+    }
+    @keyframes breathe {
+      0%, 100% { transform: scale(.99); }
+      50% { transform: scale(1.01); }
+    }
+    .motion-paused .drift, .motion-paused .cloud,
+    .engine-suspended .drift, .engine-suspended .cloud { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) {
+      html:not(.motion-playing) .drift,
+      html:not(.motion-playing) .cloud { animation-play-state: paused; }
+    }
+  </style>
+</head>
+<body>
+  <main class="sky" aria-label="Una nube circular luminosa en tonos azules y violetas">
+    <div class="drift">
+      <svg class="cloud" viewBox="0 0 600 600" role="img" aria-label="Nube de luz">
+        <defs>
+          <linearGradient id="cloud-color" x1="0" y1="0" x2="1" y2="1">
+            <stop stop-color="#d9f0ff"/>
+            <stop offset=".3" stop-color="#a8c9fa"/>
+            <stop offset=".62" stop-color="#c6b7ed"/>
+            <stop offset="1" stop-color="#a087d9"/>
+          </linearGradient>
+          <linearGradient id="kit-color" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="256" y2="120">
+            <stop stop-color="#d9f0ff"/><stop offset=".3" stop-color="#a8c9fa"/>
+            <stop offset=".62" stop-color="#c6b7ed"/><stop offset="1" stop-color="#a087d9"/>
+          </linearGradient>
+        </defs>
+        <path class="contour" fill="url(#cloud-color)" fill-rule="evenodd"/>
+      </svg>
+    </div>
+  </main>
+  <script src="nubes.js"></script>
+  <script src="nube-controles.js"></script>
+  <script>
+    (() => {
+      const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const contour = document.querySelector('.contour');
+      const svg = document.querySelector('.cloud');
+      const sky = document.querySelector('.sky');
+      const drift = document.querySelector('.drift');
+      const shapes = window.NUBES || [];
+      const samples = new Map();
+      let settings = { shape: 'original', size: 100, speed: 1, amplitude: 100 };
+      let explicitPlaying = null;
+      let playing = false;
+      let elapsed = 0;
+      let previousTime = null;
+      let frame = null;
+      let inView = true;
+
+      // Convert the original curves to short, exact cubic pieces once. Warping
+      // their points in one smooth spatial field makes waves travel across long
+      // edges while keeping nearby edges and mask holes moving together.
+      // Green's theorem with five-point Gaussian quadrature integrates cubic
+      // area and first moments exactly. Explicitly subtract even-odd holes,
+      // regardless of the winding used in the original kit SVG.
+      const centroid = (segments) => {
+        const nodes = [.046910077030668, .230765344947158, .5, .769234655052842, .953089922969332];
+        const weights = [.118463442528095, .239314335249683, .284444444444444, .239314335249683, .118463442528095];
+        let area = 0, mx = 0, my = 0, subArea = 0, subX = 0, subY = 0, subIndex = -1, point;
+        const finish = () => {
+          if (subIndex < 0 || !subArea) return;
+          const sign = (subIndex === 0 ? 1 : -1) * Math.sign(subArea);
+          area += subArea * sign; mx += subX * sign; my += subY * sign;
+          subArea = subX = subY = 0;
+        };
+        for (const [command, ...points] of segments) {
+          if (command === 'M') { finish(); subIndex++; point = points[0]; continue; }
+          if (command !== 'C') continue;
+          const [a,b,c,d] = [point, ...points];
+          for (let i=0; i<5; i++) {
+            const t=nodes[i], q=1-t, w=weights[i];
+            const x=q*q*q*a[0]+3*q*q*t*b[0]+3*q*t*t*c[0]+t*t*t*d[0];
+            const y=q*q*q*a[1]+3*q*q*t*b[1]+3*q*t*t*c[1]+t*t*t*d[1];
+            const dx=3*(q*q*(b[0]-a[0])+2*q*t*(c[0]-b[0])+t*t*(d[0]-c[0]));
+            const dy=3*(q*q*(b[1]-a[1])+2*q*t*(c[1]-b[1])+t*t*(d[1]-c[1]));
+            subArea += w*(x*dy-y*dx)/2;
+            subX += w*x*x*dy/2; subY -= w*y*y*dx/2;
+          }
+          point=d;
+        }
+        finish();
+        return area ? [mx/area,my/area] : [128,60];
+      };
+      const shapeCurves = (shape) => {
+        if (samples.has(shape.id)) return samples.get(shape.id);
+        const tokens = shape.d.match(/[MCSQTZ]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g) || [];
+        let i = 0, command = '', previous = '', point = [0, 0], start = [0, 0], control = null;
+        const result = [];
+        const pair = () => [Number(tokens[i++]), Number(tokens[i++])];
+        const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const subdivide = (p0, p1, p2, p3) => {
+          const distance = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+          const count = Math.max(1, Math.ceil((distance(p0,p1)+distance(p1,p2)+distance(p2,p3))/14));
+          let curve = [p0,p1,p2,p3];
+          for (let n = count; n > 1; n--) {
+            const [a,b,c,d] = curve, t = 1/n;
+            const ab=mix(a,b,t), bc=mix(b,c,t), cd=mix(c,d,t);
+            const abc=mix(ab,bc,t), bcd=mix(bc,cd,t), mid=mix(abc,bcd,t);
+            result.push(['C',ab,abc,mid]);
+            curve = [mid,bcd,cd,d];
+          }
+          result.push(['C',curve[1],curve[2],curve[3]]);
+        };
+        while (i < tokens.length) {
+          if (/^[MCSQTZ]$/.test(tokens[i])) command = tokens[i++];
+          if (command === 'Z') {
+            if (Math.hypot(point[0]-start[0],point[1]-start[1]) > .001)
+              subdivide(point,mix(point,start,1/3),mix(point,start,2/3),start);
+            result.push(['Z']); point = start; previous = 'Z'; command = ''; continue;
+          }
+          if (command === 'M') {
+            point = pair(); start = point; result.push(['M',point]); previous = 'M'; command = ''; continue;
+          }
+          const from = point;
+          if (command === 'C' || command === 'S') {
+            const c1 = command === 'C' ? pair() : (previous === 'C' || previous === 'S')
+              ? [2*from[0]-control[0],2*from[1]-control[1]] : from;
+            const c2 = pair(); point = pair(); subdivide(from,c1,c2,point); control = c2;
+          } else if (command === 'Q' || command === 'T') {
+            const q = command === 'Q' ? pair() : (previous === 'Q' || previous === 'T')
+              ? [2*from[0]-control[0],2*from[1]-control[1]] : from;
+            point = pair(); subdivide(from,mix(from,q,2/3),mix(point,q,2/3),point); control = q;
+          } else { break; }
+          previous = command;
+        }
+        result.center = centroid(result);
+        samples.set(shape.id, result);
+        return result;
+      };
+      const draw = (time) => {
+        const amplitude = settings.amplitude / 100;
+        if (settings.shape !== 'original') {
+          const shape = shapes.find((item) => item.id === settings.shape);
+          if (!shape) return;
+          if (amplitude === 0) {
+            contour.setAttribute('d', shape.d);
+            return;
+          }
+          const source = shapeCurves(shape);
+          const phase = time * .52;
+          // Two sequential shears have determinant one: unlike a generic
+          // displacement they preserve area and cannot fold over themselves.
+          const transform = ([x, y]) => {
+            const X = x + 2.8 * amplitude * (Math.sin(y / 23 + phase) - Math.sin(60 / 23 + phase));
+            const Y = y + 5 * amplitude * (Math.sin(X / 26 - phase) - Math.sin(128 / 26 - phase));
+            const u = 2.8 * amplitude / 23 * Math.cos(y / 23 + phase);
+            const v = 5 * amplitude / 26 * Math.cos(X / 26 - phase);
+            return [X, Y, u, v];
+          };
+          const transformed = [];
+          let from;
+          for (const [command, ...points] of source) {
+            if (command === 'M') { from = points[0]; transformed.push(['M', transform(from).slice(0,2)]); }
+            else if (command === 'C') {
+              const [c1,c2,to] = points, a = transform(from), b = transform(to);
+              const tangent = (p, control, t) => {
+                const dx = control[0]-p[0], dy = control[1]-p[1];
+                return [t[0] + dx + t[2]*dy, t[1] + t[3]*dx + (1+t[2]*t[3])*dy];
+              };
+              transformed.push(['C', tangent(from,c1,a), tangent(to,c2,b), b.slice(0,2)]);
+              from = to;
+            } else transformed.push(['Z']);
+          }
+          const center = centroid(transformed);
+          const shiftX = center[0] - source.center[0], shiftY = center[1] - source.center[1];
+          const path = transformed.map(([command, ...points]) => command + points.map(([x,y]) =>
+            `${(x-shiftX).toFixed(4)} ${(y-shiftY).toFixed(4)}`).join(' ')).join(' ');
+          contour.setAttribute('d', path);
+          return;
+        }
+        const count = 64;
+        const points = Array.from({ length: count }, (_, i) => {
+          const angle = i * Math.PI * 2 / count;
+          const radius = 218 * (1 + amplitude * (
+            .055 * Math.sin(3 * angle - time * 1.15 + .2 * Math.sin(time * .27))
+            + .075 * Math.sin(4 * angle + time * .96 + .8 + .18 * Math.sin(time * .31))
+            + .058 * Math.sin(6 * angle - time * 1.35 + 2.1 + .2 * Math.sin(time * .22))
+            + .032 * Math.sin(5 * angle + time * .49)));
+          return [300 + radius * Math.cos(angle), 300 + radius * Math.sin(angle)];
+        });
+        const point = (i) => points[(i + count) % count];
+        let path = `M ${points[0][0]} ${points[0][1]}`;
+        for (let i = 0; i < count; i++) {
+          const p0 = point(i - 1), p1 = point(i), p2 = point(i + 1), p3 = point(i + 2);
+          path += ` C ${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6}`
+            + ` ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]} ${p2[1]}`;
+        }
+        contour.setAttribute('d', path + ' Z');
+      };
+      const syncMotion = () => {
+        const visible = document.visibilityState !== 'hidden' && inView;
+        document.documentElement.classList.toggle('engine-suspended', !visible);
+        const needsFrames = playing && visible && (settings.shape === 'original' || settings.amplitude > 0);
+        if (!needsFrames && frame !== null) {
+          cancelAnimationFrame(frame);
+          frame = null;
+          previousTime = null;
+        } else if (needsFrames && frame === null) {
+          previousTime = null;
+          frame = requestAnimationFrame(animate);
+        }
+      };
+      const animate = (timestamp) => {
+        frame = null;
+        if (previousTime !== null) elapsed += Math.min(timestamp - previousTime, 50) / 1000 * settings.speed;
+        previousTime = timestamp;
+        draw(elapsed);
+        frame = requestAnimationFrame(animate);
+      };
+      const setPlaying = (nextPlaying) => {
+        playing = nextPlaying;
+        document.documentElement.classList.toggle('motion-playing', playing);
+        document.documentElement.classList.toggle('motion-paused', !playing);
+        syncMotion();
+        if (window.parent !== window) window.parent.postMessage({ type: 'state', playing }, '*');
+      };
+      document.addEventListener('visibilitychange', syncMotion);
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((entries) => {
+          inView = entries[0].isIntersecting;
+          syncMotion();
+        }).observe(sky);
+      }
+      draw(elapsed);
+      setPlaying(!preference.matches);
+      preference.addEventListener('change', (event) => setPlaying(!event.matches && explicitPlaying !== false));
+      window.addEventListener('message', (event) => {
+        if (event.source !== window.parent) return;
+        const data = event.data;
+        if (data?.type === 'motion' && typeof data.playing === 'boolean') {
+          explicitPlaying = data.playing;
+          setPlaying(explicitPlaying);
+        } else if (data?.type === 'cloud-settings' && shapes.some((shape) => shape.id === data.shape)
+          && typeof data.size === 'number' && Number.isFinite(data.size) && data.size >= 40 && data.size <= 150
+          && typeof data.speed === 'number' && Number.isFinite(data.speed) && data.speed >= .1 && data.speed <= 3
+          && typeof data.amplitude === 'number' && Number.isFinite(data.amplitude) && data.amplitude >= 0 && data.amplitude <= 140) {
+          const wasOriginal = settings.shape === 'original';
+          const previousSpeed = settings.speed;
+          settings = { shape: data.shape, size: data.size, speed: data.speed, amplitude: data.amplitude };
+          const isOriginal = settings.shape === 'original';
+          sky.classList.toggle('kit-shape', !isOriginal);
+          contour.setAttribute('fill', isOriginal ? 'url(#cloud-color)' : 'url(#kit-color)');
+          if (wasOriginal !== isOriginal) svg.setAttribute('viewBox', isOriginal ? '0 0 600 600' : '0 0 256 120');
+          const base = isOriginal ? 68 : 60;
+          const maxPixels = isOriginal ? 740 : 660;
+          const unit = CSS.supports('width', '1cqmin') ? 'cqmin' : 'vmin';
+          drift.style.width = `min(${base * settings.size / 100}${unit}, ${maxPixels * settings.size / 100}px)`;
+          const driftFactor = isOriginal ? 1 - .75 * Math.max(0, Math.min(1, (settings.size - 140) / 10)) : 1;
+          drift.style.setProperty('--drift-factor', driftFactor);
+          const name = shapes.find((item) => item.id === settings.shape).name;
+          sky.setAttribute('aria-label', `Silueta ${name.toLowerCase()} luminosa en tonos azules y violetas`);
+          svg.setAttribute('aria-label', `Silueta ${name.toLowerCase()} de luz`);
+          // Preserve phase and change only animations belonging to the scene.
+          if (previousSpeed !== settings.speed || wasOriginal !== isOriginal) {
+            sky.getAnimations({ subtree: true }).forEach((animation) => animation.updatePlaybackRate(settings.speed));
+          }
+          draw(elapsed);
+          syncMotion();
+        }
+      });
+      if (window.parent === window && typeof window.mountCloudControls === 'function') {
+        window.mountCloudControls({ host: document.body, target: null, standalone: true });
+      }
+    })();
+  </script>
+</body>
+</html>

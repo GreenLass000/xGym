@@ -97,3 +97,28 @@
  column-gap: 1rem;
 }
 #stats-view > section > .stat-grid { margin-block: 1rem 1.5rem; }
+
+/* Comodines: original illustrated cards and selectable body maps. */
+.mobile-comodines{display:none}
+.body-page{max-width:1100px;color:var(--ink)}
+.body-intro span{font-size:.75rem;font-weight:700;letter-spacing:.1em;color:#6941a5}.body-intro h1{margin:.4rem 0;font-size:clamp(2rem,4vw,3.2rem)}
+.body-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:24px 0}
+.body-shortcut{border:0;background:transparent;border-radius:22px;padding:8px;cursor:pointer;color:#271c36;text-align:left;min-width:0}.body-shortcut img{display:block;width:100%;height:auto}.body-shortcut span{display:block;padding:4px 12px 10px;font-size:.85rem;font-weight:600}.body-shortcut:focus-visible,.body-map [role=button]:focus-visible{outline:3px solid #6941b8;outline-offset:3px}
+.body-support{display:flex;align-items:center;gap:20px;padding:14px 20px;background:#edf8f2;border-radius:20px;color:#242037}.body-support img{width:min(42%,240px);height:auto}.body-support p{font-weight:600}
+.body-maps{display:flex;gap:1rem;flex-wrap:wrap}.body-map{width:230px;height:auto;max-width:100%;background:#faf7ff;border:1px solid #e3d8ef;border-radius:18px}.body-map [role=button]{cursor:pointer}.body-map-point{fill:#6941a5;fill-opacity:.75;stroke:#fff;stroke-width:1.5}.body-map [role=button]:hover .body-map-point,.body-map [role=button]:focus .body-map-point{fill:#cf654e;fill-opacity:1;stroke-width:2}
+.body-page form{max-width:740px;padding:24px;margin:24px 0;border-radius:18px;background:var(--paper);border:1px solid var(--line)}.body-page form .form-label{margin-bottom:14px}.body-page form input,.body-page form textarea,.body-page form select{min-height:44px}.body-page details{margin:24px 0}.body-page summary{cursor:pointer;font-weight:700}
+@media(max-width:650px){.mobile-comodines{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:20px;background:#e8dbf5;color:#42205f;padding:9px;font-weight:700}.mobile-comodines .icon{width:18px;height:18px}.body-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.body-shortcut span{font-size:.75rem}.body-maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.body-page form{padding:16px}}
+
+/* Comodines keeps its light surface and native controls in either app theme. */
+.body-page{color-scheme:light;--paper:#fffdfa;--ink:#2a2032;--muted:#61566a;--line:#ded4df;--control-border:#817488;--primary:#70529e;--on-primary:#fff;--focus-ring:#523d65;background:#fcf8f3;color:var(--ink);padding:clamp(16px,3vw,32px);border-radius:24px}
+.body-page .form-label,.body-page legend,.body-page summary,.body-page [role=status]{color:var(--ink)}
+.body-page .form-label input,.body-page .form-label select,.body-page .form-label textarea{background:#fffdfa;color:#2a2032;border-color:#817488}
+.body-page input[type=checkbox]{accent-color:#70529e}
+.body-page .button-dark{background:#70529e;color:#fff;border-color:#70529e}
+.body-page .button-outline{background:#fffdfa;color:#2a2032;border:1px solid #817488}
+.body-page :is(button,input,select,textarea,summary,a):focus-visible,.body-page .body-map [role=button]:focus-visible{outline:3px solid #523d65;outline-offset:3px}
+
+.body-warning{display:flex;align-items:center;gap:16px;padding:14px;border:1px solid #e3c9c4;border-radius:18px;background:#fff5f1;color:#40232b}.body-warning img{width:min(42%,220px);height:auto}.body-warning p{font-weight:650}
+
+@media (min-width:651px) and (max-width:800px){.mobile-comodines{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:20px;background:#e8dbf5;color:#42205f;padding:9px;font-weight:700}.mobile-comodines .icon{width:18px;height:18px}}
+.exercise-guide{display:block;width:110px;height:110px;object-fit:contain;flex:none}

@@ -61,7 +61,7 @@
  background: var(--paper);
  color: var(--ink);
  font: inherit;
- border: 1px solid var(--line);
+ border: 1px solid var(--control-border);
  border-radius: .5rem;
  min-width: 0;
  padding: .625rem .75rem;

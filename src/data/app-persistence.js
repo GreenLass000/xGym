@@ -1,4 +1,5 @@
 import {createPersonalService,DEFAULT_ATTACHMENT_LIMIT} from '../personal/service.js';
+import {createEmotionService} from '../emotions/service.js';
 import {createBodyService} from '../body/issues.js';
 import {createHealthService} from '../health/records.js';
 import {createStatsService} from '../stats/metrics.js';
@@ -29,7 +30,7 @@ function projection(state,owner) {
  return {...envelope(owner,'current'),profile,selectedDay,extensions,weekIds:week.map(d=>d._sessionId),historyIds:history.map(d=>d._sessionId)};
 }
 
-export async function createAppPersistence({db,open=openDatabase,now=()=>Date.now(),attachmentLimit=DEFAULT_ATTACHMENT_LIMIT,legacyStorage={getItem:key=>globalThis.localStorage?.getItem(key)??null}}={}) {
+export async function createAppPersistence({db,open=openDatabase,now=()=>Date.now(),attachmentLimit=DEFAULT_ATTACHMENT_LIMIT,timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone,legacyStorage={getItem:key=>globalThis.localStorage?.getItem(key)??null}}={}) {
  const originals=[];let readError=null;
  for(const key of LEGACY_KEYS){try{originals.push({key,raw:legacyStorage?.getItem(key)??null});}catch(error){readError=error;originals.push({key,raw:null,unreadable:true});}}
  let ownerId=`local:unavailable:${crypto.randomUUID()}`,repository,backup,migration,baseline,connection=db;
@@ -91,6 +92,7 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
  };
  const planning=createPlanningService({ownerId,transact:planningTransact,library,currentState:()=>structuredClone(displayBaseline)});
  const personal=createPersonalService({ownerId,transact:planningTransact,attachmentLimit});
+ const emotions=createEmotionService({ownerId,transact:planningTransact,now,timeZone});
  const body=createBodyService({ownerId,transact:planningTransact});
  const health=createHealthService({
   ownerId,transact:planningTransact,now:()=>new Date(now()).toISOString(),
@@ -107,7 +109,7 @@ export async function createAppPersistence({db,open=openDatabase,now=()=>Date.no
  const stats=createStatsService({ownerId,transact:planningTransact,library});
  const imports=createHarbizImportService({ownerId,transact:planningTransact,library});
  const service={
-  ownerId,library,planning,workouts,navigation,imports,stats,body,health,personal,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
+  ownerId,library,planning,workouts,navigation,imports,stats,body,health,personal,emotions,originals:migration.sources.map((s,i)=>({key:LEGACY_KEYS[i],raw:s.raw,status:s.status})),
   initialState,initialError,attention:migration.status==='attention',conflicts:migration.conflicts,
   async load(){await pending;baseline=await repository.capture(ownerId);displayBaseline=validateAppProjection(baseline);return structuredClone(displayBaseline);},
   save(state){

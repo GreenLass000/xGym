@@ -1,10 +1,10 @@
 export const destinations = [
  ['home','Inicio'],['week','Mi semana'],['session','Entrenar'],['library','Biblioteca'],
  ['progress','Progreso'],['profile','Mi perfil'],['settings','Ajustes'],['more','Más y buscar'],
- ['personal','Espacio personal'],['health','Salud'],['modes','Modos'],
+ ['emotions','Emociones'],['personal','Espacio personal'],['health','Salud'],['modes','Modos'],['body','Comodines'],
 ];
 export const widgetNames={today:'Hoy',upcoming:'Próximos días',history:'Tu recorrido'};
-export const defaultLayout=()=>({tabs:['home','week','session','library','progress'],widgets:Object.keys(widgetNames).map(id=>({id,size:id==='today'?'wide':'normal',hidden:false}))});
+export const defaultLayout=()=>({tabs:['home','week','session','body','progress'],widgets:Object.keys(widgetNames).map(id=>({id,size:id==='today'?'wide':'normal',hidden:false}))});
 export function validateLayout(value){
  if(!value||!Array.isArray(value.tabs)||value.tabs.length<4||value.tabs.length>5)throw new Error('Elige 4 o 5 favoritos');
  if(new Set(value.tabs).size!==value.tabs.length)throw new Error('Los favoritos deben ser únicos (unique)');

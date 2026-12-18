@@ -24,7 +24,7 @@ try{
    await page.locator('.shell-toolbar [data-view=settings]').click();await page.locator(`button[data-theme=${theme}]`).click();await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
    await page.locator(`${nav} [data-view=home]`).click();await check(`home-${theme}`);
    await page.locator(`${nav} [data-view=session]`).click();await check(`workout-${theme}`);
-   await page.locator(`${nav} [data-view=library]`).click();await page.locator('[data-library-tag=fuerza]').click();if(await page.locator('[data-library-favorite]').getAttribute('aria-pressed')!=='true')await page.locator('[data-library-favorite]').click();await page.locator('[data-library-favorite][aria-pressed=true]').waitFor();
+   await page.locator(`${nav} [data-view=home]`).click();await page.locator('.home-library-link[data-view=library]').click();await page.locator('[data-library-tag=fuerza]').click();if(await page.locator('[data-library-favorite]').getAttribute('aria-pressed')!=='true')await page.locator('[data-library-favorite]').click();await page.locator('[data-library-favorite][aria-pressed=true]').waitFor();
    const colors=await page.locator('[data-library-tag][aria-pressed=true]').evaluate(el=>({text:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}));
    const luminance=color=>{const channels=color.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722;};
    const values=[luminance(colors.text),luminance(colors.bg)].sort((a,b)=>a-b);assert.ok((values[1]+.05)/(values[0]+.05)>=4.5,`selected library tag contrast ${theme}`);await check(`library-${theme}`);

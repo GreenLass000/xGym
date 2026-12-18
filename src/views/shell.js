@@ -2,6 +2,12 @@ import {importView} from './imports.js';
 import {defaultLayout,validateLayout,destinations} from '../navigation.js';
 import {homeView,homeModel} from './home.js';
 import {settingsView,moreView} from './settings.js';
+const toolbarIcons = {
+ more: new URL('../assets/xgym/iconos/icono-buscar.svg', import.meta.url).href,
+ settings: new URL('../assets/xgym/iconos/icono-ajustes.svg', import.meta.url).href,
+ account: new URL('../assets/xgym/iconos/icono-perfil.svg', import.meta.url).href,
+};
+const toolbarIcon = key => `<img class="toolbar-icon" alt="" src="${toolbarIcons[key].replaceAll('&', '&amp;').replaceAll('"', '&quot;')}">`;
 /** Owns only shell preferences and search UI; workout context stays in mountApp. */
 export function createShell({root,persistence,now,timeZone,getState,getView=()=> 'home',onState,render,navigate,openSession,showHistory,showExercise,notice,offline,fetcher,localAccess}){
  const window=root.ownerDocument.defaultView,document=root.ownerDocument;
@@ -51,7 +57,7 @@ export function createShell({root,persistence,now,timeZone,getState,getView=()=>
  function paintOffline(){const el=root.querySelector('[data-offline-status]');if(!el)return;const status=offline?.getOfflineStatus()??{ready:false};el.dataset.offlineReady=String(status.ready);el.textContent=`${window.navigator.onLine?'':'Sin conexión · '}${status.ready?'App preparada sin conexión':'Acceso sin conexión no preparado'}`;const update=root.querySelector('[data-shell-action="activate-update"]');if(update)update.hidden=!offline?.hasUpdate();}
  return {
   get tabs(){return preferences.layout.tabs;},
-  toolbar:()=>`<div class="shell-toolbar"><button data-action="navigate" data-view="more">Más y buscar</button><span role="status" data-offline-status data-offline-ready="false">Acceso sin conexión no preparado</span><button data-action="navigate" data-view="settings" aria-label="Ajustes">Ajustes</button>${localAccess ? `<button id="local-access-control" data-local-access${localAccess.protected?' title="Bloquear en esta pestaña"':''}>${localAccess.protected ? 'Bloquear cuenta' : 'Cuentas locales'}</button>` : ''}<button hidden data-shell-action="activate-update">Activar actualización</button></div>`,
+  toolbar:()=>`<div class="shell-toolbar"><button data-action="navigate" data-view="more" aria-label="Más y buscar" title="Más y buscar">${toolbarIcon('more')}</button><span role="status" data-offline-status data-offline-ready="false">Acceso sin conexión no preparado</span><button data-action="navigate" data-view="settings" aria-label="Ajustes" title="Ajustes">${toolbarIcon('settings')}</button>${localAccess ? `<button id="local-access-control" data-local-access aria-label="${localAccess.protected ? 'Bloquear cuenta' : 'Cuentas locales'}" title="${localAccess.protected ? 'Bloquear en esta pestaña' : 'Cuentas locales'}">${toolbarIcon('account')}</button>` : ''}<button hidden data-shell-action="activate-update">Activar actualización</button></div>`,
   view:(view)=>view==='imports'?importView(importPreview,importReport,importBatches):view==='home'?homeView({sessions,now,timeZone,layout:preferences.layout,name:getState().profile.name,loading}):view==='settings'?settingsView({...preferences,layout:layoutDraft??preferences.layout}):view==='more'?moreView(search):`<section class="empty-state"><h1>${destinations.find(d=>d[0]===view)?.[1]??'Destino'}</h1><p>Esta sección está prevista para una fase posterior. Aún no registra ni analiza datos.</p><button class="button button-outline" data-action="navigate" data-view="home">Volver a Inicio</button></section>`,
   refresh,paintOffline,
   tick(view){if(view!=='home')return;const date=homeModel({now,timeZone}).date;if(date!==shownDate){shownDate=date;render();}},

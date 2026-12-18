@@ -1,5 +1,6 @@
 import {validateAttachment,ABSOLUTE_ATTACHMENT_LIMIT} from '../personal/media.js';
 import {normalizeDay} from '../data/legacy-state.js';
+import {validEmotion} from '../emotions/schema.js';
 import {validateReviewedVideo} from '../exercises/videos.js';
 import {validateHealthRecord,validateHealthSettings} from '../health/schema.js';
 import { validateInstant, validateLocalDate } from './dates.js';
@@ -30,7 +31,15 @@ function measurements(value, field) {
   requireValue(value[field].reps === null || integer(value[field].reps), `${field}.reps`);
 }
 
+// Compare the public, objective part of a proposed day without depending on key order.
+function proposalDayJSON(value){
+ if(Array.isArray(value))return `[${value.map(proposalDayJSON).join(',')}]`;
+ if(object(value))return `{${Object.keys(value).filter(k=>!['note','notes','effort','pain','sleep','description'].includes(k)).sort().map(k=>`${JSON.stringify(k)}:${proposalDayJSON(value[k])}`).join(',')}}`;
+ return JSON.stringify(value);
+}
+
 const validators = {
+  emotionRecords(value) { validateLocalDate(value.date); requireValue(value.id===value.date && value.origin==='local','emotion identity'); validEmotion(value); },
   personalRecords(value) {
     requireValue(value.origin==='local' && ['vision','goal','victory','journal','review','event'].includes(value.kind),'personal kind');
     const required={vision:['area','horizon','statement'],goal:['area','result','measure'],victory:['note','category'],journal:['text'],review:['templateId'],event:['title']}[value.kind];
@@ -122,6 +131,17 @@ const validators = {
     requireValue(Array.isArray(value.changes), 'changes');
     references(value, 'reasons');
     requireValue(['pending', 'approved', 'rejected'].includes(value.status), 'status');
+    if(value.inputFingerprint!==undefined)requireValue(string(value.inputFingerprint),'inputFingerprint');
+    if(value.inputFingerprint!==undefined)requireValue(Array.isArray(value.comparison),'comparison');
+    if(value.comparison!==undefined){
+      requireValue(Array.isArray(value.comparison),'comparison');
+      for(const entry of value.comparison){requireValue(object(entry),'comparison entry');validateLocalDate(entry.date);requireValue(entry.before===null||object(entry.before),'comparison.before');requireValue(entry.after===null||object(entry.after),'comparison.after');references(entry,'reasons');references(entry,'sourceIds');requireValue(typeof entry.preserved==='boolean','comparison.preserved');}
+      if(value.inputFingerprint!==undefined){const days=value.changes.flatMap(c=>c.days??[]);const progression=value.changes.filter(c=>c.type==='progression');
+       if(!progression.length){requireValue(days.length===value.comparison.length,'comparison length');for(const [i,day] of days.entries()){const entry=value.comparison[i];requireValue(entry.date===day.date&&object(entry.after)&&entry.after.date===day.date&&entry.preserved===!!day.preserved&&proposalDayJSON(entry.after)===proposalDayJSON(day),'comparison alignment');}}
+       else {requireValue(progression.length===1&&!days.length&&value.comparison.length>0,'comparison progression');for(const entry of value.comparison){requireValue(object(entry.before)&&object(entry.after)&&entry.before.date===entry.date&&entry.after.date===entry.date&&!entry.preserved&&entry.sourceIds.length>=2,'comparison progression');const copy=structuredClone(entry.after);let matched=false;for(const [i,exercise] of (copy.exercises??[]).entries())for(const [j,set] of (exercise.sets??[]).entries()){const prior=entry.before.exercises?.[i]?.sets?.[j];if(prior&&proposalDayJSON(set.planned)!==proposalDayJSON(prior.planned)){requireValue((exercise.canonicalId??exercise.id)===progression[0].exerciseId&&proposalDayJSON(set.planned)===proposalDayJSON(progression[0].planned),'comparison progression change');set.planned=prior.planned;matched=true;}else if((exercise.canonicalId??exercise.id)===progression[0].exerciseId&&proposalDayJSON(set.planned)===proposalDayJSON(progression[0].planned))matched=true;}requireValue(matched&&proposalDayJSON(copy)===proposalDayJSON(entry.before),'comparison progression alignment');}}
+      }
+    }
+
   },
   healthRecords: validateHealthRecord,
   healthSettings: validateHealthSettings,

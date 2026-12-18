@@ -28,7 +28,7 @@ export default defineConfig({
     name:'xgym-offline-shell',
     enforce:'post',
     async generateBundle(options,bundle) {
-      const assets=Object.keys(bundle).filter(name=>name==='index.html'||name==='exercise-library.json'||/^assets\/.*\.(?:js|css)$/.test(name));
+      const assets=Object.keys(bundle).filter(name=>name==='index.html'||name==='exercise-library.json'||/^assets\/.*\.(?:js|css|svg|png|webp)$/.test(name));
       const urls=['/',...assets.map(name=>'/'+name),'/manifest.webmanifest','/favicon.svg','/icons/icon-192.png','/icons/icon-512.png','/icons/icon-maskable-512.png'];
       const publicFiles=['manifest.webmanifest','favicon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
       const hash=createHash('sha256').update(assets.map(name=>name+String(bundle[name].code??bundle[name].source)).join(''));
