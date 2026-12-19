@@ -7,6 +7,7 @@ import './ui/emotions-fidelity.css';
 import './ui/training-fidelity.css';
 import './ui/home-fidelity.css';
 import './ui/remaining-views.css';
+import './ui/history-fidelity.css';
 import {mountLocalAccess} from './accounts/access.js';
 import {createLocalAccounts} from './accounts/auth.js';
 import {createOfflineCache} from './offline/cache.js';

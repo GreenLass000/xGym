@@ -2,6 +2,7 @@ import {mergeServerHistory,serverHistoryStatus} from '../history/server.js';
 import {computeMetrics,groupActivity,groupMuscles,exerciseHistory} from '../stats/metrics.js';
 import {computeAchievements} from '../stats/gamification.js';
 import {buildReport} from '../stats/reports.js';
+import {coverArtwork} from '../exercises/covers.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const origins={local:'Este dispositivo','legacy-demo':'Historial anterior',harbiz:'Harbiz',manual:'Manual','health-connect':'Health Connect'};
 const states={scheduled:'Planificadas','in-progress':'En curso',completed:'Completadas',skipped:'Omitidas',rest:'Descansos'};
@@ -62,14 +63,20 @@ function historyOptions(groups,selected){
   return `<option value="${esc(group.id)}" ${group.id===selected?'selected':''}>${esc(group.name+suffix)}</option>`;
  }).join('');
 }
+function historyDate(value){
+ const date=String(value??'');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return date;
+ return new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${date}T12:00:00Z`));
+}
 function historyDetail(group){
- if(!group)return '<p>No se encontraron ejercicios con ese nombre.</p>';
- return group.sessions.map(session=>`<article class="exercise-history-session"><h3>${esc(session.date)} <small>${esc(originLabel(session.origin))}</small></h3><ul>${session.sets.map((set,index)=>`<li><strong>Serie ${index+1}</strong><span>${set.reps===null?'Repeticiones: Sin datos':`${esc(set.reps)} repeticiones`}</span><span>${set.kg===null?'Carga: Sin datos':`${esc(set.kg)} kg`}</span>${set.variant||set.machine?`<small>${esc([set.variant,set.machine].filter(Boolean).join(' · '))}</small>`:''}</li>`).join('')}</ul></article>`).join('');
+ if(!group)return `<div class="exercise-history-empty"><figure class="exercise-history-cover">${coverArtwork()}</figure><p>No se encontraron ejercicios con ese nombre.</p></div>`;
+ const totalSets=group.sessions.reduce((total,session)=>total+session.sets.length,0);
+ return `<article class="exercise-history-hero"><figure class="exercise-history-cover">${coverArtwork(group.name,...group.names)}</figure><div class="exercise-history-hero-copy"><h3>${esc(group.name)}</h3><p>${group.sessions.length} ${group.sessions.length===1?'sesión':'sesiones'} · ${totalSets} ${totalSets===1?'serie registrada':'series registradas'}</p></div></article>${group.sessions.map(session=>`<article class="exercise-history-session"><h3><span>${esc(historyDate(session.date))}</span> <small>${esc(originLabel(session.origin))}</small></h3><ul class="exercise-history-sets">${session.sets.map((set,index)=>`<li><strong>Serie ${index+1}</strong><span>${set.reps===null?'Repeticiones: Sin datos':`${esc(set.reps)} repeticiones`}</span><span>${set.kg===null?'Carga: Sin datos':`${esc(set.kg)} kg`}</span>${set.variant||set.machine?`<small>${esc([set.variant,set.machine].filter(Boolean).join(' · '))}</small>`:''}</li>`).join('')}</ul></article>`).join('')}`;
 }
 function historyMarkup(groups,selected,query){
- if(!groups.length)return '<section class="exercise-history" aria-label="Historial de ejercicios"><h2>Historial de ejercicios</h2><p>Aún no hay series realizadas registradas.</p></section>';
+ if(!groups.length)return '<section class="exercise-history" aria-label="Historial de ejercicios"><div class="exercise-history-empty"><figure class="exercise-history-cover">'+coverArtwork()+'</figure><h2>Historial de ejercicios</h2><p>Aún no hay series realizadas registradas.</p></div></section>';
  const filtered=matchingHistory(groups,query),group=filtered.find(item=>item.id===selected);
- return `<section class="exercise-history" aria-label="Historial de ejercicios"><h2>Historial de ejercicios</h2><p>Consulta todas tus series realizadas.</p><div class="exercise-history-controls"><label class="form-label">Buscar ejercicio <input type="search" data-exercise-history-search value="${esc(query)}" placeholder="Nombre del ejercicio"></label><label class="form-label">Ejercicio <select data-exercise-history-select ${filtered.length?'':'disabled'}>${historyOptions(filtered,selected)}</select></label></div><p class="exercise-history-count" role="status" data-exercise-history-count>${group?`${group.sessions.length} ${group.sessions.length===1?'sesión':'sesiones'}`:''}</p><div class="exercise-history-detail" data-exercise-history-detail tabindex="0" role="region" aria-label="Series por fecha">${historyDetail(group)}</div></section>`;
+ return `<section class="exercise-history" aria-label="Historial de ejercicios"><header class="exercise-history-head"><div><h2>Historial de ejercicios</h2><p>Consulta todas tus series realizadas.</p></div></header><div class="exercise-history-controls"><label class="form-label">Buscar ejercicio <input type="search" data-exercise-history-search value="${esc(query)}" placeholder="Nombre del ejercicio"></label><label class="form-label">Ejercicio <select data-exercise-history-select ${filtered.length?'':'disabled'}>${historyOptions(filtered,selected)}</select></label></div><p class="exercise-history-count" role="status" data-exercise-history-count>${group?`${group.sessions.length} ${group.sessions.length===1?'sesión':'sesiones'}`:''}</p><div class="exercise-history-detail" data-exercise-history-detail tabindex="0" role="region" aria-label="Series por fecha">${historyDetail(group)}</div></section>`;
 }
 export function mountProgress(root,{stats,ownerId,fetcher,onSaved,serverHistory}){
  let alive=true,data,settings,metrics,selectedExercise,historyQuery='',histories=[],serverResult=serverHistory?{status:'loading'}:null;const window=root.ownerDocument.defaultView,activeUrls=new Map();
