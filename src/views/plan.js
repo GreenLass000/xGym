@@ -51,7 +51,7 @@ export function comparison(preview,sessions){
 /** P01–P07. All writes are service calls; no persistence transport in views. */
 export function mountPlan(root,{planning,library,fetch:fetcher=globalThis.fetch,state,onState,onSession,context={},serverHistory}){
  const window=root.ownerDocument.defaultView;const abort=new AbortController();let destroyed=false,busy=false,error='',notice='',data={plan:{revision:0},sessions:[],routines:[],proposals:[]},previews=[],selectedPreview=0;
- let weekRequest=null,focusPlanner=false,serverResult=serverHistory?{status:'loading'}:null,calendarSessions=[];
+ let weekRequest=null,focusPlanner=false,serverResult=serverHistory?{status:'loading'}:null,calendarSessions=[],calendarGeneration=0;
  let period=context.period??state.week[0].date,mode=context.mode??'week',selected=context.selected??state.week[state.selectedDay]?.date??period,profile={...state.profile,equipment:state.profile.equipment??[],restrictions:state.profile.restrictions??[]},catalogue=[];
  const button=(action,text,attrs='')=>`<button type="button" class="button button-outline" data-plan-action="${action}" ${attrs} ${busy?'disabled':''}>${text}</button>`;
  const formProfile=()=>`<div class="form-columns"><label class="form-label">Días disponibles (1–7)<input name="days" type="number" min="1" max="7" step="1" required value="${profile.days}"></label><label class="form-label">Duración por sesión · minutos<input name="minutes" type="number" min="0" step="any" required value="${profile.minutes}"></label><label class="form-label">Lugar<select name="place">${['home','gym','outdoor'].map((v,i)=>`<option value="${v}" ${v===profile.place?'selected':''}>${['Casa','Gimnasio','Exterior'][i]}</option>`).join('')}</select></label><label class="form-label">Material disponible (separado por comas)<input name="equipment" value="${esc(profile.equipment.join(', '))}" placeholder="rack, mancuernas"></label><label class="form-label">Restricciones declaradas (ID, patrón o músculo)<input name="restrictions" value="${esc(profile.restrictions.join(', '))}" placeholder="squat, hombro"></label><label class="form-label">Desde (también fechas pasadas)<input name="startDate" type="date" required value="${esc(period)}"></label><label class="form-label">Bloque · semanas<input name="weeks" type="number" min="1" max="12" value="1" required></label></div>`;
@@ -97,12 +97,24 @@ export function mountPlan(root,{planning,library,fetch:fetcher=globalThis.fetch,
  }
  async function run(action){if(busy||destroyed)return;busy=true;error='';render();try{await action();}catch(e){if(!destroyed)error=`No se aplicó el cambio: ${e.message}. Si otra ventana cambió los datos, descarga tu trabajo y recarga para recalcular.`;}finally{busy=false;render();if(focusPlanner&&!destroyed){focusPlanner=false;root.querySelector('[data-plan-form] button[type=submit]')?.focus();}}}
  const setWeekPreviews=draft=>{previews=[draft,...(draft.alternatives??[])];selectedPreview=0;};
- async function reload(){
-  data=await planning.load();
+ async function reload(){data=await planning.load();await refreshCalendar();}
+ async function refreshCalendar(){
+  const generation=++calendarGeneration;
   const activeIds=new Set(data.sessions.map(s=>s.id));
   const sessions=[...data.sessions,...(data.historySessions??[]).filter(s=>!activeIds.has(s.id))];
   const merged=await mergeServerHistory({sessions},serverResult?.data);
-  calendarSessions=merged.sessions;
+  if(generation===calendarGeneration)calendarSessions=merged.sessions;
+ }
+ function redrawRemoteCalendar(){
+  const controls=[...root.querySelectorAll('form input,form select,form textarea')];
+  const active=controls.indexOf(root.ownerDocument.activeElement);
+  const values=controls.map(control=>({name:control.name,type:control.type,value:control.value,checked:control.checked}));
+  const opened=[...root.querySelectorAll('details')].map(detail=>detail.open);
+  render();
+  const next=[...root.querySelectorAll('form input,form select,form textarea')];
+  next.forEach((control,index)=>{const saved=values[index];if(saved?.name!==control.name||saved.type!==control.type)return;if(control.type==='checkbox'||control.type==='radio')control.checked=saved.checked;else control.value=saved.value;});
+  [...root.querySelectorAll('details')].forEach((detail,index)=>{if(opened[index]!==undefined)detail.open=opened[index];});
+  next[active]?.focus({preventScroll:true});
  }
  const click=event=>{
   const date=event.target.closest('[data-plan-date]');if(date){selected=date.dataset.planDate;render();return;}
@@ -163,6 +175,7 @@ export function mountPlan(root,{planning,library,fetch:fetcher=globalThis.fetch,
  // only changed by submitting the explicit routine form.
  const plainRender=render;render=()=>{plainRender();if(context.routineId&&!destroyed){const row=[...root.querySelectorAll('[data-routine-id]')].find(el=>el.dataset.routineId===context.routineId);if(row){row.closest('details').open=true;row.querySelector('button')?.focus();row.scrollIntoView?.({block:'center'});delete context.routineId;}}if(editing&&!destroyed){const form=root.querySelector('[data-routine-create]');form.closest('details').open=true;form.querySelector('[name="name"]').value=editing.name;form.querySelectorAll('[name="exerciseId"]').forEach(i=>i.checked=editing.ids.includes(i.value));form.querySelector('h3').textContent='Editar rutina (sesión del primer día)';}};
  root.addEventListener('click',click);root.addEventListener('submit',submit);root.addEventListener('change',change);render();
- run(async()=>{if(serverHistory)serverResult=await serverHistory.load();await reload();if(context.rescheduleId){previews=await planning.proposeReschedule({sessionId:context.rescheduleId,fromDate:addDays(selected,1),toDate:addDays(selected,14)});delete context.rescheduleId;}if(destroyed)return;const response=await fetcher('/exercise-library.json',{signal:abort.signal,cache:'no-store'});if(!response.ok)throw new Error('No se pudo cargar la biblioteca');const entries=await response.json();if(destroyed)return;await library?.load(entries);catalogue=library?.recommendable?.()??[];await reload();});
+ run(async()=>{await reload();if(context.rescheduleId){previews=await planning.proposeReschedule({sessionId:context.rescheduleId,fromDate:addDays(selected,1),toDate:addDays(selected,14)});delete context.rescheduleId;}if(destroyed)return;const response=await fetcher('/exercise-library.json',{signal:abort.signal,cache:'no-store'});if(!response.ok)throw new Error('No se pudo cargar la biblioteca');const entries=await response.json();if(destroyed)return;await library?.load(entries);catalogue=library?.recommendable?.()??[];await reload();});
+ if(serverHistory)serverHistory.load().then(async result=>{if(destroyed)return;serverResult=result;await refreshCalendar();if(!destroyed&&!busy)redrawRemoteCalendar();}).catch(()=>{if(!destroyed){serverResult={status:'unavailable'};if(!busy)redrawRemoteCalendar();}});
  return {destroy(){destroyed=true;abort.abort();root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);}};
 }

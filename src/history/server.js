@@ -20,12 +20,13 @@ export function decodeServerHistory(payload){
    if(!validText(exercise?.name)||(exercise.id!==null&&!validText(exercise.id))||!Array.isArray(exercise.sets))throw new Error('Ejercicio del servidor no válido');
    const exerciseId=`harbiz-unresolved:${id}:${index}`;
    exerciseIds.push(exercise.id);
-   const performed=exercise.sets.map((set,setIndex)=>{
+   const performed=exercise.sets.flatMap((set,setIndex)=>{
     const actual={reps:measurement(set?.reps,true),kg:measurement(set?.kg)};
+    if(actual.reps===null&&actual.kg===null)return [];
     const setId=`${id}:${index}:${setIndex}`;
     const planned={reps:null,kg:null};
     setIds.push(setId);sets.push({id:setId,sessionId:id,exerciseId,exerciseIndex:index,setIndex,revision:1,completed:true,planned,actual});
-    return {done:true,planned,actual,reps:actual.reps,kg:actual.kg};
+    return [{done:true,planned,actual,reps:actual.reps,kg:actual.kg}];
    });
    return {id:exerciseId,name:exercise.name,sets:performed};
   });
@@ -57,7 +58,7 @@ export async function mergeServerHistory(local,remote){
 export function createServerHistory(fetcher){
  return {async load(){
   try{
-   const response=await fetcher('/api/history',{credentials:'same-origin',cache:'no-store',redirect:'manual',headers:{Accept:'application/json'}});
+   const response=await fetcher('/api/history',{credentials:'same-origin',cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{Accept:'application/json'}});
    if(response.type==='opaqueredirect'||[401,403].includes(response.status))return {status:'unauthorized'};
    if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))return {status:'unavailable'};
    return {status:'ready',data:decodeServerHistory(await response.json())};

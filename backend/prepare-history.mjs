@@ -23,7 +23,7 @@ export function prepareHistory(archives,{timeZone='Europe/Madrid',weightsKg=fals
    const exercises=row.workout.exercises.map(exercise=>({
     id:text(exercise?.exerciseId)?digest(exercise.exerciseId):null,
     name:text(exercise?.name_provisional)??text(exercise?.name)??'Ejercicio sin nombre',
-    sets:(Array.isArray(exercise?.result?.sets)?exercise.result.sets:[]).filter(set=>set&&typeof set==='object').map(set=>({reps:numeric(set.reps,true),kg:weightsKg?numeric(set.weight):null})),
+    sets:(Array.isArray(exercise?.result?.sets)?exercise.result.sets:[]).filter(set=>set&&typeof set==='object').map(set=>({reps:numeric(set.reps,true),kg:weightsKg?numeric(set.weight):null})).filter(set=>set.reps!==null||set.kg!==null),
    })).filter(exercise=>exercise.sets.length);
    const session={id,date,title:'Entrenamiento Harbiz',exercises};
    const previous=sessions.get(id);
