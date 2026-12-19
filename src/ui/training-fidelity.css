@@ -159,3 +159,20 @@
 }
 .week-period:has([data-action=week-shift]) { display: grid; grid-template-columns: 44px 1fr 44px; gap: 6px; text-align: center; }
 .week-period [data-action=week-shift] { padding: 3px; font-size: 1.25rem; color: var(--tinta); background: #f3eaf5; border-color: #e6d9eb; }
+
+/* A completed workout is visible even if Harbiz did not report its duration. */
+.planning-calendar button[data-has-history=true] { border-color:var(--iris); }
+.planning-calendar[data-calendar-mode=month] button[data-has-history=true][data-activity-level=unknown] { background:var(--lavanda); border:2px solid var(--iris); }
+.planning-calendar .calendar-exercise-count { display:block; line-height:1.15; font-size:.65rem; font-weight:700; white-space:nowrap; }
+.planning-calendar[data-calendar-mode=month] button:has(.calendar-exercise-count) { min-height:48px; }
+:root[data-theme=dark] .planning-calendar[data-calendar-mode=month] button[data-has-history=true][data-activity-level=unknown] { background:var(--primary-soft); color:var(--ink); border-color:var(--iris); }
+.agenda-history-controls,.agenda-history-detail { background:var(--paper); border:1px solid var(--line); border-radius:17px; padding:1rem; margin-block:0 .9rem; min-width:0; }
+.agenda-history-controls p,.agenda-history-detail p { margin:.2rem 0 .65rem; font-size:.85rem; color:var(--muted); }
+.agenda-history-controls .week-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.agenda-history-controls .button { min-height:44px; }
+.agenda-history-detail h2 { font-size:1.2rem; margin:0 0 .4rem; }
+.agenda-history-detail h3 { font-size:1rem; margin:.6rem 0; }
+.agenda-history-exercise { border-top:1px solid var(--line); padding:.65rem 0; overflow-wrap:anywhere; }
+.agenda-history-exercise ul { list-style:none; margin:.3rem 0 0; padding:0; font-size:.85rem; line-height:1.6; color:var(--muted); }
+.week-rows .week-row-session { min-width:0; overflow-wrap:anywhere; }
+.agenda-planned-exercises { list-style:none; margin:.5rem 0 .75rem; padding:0; color:var(--ink); font-size:.85rem; line-height:1.55; overflow-wrap:anywhere; }

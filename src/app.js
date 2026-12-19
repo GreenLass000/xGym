@@ -1,4 +1,5 @@
 import {mountEmotions} from './views/emotions.js';
+import {serverHistoryStatus} from './history/server.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 import {xgymAssets} from './assets/xgym/manifest.js';
 const guidePoses = [
@@ -76,6 +77,29 @@ export function mountApp(root, services = {}) {
   let statsView = null;
   let showPlan = false;
   const planningContext={};
+  let agendaHistory=null, historyBrowse=null;
+  const historySessionsFor=date=>(agendaHistory?.data?.sessions??[]).filter(session=>session.date===date);
+  const historyExercises=sessions=>sessions.flatMap(session=>session.presentation?.exercises??session.legacyDay?.exercises??[]);
+  const historyNames=sessions=>{const exercises=historyExercises(sessions);return exercises.slice(0,3).map(exercise=>exercise.name).join(' · ')+(exercises.length>3?` · +${exercises.length-3} más`:'');};
+  const latestHistoryDate=()=>agendaHistory?.data?.sessions.map(session=>session.date).sort().at(-1);
+  const weekStart=date=>addDays(date,-((new Date(`${date}T12:00:00Z`).getUTCDay()+6)%7));
+  function browseHistory(date){historyBrowse={start:weekStart(date),selected:date};}
+  function loadAgendaHistory(){
+    if(!services.serverHistory||agendaHistory)return;
+    agendaHistory={status:'loading'};
+    const originalWeek=state.week[0]?.date;
+    services.serverHistory.load().then(result=>{
+      if(destroyed)return;
+      agendaHistory=result;
+      if(view==='week'&&!showPlan){
+        const last=latestHistoryDate();
+        const noLocalPlan=state.week.every(day=>day.displayPlaceholder||!day.exercises.length);
+        const noHistoryThisWeek=state.week.every(day=>!historySessionsFor(day.date).length);
+        if(last&&state.week[0]?.date===originalWeek&&noLocalPlan&&noHistoryThisWeek&&!historyBrowse)browseHistory(last);
+        render();
+      }
+    }).catch(()=>{if(!destroyed){agendaHistory={status:'unavailable'};if(view==='week'&&!showPlan)render();}});
+  }
   let referenceCataloguePromise=null,referenceCatalogueStamp=null;
   function referenceCatalogue(){
     const stamp=persistence?.library?.publicationStamp?.();
@@ -258,7 +282,7 @@ export function mountApp(root, services = {}) {
   function captureFocus() {
     const active=document.activeElement;
     if(!root.contains(active)||active.closest('dialog'))return null;
-    const names=['id','name','data-action','data-view','data-theme','data-mode','data-index','data-field','data-exercise','data-set','data-widget-move','data-direction'];
+    const names=['id','name','data-action','data-view','data-theme','data-mode','data-index','data-history-date','data-step','data-field','data-exercise','data-set','data-widget-move','data-direction'];
     const attributes=names.filter(name=>active.hasAttribute(name)).map(name=>[name,active.getAttribute(name)]);
     const region=['.sidebar','.bottom-nav','.shell-toolbar','.week-days','.week-rows'].find(selector=>active.closest(selector));
     return {tag:active.tagName.toLowerCase(),attributes,region,scrollTop:region?active.closest(region).scrollTop:0, emotionElement:active.closest('#emotion-view')?active:null, selection:typeof active.selectionStart==='number'?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null};
@@ -315,11 +339,36 @@ export function mountApp(root, services = {}) {
     if (view === 'library') library = mountLibrary(root.querySelector('#video-library'), {fetch: services.fetch, library:services.library ?? persistence?.library, exerciseId:libraryExerciseId});
     if (modal) { const dialog = root.querySelector('dialog'); dialog.showModal(); dialog.querySelector('button, input, select')?.focus(); }
     restoreFocus(focused);repaintClock();shell.paintOffline();
+    if(view==='week'&&!showPlan)loadAgendaHistory();
+  }
+  function historyControls(){
+    if(!services.serverHistory)return '';
+    const last=latestHistoryDate();
+    return `<section class="agenda-history-controls" aria-label="Historial del servidor">${serverHistoryStatus(agendaHistory??{status:'loading'})}${last?`<p>Último entrenamiento: ${fmtDate(last,{day:'numeric',month:'long',year:'numeric'})}</p><div class="week-actions"><button class="button button-dark" data-action="week-history-latest">Último entrenamiento</button>${persistence?.planning?'<button class="button button-outline" data-action="week-history-calendar">Calendario histórico</button>':''}</div>`:''}</section>`;
+  }
+  function historyDetail(sessions){
+    if(!sessions.length)return '';
+    const measure=(value,unit)=>value===null||value===undefined?'Sin datos':`${esc(value)} ${unit}`;
+    return `<section class="agenda-history-detail" data-agenda-history-detail aria-label="Ejercicios realizados"><h2>Ejercicios realizados</h2><p>Harbiz · Historial del servidor · Solo lectura</p>${sessions.map(session=>`<article><h3>${esc(session.presentation?.title??session.legacyDay?.title??'Entrenamiento Harbiz')}</h3>${historyExercises([session]).map(exercise=>`<div class="agenda-history-exercise"><strong>${esc(exercise.name)}</strong><ul>${exercise.sets.map((set,index)=>`<li>Serie ${index+1} · ${measure(set.actual?.reps,'repeticiones')} · ${measure(set.actual?.kg,'kg')}</li>`).join('')}</ul></div>`).join('')||'<p>Sin series informadas.</p>'}</article>`).join('')}</section>`;
+  }
+  function historyWeekView(){
+    const dates=Array.from({length:7},(_,i)=>addDays(historyBrowse.start,i));
+    const tiles=dates.map(date=>{
+      const completed=historySessionsFor(date).length>0;
+      return `<button class="day-tile ${date===historyBrowse.selected?'selected':''} ${completed?'complete':''}" data-action="history-select-day" data-history-date="${date}" aria-pressed="${date===historyBrowse.selected}" aria-label="${fmtDate(date,{weekday:'long',day:'numeric',month:'long'})} · ${completed?'Entrenamiento realizado':'Sin registros'}"><span>${fmtDate(date,{weekday:'short'}).replace('.','')}</span><strong>${fmtDate(date,{day:'2-digit'})}</strong><small>${completed?icon('check'):'—'}</small></button>`;
+    }).join('');
+    const rows=dates.map(date=>{
+      const names=historyNames(historySessionsFor(date));
+      return `<button data-action="history-select-day" data-history-date="${date}" aria-pressed="${date===historyBrowse.selected}"><span><strong>${fmtDate(date,{weekday:'long'})}</strong><small>${fmtDate(date,{day:'numeric',month:'short'})}</small></span><span class="week-row-session"><strong>${historySessionsFor(date).length?'Completada · Harbiz':'Sin registros'}</strong>${names?`<small>${esc(names)}</small>`:''}</span>${icon('arrow')}</button>`;
+    }).join('');
+    const selected=historySessionsFor(historyBrowse.selected);
+    return `<section class="week-scene"><header class="week-greeting"><p class="eyebrow">Mi agenda</p><h1>Historial de entrenamientos</h1></header>${historyControls()}<button class="button button-outline" data-action="week-history-back">Volver a mi semana</button><div class="week-period"><button class="button button-light" data-action="history-week-shift" data-step="-1" aria-label="Semana anterior">‹</button><strong class="week-range">${fmtDate(dates[0])} – ${fmtDate(dates.at(-1),{day:'numeric',month:'long',year:'numeric'})}</strong><button class="button button-light" data-action="history-week-shift" data-step="1" aria-label="Semana siguiente">›</button></div><div class="week-days">${tiles}</div>${selected.length?historyDetail(selected):'<p class="soft-note">Sin registros del servidor en esta fecha.</p>'}<div class="week-rows" aria-label="Días de la semana">${rows}</div></section>`;
   }
   function weekView() {
+    if(historyBrowse)return historyWeekView();
     const completed = state.week.filter(d => d.status === 'completed').length;
     const selected = day();
-    const days = state.week.map((d, i) => `<button data-action="select-day" data-index="${i}" class="day-tile ${i === state.selectedDay ? 'selected' : ''} ${d.status === 'completed' ? 'complete' : ''}" aria-pressed="${i === state.selectedDay}"><span>${fmtDate(d.date, { weekday: 'short' }).replace('.', '')}</span><strong>${fmtDate(d.date, { day: '2-digit' })}</strong><small>${d.status === 'completed' ? icon('check') : d.exercises.length ? `<i class="day-dot"></i>` : `<span class="rest-dash">—</span>`}</small></button>`).join('');
+    const days = state.week.map((d, i) => `<button data-action="select-day" data-index="${i}" class="day-tile ${i === state.selectedDay ? 'selected' : ''} ${d.status === 'completed'||historySessionsFor(d.date).length ? 'complete' : ''}" aria-pressed="${i === state.selectedDay}"><span>${fmtDate(d.date, { weekday: 'short' }).replace('.', '')}</span><strong>${fmtDate(d.date, { day: '2-digit' })}</strong><small>${d.status === 'completed'||historySessionsFor(d.date).length ? icon('check') : d.exercises.length ? `<i class="day-dot"></i>` : `<span class="rest-dash">—</span>`}</small></button>`).join('');
     const dateOptions = {day: 'numeric', month: 'long'};
     const range = selected ? `${fmtDate(state.week[0].date, dateOptions)} – ${fmtDate(state.week.at(-1).date, dateOptions)}` : '';
     const status = d => d.displayPlaceholder ? 'Sin datos'
@@ -329,7 +378,7 @@ export function mountApp(root, services = {}) {
       : d.exercises.length ? 'Entrenamiento' : 'Recuperación';
     const rows = state.week.map((d, i) => `<button data-action="select-day" data-index="${i}" aria-pressed="${i === state.selectedDay}">
       <span><strong>${fmtDate(d.date, {weekday: 'long'})}</strong><small>${fmtDate(d.date, {day: 'numeric', month: 'short'})}</small></span>
-      <span class="week-row-session"><strong>${esc(d.displayPlaceholder ? 'Sin planificación' : d.title)}</strong><small>${status(d)}</small></span>
+      <span class="week-row-session"><strong>${esc(d.displayPlaceholder&&historySessionsFor(d.date).length?'Completada · Harbiz':d.displayPlaceholder ? 'Sin planificación' : d.title)}</strong><small>${status(d)}${d.exercises.length?` · ${esc(d.exercises.slice(0,3).map(e=>e.name).join(' · '))}${d.exercises.length>3?` · +${d.exercises.length-3} más`:''}`:''}${historySessionsFor(d.date).length?` · Harbiz: ${esc(historyNames(historySessionsFor(d.date)))}`:''}</small></span>
       ${icon('arrow')}</button>`).join('');
     const action = !selected ? '' : selected.displayPlaceholder ? 'Ver día sin planificación'
       : !selected.exercises.length ? 'Ver día de recuperación'
@@ -337,6 +386,7 @@ export function mountApp(root, services = {}) {
       : doneCount(selected) ? 'Continuar sesión' : 'Empezar a entrenar';
     return `<section class="week-scene">
       <header class="week-greeting"><p class="eyebrow">Mi agenda</p><h1>Programa tu semana</h1></header>
+      ${historyControls()}
       <div class="week-period">${selected && workouts && persistence?.planning ? '<button class="button button-light" data-action="week-shift" data-step="-1" aria-label="Semana anterior">‹</button>' : ''}
       <strong class="week-range">${range}</strong>
       ${selected && workouts && persistence?.planning ? '<button class="button button-light" data-action="week-shift" data-step="1" aria-label="Semana siguiente">›</button>' : ''}</div>
@@ -345,10 +395,12 @@ export function mountApp(root, services = {}) {
       ${selected ? `<article class="featured-session">
         <h2>${esc(selected.title)}</h2>
         <p>${status(selected)}${selected.exercises.length ? ` · ${selected.plannedMinutes ?? state.profile.minutes} min · ${selected.exercises.length} ejercicios` : ''}</p>
+        ${selected.exercises.length?`<ul class="agenda-planned-exercises">${selected.exercises.map(exercise=>`<li>${esc(exercise.name)}</li>`).join('')}</ul>`:''}
         <div class="week-actions">
           <button class="button button-dark" data-action="navigate" data-view="session">${action}</button>
           <button class="button button-outline" data-action="adapt">Adaptar mi sesión</button>
         </div></article>` : '<div class="empty-state">Configura tu perfil para crear una semana.</div>'}
+      ${selected?historyDetail(historySessionsFor(selected.date)):""}
       <div class="week-summary"><span>${completed} de ${trainingDays().length} sesiones completadas</span>
       <div class="week-progress" aria-label="Progreso semanal"><div style="width:${trainingDays().length ? completed / trainingDays().length * 100 : 0}%"></div></div></div>
       ${persistence?.planning ? '<button class="button button-outline" data-action="plan-open">Planificar · calendario, bloques y rutinas</button>' : ''}
@@ -442,6 +494,11 @@ export function mountApp(root, services = {}) {
     else if (action === 'workout-view') return updateWorkoutView({workoutView:button.dataset.mode,exerciseIndex:Math.min(d.exerciseIndex??0,d.exercises.length-1)});
     else if (action === 'exercise-prev'||action==='exercise-next') return updateWorkoutView({exerciseIndex:Math.max(0,Math.min(d.exercises.length-1,(d.exerciseIndex??0)+(action==='exercise-next'?1:-1)))});
     else if (action === 'workout-back') {view=sessionOrigin==='home'?'home':'week';showPlan=sessionOrigin==='plan';if(view==='home')shell.refresh();}
+    else if (action==='week-history-latest') { const latest=latestHistoryDate();if(latest)browseHistory(latest); }
+    else if (action==='week-history-back') { historyBrowse=null;showPlan=false; }
+    else if (action==='history-select-day'&&historyBrowse) { historyBrowse.selected=button.dataset.historyDate; }
+    else if (action==='history-week-shift'&&historyBrowse) {const start=addDays(historyBrowse.start,Number(button.dataset.step)*7);historyBrowse={start,selected:start};}
+    else if (action==='week-history-calendar'&&persistence?.planning) {const latest=historyBrowse?.selected??latestHistoryDate();if(latest){Object.assign(planningContext,{period:latest,selected:latest,mode:'month'});showPlan=true;}}
     else if (action === 'week-shift' && workouts && persistence?.planning && state.week[0]) {
       if (saveStatus === 'pending') return;
       const start = addDays(state.week[0].date, Number(button.dataset.step) * 7);
