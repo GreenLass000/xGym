@@ -120,7 +120,7 @@ export function mountPlan(root,{planning,library,fetch:fetcher=globalThis.fetch,
   next[active]?.focus({preventScroll:true});
  }
  const click=event=>{
-  const date=event.target.closest('[data-plan-date]');if(date){selected=date.dataset.planDate;render();return;}
+  const date=event.target.closest('[data-plan-date]');if(date){selected=date.dataset.planDate;render();if(mode==='month'&&event.detail>0)root.querySelector('.planning-detail')?.scrollIntoView?.({block:'start',behavior:'smooth'});return;}
   const target=event.target.closest('[data-plan-action]');if(!target)return;const action=target.dataset.planAction;
   if(action==='week'||action==='month'){mode=action;render();return;}
   if(action==='previous'||action==='next'){const delta=action==='next'?1:-1;if(mode==='week')period=addDays(period,delta*7);else{const d=new Date(`${period.slice(0,7)}-01T12:00:00Z`);d.setUTCMonth(d.getUTCMonth()+delta);period=d.toISOString().slice(0,10);}selected=period;render();return;}

@@ -176,3 +176,18 @@
 .agenda-history-exercise ul { list-style:none; margin:.3rem 0 0; padding:0; font-size:.85rem; line-height:1.6; color:var(--muted); }
 .week-rows .week-row-session { min-width:0; overflow-wrap:anywhere; }
 .agenda-planned-exercises { list-style:none; margin:.5rem 0 .75rem; padding:0; color:var(--ink); font-size:.85rem; line-height:1.55; overflow-wrap:anywhere; }
+.agenda-history-controls { padding:.65rem; margin-block:0 .6rem; }
+.agenda-history-controls p { margin:.15rem 0 .4rem; }
+.agenda-history-controls .week-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
+.agenda-history-controls .button { min-width:0; padding:.45rem .35rem; font-size:.78rem; white-space:normal; }
+.agenda-history-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.3rem; }
+.agenda-history-heading h1 { font-size:1.35rem; line-height:1.2; margin:.2rem 0; }
+.agenda-history-heading .text-button { min-height:44px; }
+@media (min-width:360px) and (max-width:650px){
+ .week-history-mode .week-days { display:grid; grid-template-columns:repeat(7,minmax(44px,1fr)); gap:2px; overflow-x:auto; }
+ .week-history-mode .week-days .day-tile { min-width:44px; }
+}
+.planning-panel .server-history-status { margin:.4rem 0 .7rem; font-size:.85rem; }
+.planning-panel .planning-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); width:100%; gap:2px; }
+.planning-panel .planning-actions .button { min-width:0; min-height:44px; padding:.45rem .3rem; white-space:normal; }
+@media (min-width:360px) and (max-width:650px){ .planning-calendar[data-calendar-mode=month] { gap:1px; } }
